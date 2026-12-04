@@ -35,7 +35,7 @@ for_stmt:
 ;
 
 whileAssign:
-    standAloneExpr
+    expr
     | assign_expr
 ;
 

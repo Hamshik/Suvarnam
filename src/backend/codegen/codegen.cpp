@@ -2,6 +2,8 @@
 #include "SymbolTable/HIR_SymbolTable.hpp"
 #include "shared/enums.h"
 #include "utils/colors.h"
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -79,13 +81,13 @@ void FnHelper::emitFns(HIRNode *root) {
 
 /* ===================== IR OUTPUT ===================== */
 
-bool IRGen::emitIR(const char *path, char **out) {
+bool IRGen::emitIR(const std::string &path, std::string &out) {
   std::string ir;
   raw_string_ostream os(ir);
   mod.print(os, nullptr);
   os.flush();
 
-  if (path) {
+  if (!path.empty()) {
     std::error_code ec;
     raw_fd_ostream file(path, ec, sys::fs::OF_Text);
     if (ec) {
@@ -95,15 +97,13 @@ bool IRGen::emitIR(const char *path, char **out) {
     file << ir;
   }
 
-  if (out) {
-    *out = (char *)calloc(1, ir.size() + 1);
-    memcpy(*out, ir.c_str(), ir.size() + 1);
-  }
+  if (out.empty())
+    out = std::move(ir);
 
   return true;
 }
 
-void IRGen::preDecImportStmts(HIRNode *root, const char *outPath) {
+void IRGen::preDecImportStmts(HIRNode *root, const std::string &outPath) {
   if (!root || !root->blockStmts)
     return;
 
@@ -111,18 +111,16 @@ void IRGen::preDecImportStmts(HIRNode *root, const char *outPath) {
     if (stmt->kind != AST_IMPORT)
       continue;
 
-    std::string safe_name = stmt->name;
-    for (char &c : safe_name) {
-      if (c == '/' || c == '\\')
-        c = '_';
-    }
-    auto name = outPath ? std::string(outPath) + safe_name + ".ll"
-                        : "/tmp/suvarnam_" + safe_name + ".ll";
-
+    const std::filesystem::path importedSource(stmt->name);
+    std::filesystem::path importedFilename = importedSource.filename();
+    importedFilename.replace_extension(".ll");
+    const std::filesystem::path outputDirectory =
+        std::filesystem::path(outPath).parent_path();
+    const std::string name = (outputDirectory / importedFilename).string();
     auto imported_mod = SA::HIR_SymbolTable::getMod(stmt->name);
     if (imported_mod && imported_mod->hirNode) {
-      codegen(imported_mod->hirNode, name.c_str(), nullptr,
-              false /* is_main_module */);
+      std::string importedIr;
+      codegen(imported_mod->hirNode, name, importedIr);
       irOut.push_back(name);
     }
   }
@@ -130,8 +128,8 @@ void IRGen::preDecImportStmts(HIRNode *root, const char *outPath) {
 
 /* ===================== MAIN CODEGEN ===================== */
 
-int IRGen::main(HIRNode *root, const char *ll_path, char **out_ir_str,
-                bool is_main_module) {
+int IRGen::main(HIRNode *root, const std::string &ll_path,
+                std::string &out_ir_str) {
 
   if (!setupTarget())
     return 1;
@@ -151,17 +149,11 @@ int IRGen::main(HIRNode *root, const char *ll_path, char **out_ir_str,
   if (!emitIR(ll_path, out_ir_str))
     return 1;
 
-  if (is_main_module) {
-    printf(
-        SA_BOLD SA_GREEN
-        "SUCCESS: Compilation succeeded with no errors or warnings\n" SA_RESET);
-  }
-
   return 0;
 }
 
-int codegen(HIRNode *root, const char *ll_path, char **out_ir_str,
-            bool is_main_module) {
+int codegen(HIRNode *root, const std::string &ll_path,
+            std::string &out_ir_str) {
   IRGen irGen;
-  return irGen.main(root, ll_path, out_ir_str, is_main_module);
+  return irGen.main(root, ll_path, out_ir_str);
 }

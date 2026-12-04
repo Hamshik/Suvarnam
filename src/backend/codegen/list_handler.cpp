@@ -20,23 +20,36 @@ static llvm::Value *checkedListElementPtr(IRGen &ir, llvm::Value *data,
       builder.CreateICmpULT(index, length, "index.inrange");
   llvm::Value *valid = builder.CreateAnd(nonnegative, inRange, "index.valid");
 
-  llvm::Function *function = builder.GetInsertBlock()->getParent();
+  llvm::BasicBlock *sourceBlock = builder.GetInsertBlock();
+  llvm::Function *function = sourceBlock->getParent();
   auto *accessBlock = llvm::BasicBlock::Create(context, "list.index.ok", function);
-  auto *trapBlock = llvm::BasicBlock::Create(context, "list.index.fail", function);
+
+  // LLVM basic blocks belong to one function and one LLVM context. Reuse a
+  // trap block within this function, never across generated modules.
+  llvm::BasicBlock *trapBlock = nullptr;
+  for (llvm::BasicBlock &block : *function) {
+    if (block.getName() == "list.index.fail") {
+      trapBlock = &block;
+      break;
+    }
+  }
+  if (!trapBlock) {
+    trapBlock = llvm::BasicBlock::Create(context, "list.index.fail", function);
+    builder.SetInsertPoint(trapBlock);
+    auto trapType = llvm::FunctionType::get(builder.getVoidTy(), false);
+    auto trap = module.getOrInsertFunction("llvm.trap", trapType);
+    builder.CreateCall(trap);
+    builder.CreateUnreachable();
+    builder.SetInsertPoint(sourceBlock);
+  }
+
   builder.CreateCondBr(valid, accessBlock, trapBlock);
-
-  builder.SetInsertPoint(trapBlock);
-  auto trapType = llvm::FunctionType::get(builder.getVoidTy(), false);
-  auto trap = module.getOrInsertFunction("llvm.trap", trapType);
-  builder.CreateCall(trap);
-  builder.CreateUnreachable();
-
   builder.SetInsertPoint(accessBlock);
   return builder.CreateInBoundsGEP(elementType, data, index, "list.element");
 }
 
-FunctionCallee FnHelper::getBuiltinFn(const char *name) {
-  BuiltinFunction *builtin = BuiltinRegistry::instance().lookup(name);
+FunctionCallee FnHelper::getBuiltinFn(const std::string &name) {
+  BuiltinFunction *builtin = BuiltinRegistry::instance().lookup(name.c_str());
   if (!builtin)
     return {nullptr, nullptr};
 

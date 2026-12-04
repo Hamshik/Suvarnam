@@ -20,6 +20,13 @@ SA::Type *Semantic::checkForLoop(ASTNode *n, SA::Type *type) {
     return nullptr;
   }
 
+  if (n->fornode.isVarMut &&
+      !verifyExprPathIsMut(n->fornode.iterable)) {
+    panic(n->fornode.iterable->loc, SEM_ASSIGN_IMMUTABLE,
+          getSafeName(n->fornode.iterable));
+    return nullptr;
+  }
+
   // The type of the iterator variable is the inner type of the iterable
   SA::Type *iterator_var_type = iterable_type->inner;
   if (!iterator_var_type) {

@@ -72,6 +72,7 @@ void Scanner::updateLoc(const char *text, int len) {
 
 ParserBase::LTYPE_ Scanner::tokenLoc() const {
   ParserBase::LTYPE_ result = *loc;
+  result.filename = file ? file->filename : nullptr;
   const char *text = matched().c_str();
   const int len = length();
 

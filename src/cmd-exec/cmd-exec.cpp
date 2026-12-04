@@ -12,7 +12,6 @@
 #include <vector>
 
 extern std::vector<std::string> irOut;
-int codegen(HIRNode *, const char *, char **, bool);
 SemanticSymTable *semanticSymbols;
 
 int compileAndExecute(ASTNode *root, const Options *options,
@@ -26,7 +25,7 @@ int compileAndExecute(ASTNode *root, const Options *options,
   delete importer;
 
   error_fatal = true;
-  char *irText = nullptr;
+  std::string irText;
 
   Semantic::checkErr();
 
@@ -50,26 +49,19 @@ int compileAndExecute(ASTNode *root, const Options *options,
     return 1;
   }
 
-  const char *mainIrPath =
+  const std::string mainIrPath =
       (options->emitIr && !options->irOutputPath.empty())
-          ? options->irOutputPath.c_str()
-          : "/tmp/temp_suvarnam_main.ll";
+          ? options->irOutputPath
+          : "/tmp/suvarnam_/main.ll";
 
-  if (codegen(mastRoot, mainIrPath, &irText, true) == EXIT_FAILURE) {
+  if (codegen(mastRoot, mainIrPath, irText) == EXIT_FAILURE) {
     printf("Codegen is exited with 1");
     return 1;
   }
 
-  ast_free(root);
+  std::println(SA_GREEN "SUCCESS: Code generation succeeded" SA_RESET);
 
-  if (options->emitIr && !options->irOutputPath.empty()) {
-    FILE *irFile = fopen(options->irOutputPath.c_str(), "w");
-    if (irFile) {
-      fputs(irText ? irText : "", irFile);
-      fclose(irFile);
-    }
-  }
-  free(irText);
+  ast_free(root);
 
   return compileAndLink(mainIrPath, options->binOutputPath, options->emitIr);
 }

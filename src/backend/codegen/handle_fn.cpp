@@ -8,12 +8,9 @@ FnHelper::FnHelper(IRGen &irGen)
     : irGen(irGen), mod(irGen.mod), ctx(irGen.ctx), b(irGen.b),
       entryBuilder(irGen.entryBuilder) {}
 
-// A module compiled independently does not contain the LLVM definition for a
-// function supplied by an import.  The semantic symbol table is the shared
-// source of truth for those signatures, so use it to materialize an external
-// declaration in this module when necessary.
-Function *FnHelper::getOrAddSymPrototype(const char *name) {
-  FnSymbol *symbol = semanticSymbols->fnFind(name);
+
+Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
+  FnSymbol *symbol = semanticSymbols->fnFind(name.c_str());
   if (!symbol)
     return nullptr;
 

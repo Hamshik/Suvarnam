@@ -16,13 +16,26 @@ bool isWarning = false;
 bool error_fatal = true;
 
 void panic(SA::Location loc, errc_t code, const char *detail) {
-  const char *filename = (file && file->filename) ? file->filename : "<input>";
+  const char *filename = loc.filename ? loc.filename
+                                      : ((file && file->filename) ? file->filename : "<input>");
   const char *base = errc_msg(code);
   isError = true;
   err_no++;
   size_t src_len = 0;
-  char *src =
-      (file && file->source) ? read_entire_path(file->source, &src_len) : NULL;
+  FILE *diagnostic_source = nullptr;
+  bool close_diagnostic_source = false;
+  if (loc.filename && (!file || !file->filename ||
+                       strcmp(loc.filename, file->filename) != 0)) {
+    diagnostic_source = fopen(loc.filename, "r");
+    close_diagnostic_source = diagnostic_source != nullptr;
+  } else if (file) {
+    diagnostic_source = file->source;
+  }
+  char *src = diagnostic_source
+                  ? read_entire_path(diagnostic_source, &src_len)
+                  : NULL;
+  if (close_diagnostic_source)
+    fclose(diagnostic_source);
 
   if (detail && *detail) {
     /* Avoid "syntax error: syntax error, unexpected X" style duplication. */
@@ -116,12 +129,26 @@ void panic(SA::Location loc, errc_t code, const char *detail) {
 }
 
 void warn(SA::Location loc, warnc_t code, const char *detail) {
-  const char *filename = (file && file->filename) ? file->filename : "<input>";
+  const char *filename = loc.filename ? loc.filename
+                                      : ((file && file->filename) ? file->filename : "<input>");
   const char *base = warnc_msg(code);
   isWarning = true;
   warn_no++;
   size_t src_len = 0;
-  char *src = read_entire_path(file->source, &src_len);
+  FILE *diagnostic_source = nullptr;
+  bool close_diagnostic_source = false;
+  if (loc.filename && (!file || !file->filename ||
+                       strcmp(loc.filename, file->filename) != 0)) {
+    diagnostic_source = fopen(loc.filename, "r");
+    close_diagnostic_source = diagnostic_source != nullptr;
+  } else if (file) {
+    diagnostic_source = file->source;
+  }
+  char *src = diagnostic_source
+                  ? read_entire_path(diagnostic_source, &src_len)
+                  : NULL;
+  if (close_diagnostic_source)
+    fclose(diagnostic_source);
 
   if (detail && *detail) {
     /* Avoid "syntax warning: syntax warning, unexpected X" style duplication.

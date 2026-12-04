@@ -93,20 +93,24 @@ top_level_stmts:
 ;
 
 expr_stmt:
-    assignment SEMICOLON         { $$ = $1; }
+    assignment SEMICOLON        { $$ = $1; }
     | block                     { $$ = $1; }
     | return_stmt SEMICOLON     { $$ = $1; }
     | LEX_ERROR SEMICOLON       { scanner.lexTakeErr(); $$ = null(ASTNode*); }
     | LEX_ERROR                 { scanner.lexTakeErr(); $$ = null(ASTNode*); }
-    | ifStmt                   { $$ = $1; }
+    | ifStmt                    { $$ = $1; }
     | for_stmt                  { $$ = $1; }
     | while_stmt                { $$ = $1; }
-    | CONTINUE SEMICOLON        { $$ = newCont(@1); }
-    | BREAK SEMICOLON           { $$ = newBreak(@1); }
-    | assign_expr SEMICOLON       { $$ = $1; }
+    | CONTINUE opt_semi         { $$ = newCont(@1); }
+    | BREAK opt_semi            { $$ = newBreak(@1); }
+    | assign_expr SEMICOLON     { $$ = $1; }
     | structs                   { $$ = $1; }
     | standAloneExpr SEMICOLON  { $$ = $1; }
 ;
+
+opt_semi: /*empty*/
+    | SEMICOLON
+    ;
 
 import_list:
     /* empty */                 { $$ = null(ASTNode*); }

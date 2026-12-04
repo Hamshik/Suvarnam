@@ -9,8 +9,8 @@ struct LoopContext {
 };
 extern std::vector<LoopContext> loopStack;
 extern SemanticSymTable *semanticSymbols;
-llvm::Value *IRGen::handleExternalGlobalVar(const char *varName) {
-  auto varInfo = semanticSymbols->getTopScope(varName);
+llvm::Value *IRGen::handleExternalGlobalVar(const std::string &varName) {
+  auto varInfo = semanticSymbols->getTopScope(varName.c_str());
 
   if (!varInfo) return nullptr;
   // Create a new global variable in the LLVM module
@@ -45,7 +45,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     return strHelper.emitChar(n);
 
   case AST_VAR: {
-    const char *varName = n->name ? n->name : "unnamed_tmp";
+    const std::string varName = n->name ? n->name : "unnamed_tmp";
 
     Module *m = b.GetInsertBlock()->getModule();
     llvm::Value *foundVal = nullptr;
@@ -79,7 +79,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     fprintf(stderr,
             "Codegen Error: Undefined variable '%s' evaluated at runtime \
       at line %zu col %zu\n",
-            varName, n->loc.firstLn, n->loc.firstCol);
+            varName.c_str(), n->loc.firstLn, n->loc.firstCol);
     return nullptr;
   }
 
