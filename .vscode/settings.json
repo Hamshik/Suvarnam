@@ -17,7 +17,6 @@
         "--clang-tidy",
         "--header-insertion=iwyu"
     ],
-    "bisonFlex.enableDiagnostics": false,
     "chat.tools.terminal.autoApprove": {
         "flexc++": true
     },
