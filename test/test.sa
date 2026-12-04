@@ -1,4 +1,11 @@
-import "cloudVars.sa"
-fn setup(){
-    printf("", @temperature);
+import "fn.sa"
+
+fn main() {
+    process([[1,2,3,4,5,6], [7,8,9,10,11,12]]);
+    
+    for i in [[1,2,3,4,5,6], [7,8,9,10,11,12]]:
+        for j in i:
+            printf("val(main): %d\n", j);
+        
+    return 0;
 }

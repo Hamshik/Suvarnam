@@ -37,6 +37,9 @@ struct Location {
   size_t lastLn;
   size_t lastCol;
   size_t lastPos; /* 0-based byte offset */
+  /* Source file that produced this location. Kept as a path because imported
+     source streams are closed after parsing. */
+  const char *filename = nullptr;
 
 };
 
@@ -47,7 +50,8 @@ inline Location operator+(const Location& a, const Location& b) {
       .firstPos = a.firstPos,
       .lastLn = b.lastLn,
       .lastCol = b.lastCol,
-      .lastPos = b.lastPos
+      .lastPos = b.lastPos,
+      .filename = a.filename ? a.filename : b.filename
     };
 }
 

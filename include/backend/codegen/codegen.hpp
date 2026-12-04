@@ -13,7 +13,7 @@ __int128 SA_parse_i128(const char *s, int *ok);
 void panic(SA::Location loc, errc_t code, const char *detail);
 void syserr(const char *context);
 
-int codegen(HIRNode *, const char *, char **, bool is_main_module = true);
+int codegen(HIRNode *, const std::string &, std::string &);
 enum class Utf8Error {
   None = 0,
   Empty,         // ''
@@ -56,9 +56,9 @@ class FnHelper {
 public:
   FnHelper(IRGen &irGen);
 
-  FunctionCallee getBuiltinFn(const char *);
+  FunctionCallee getBuiltinFn(const std::string&);
   void preDecAllUserFns(HIRNode *);
-  Function *getOrAddSymPrototype(const char *);
+  Function *getOrAddSymPrototype(const std::string&);
   Function *getMallocFn();
   llvm::Value *emitCall(HIRNode *, Codegen::Scope &);
   Function *getOrAddPrototypes(HIRNode *);
@@ -103,7 +103,7 @@ public:
   llvm::StructType *sliceType();
   llvm::Value *coerceValue(llvm::Value *, SA::Type *, SA::Type *);
   void emitGlobVar(HIRNode *);
-  llvm::Value *handleExternalGlobalVar(const char *varName);
+  llvm::Value *handleExternalGlobalVar(const std::string&varName);
 
   llvm::Value *emitExpr(HIRNode *, Codegen::Scope &);
   AllocaInst *getOrAddAlloca(const std::string &, DataTypes,
@@ -130,12 +130,12 @@ public:
   }
 
   TargetMachine *setupTarget();
-  bool emitIR(const char *, char **);
-  void preDecImportStmts(HIRNode *, const char *);
+  bool emitIR(const std::string &, std::string &);
+  void preDecImportStmts(HIRNode *, const std::string &);
 
 public:
   IRGen()
       : mod("SA_Module", ctx), b(ctx), entryBuilder(ctx), strHelper(*this),
         fnHelper(*this) {}
-  int main(HIRNode *, const char *, char **, bool);
+  int main(HIRNode *, const std::string &, std::string &);
 };

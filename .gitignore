@@ -10,3 +10,5 @@ TODO.md
 build/
 compile_commands.json
 *.bin*
+.github/skills
+AGENTS.md

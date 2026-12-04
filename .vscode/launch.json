@@ -15,10 +15,8 @@
                 "-o",
                 "${workspaceFolder}/output/test",
                 "--non-static-mod",
-                "--emit-desugared",
-                "${workspaceFolder}/output/test.sa",
-                "-I/tmp/smarthouse/include"
-
+                "--emit-ir",
+                "${workspaceFolder}/output/test.ll",
             ],
             "cwd": "${workspaceFolder}",
             "stopOnEntry": false,

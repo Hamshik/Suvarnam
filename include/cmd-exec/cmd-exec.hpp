@@ -31,4 +31,4 @@ void yyrestart(FILE *);
 void semantic_check(ASTNode *);
 void ast_free(ASTNode *);
 
-int codegen(HIRNode *, const char *, char **);
+int codegen(HIRNode *, const std::string &, std::string &);
