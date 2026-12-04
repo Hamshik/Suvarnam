@@ -4,6 +4,7 @@
 #include "utils/error_handler/error.h"
 
 #include <string>
+#include <functional>
 #include <unordered_set>
 #include <vector>
 
@@ -42,6 +43,46 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
 
   if (!n->type)
     n->type = new SA::Type(new std::string(structName), nullptr);
+
+  // Resolve each field's default using its declared type. Without this pass,
+  // literals such as `10` keep UNKNOWN and cannot be faithfully written in
+  // desugared source or lowered with the field's actual type.
+  std::function<void(ASTNode *)> checkFieldDefaults = [&](ASTNode *fieldNode) {
+    if (!fieldNode)
+      return;
+    if (fieldNode->kind == AST_SEQ) {
+      checkFieldDefaults(fieldNode->seq.a);
+      checkFieldDefaults(fieldNode->seq.b);
+      return;
+    }
+    if (fieldNode->kind != AST_FIELD || !fieldNode->field.defaultField)
+      return;
+    if (!fieldNode->type) {
+      panic(fieldNode->loc, INTERNAL_ERROR,
+            "Class field has a default value but no declared type");
+      return;
+    }
+
+    if (fieldNode->type->kind == SA::PRIMITIVE &&
+        isNumeric(fieldNode->type->base))
+      forceNumericType(fieldNode->field.defaultField, fieldNode->type->base);
+
+    SA::Type *expectedType = fieldNode->type;
+    SA::Type *actualType = checkExpr(fieldNode->field.defaultField, expectedType);
+    if (!actualType || actualType->isPoisonTy())
+      return;
+
+    const bool numericCompatible =
+        fieldNode->type->kind == SA::PRIMITIVE &&
+        actualType->kind == SA::PRIMITIVE &&
+        isNumeric(fieldNode->type->base) && isNumeric(actualType->base);
+    if (!typesAreEqual(fieldNode->type, actualType) && !numericCompatible)
+      panic(fieldNode->field.defaultField->loc, SEM_OTHER_ERROR,
+            logf_msg("default value type does not match class field '%s'",
+                     fieldNode->field.name ? fieldNode->field.name->c_str()
+                                           : "<unnamed>"));
+  };
+  checkFieldDefaults(n->classDecl.fields);
 
   if (!type || (type->kind == SA::PRIMITIVE && type->base == UNKNOWN))
     type = n->type;

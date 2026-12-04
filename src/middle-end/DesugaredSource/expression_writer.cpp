@@ -23,8 +23,14 @@ static bool getBuiltinVarargFixedCount(const char *name, size_t &fixedCount) {
 void Writer::writeName(const char *name) {
   if (!name)
     return;
-  for (const char *p = name; *p; ++p)
+  for (const char *p = name; *p; ++p) {
+    if (p[0] == ':' && p[1] == ':') {
+      out_ << '_';
+      ++p;
+      continue;
+    }
     out_ << (static_cast<unsigned char>(*p) >= 32 ? *p : '_');
+  }
 }
 
 bool Writer::writeExpression(const HIRNode *node) {
@@ -130,9 +136,17 @@ bool Writer::writeExpression(const HIRNode *node) {
     }
     return true;
   case AST_MEMBER:
-    if (!writeExpression(node->memberAccess.target))
-      return false;
-    character('.');
+    if (node->memberAccess.target &&
+        node->memberAccess.target->kind == AST_UNOP &&
+        node->memberAccess.target->binary.op == OP_DEREF) {
+      if (!writeExpression(node->memberAccess.target->binary.left))
+        return false;
+      text("->");
+    } else {
+      if (!writeExpression(node->memberAccess.target))
+        return false;
+      character('.');
+    }
     writeName(node->memberAccess.name.c_str());
     return true;
   case AST_CLASS_INIT:

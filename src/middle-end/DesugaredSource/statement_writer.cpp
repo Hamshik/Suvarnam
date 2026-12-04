@@ -170,12 +170,13 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
   case AST_CLASS:
     if (!node->structDec.name || !node->structDec.fields)
       return false;
-    text("struct ");
+    text("class ");
     writeName(node->structDec.name);
     text(" {\n");
     for (const Fields *field : *node->structDec.fields) {
       if (!field)
         return false;
+      indent(level + 1);
       text(field->isMut ? "var mut " : "var ");
       if (!writeType(out_, field->type))
         return false;

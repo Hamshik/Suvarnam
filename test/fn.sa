@@ -1,6 +1,0 @@
-
-fn void process(var i32[][] ls) {
-    for i in ls:
-        for j in i:
-            printf("val: %d\n", j);
-}
