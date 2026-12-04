@@ -135,8 +135,15 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
     return n->ismut;
   }
 
-  if (n->kind == AST_MEMBER)
-    return n->member.is_mutable && verifyExprPathIsMut(n->member.target);
+  if (n->kind == AST_MEMBER) {
+    if (!n->member.is_mutable)
+      return false;
+    if (n->member.target && n->member.target->kind == AST_VAR &&
+        n->member.target->var &&
+        strcmp(n->member.target->var, "self") == 0)
+      return true;
+    return verifyExprPathIsMut(n->member.target);
+  }
 
   // Dereference Case: e.g., *i1, **i2, ***i3
   if (n->kind == AST_UNOP && n->unop.op == OP_DEREF) {

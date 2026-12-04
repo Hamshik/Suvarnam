@@ -15,7 +15,7 @@
 
 %token LEX_ERROR
 %token RBRACE SEMICOLON COLON IN COMMA ELLIPSIS
-%token IF FOR WHILE MUT VAR FN RETURN IMPORT STRUCT
+%token IF FOR WHILE MUT VAR FN RETURN IMPORT CLASS
 %token CONTINUE BREAK 
 
 %token <datatype> DATATYPES
@@ -25,7 +25,7 @@
 %type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
 %type <node>  fn_def param param_tail return_stmt opt_args args list_stmt expr_stmt top_level_stmt index_stmt fn_block_t
 %type <node>  assign_expr import_list expr assignment program range structs fields field opt_field_default
-%type <node>  struct_init struct_init_fields struct_init_field standAloneExpr
+%type <node>  classInit classInitFields classInitField standAloneExpr opt_fns
 %type <paramlist> opt_params params
 %type <type>  recursive_type
 %type <size>  opt_list_size

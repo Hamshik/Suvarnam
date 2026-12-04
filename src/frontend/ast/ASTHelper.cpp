@@ -51,6 +51,8 @@ void ast_free(ASTNode *n) {
 
         case AST_FN:
             free(n->fn_def.name);
+            free(n->fn_def.owner);
+            free(n->fn_def.symbolName);
             for (int i = 0; i < n->fn_def.paramCount; i++) {
                 free(n->fn_def.params[i].name);
             }
@@ -60,7 +62,9 @@ void ast_free(ASTNode *n) {
 
         case AST_CALL:
             free(n->call.name);
+            free(n->call.resolvedName);
             ast_free(n->call.args);
+            ast_free(n->call.receiver);
             break;
 
         case AST_RETURN:
@@ -72,14 +76,15 @@ void ast_free(ASTNode *n) {
             delete n->field.name;
             break;
 
-        case AST_STRUCT:
-            free(n->structDecl.name);
-            ast_free(n->structDecl.fields);
+        case AST_CLASS:
+            free(n->classDecl.name);
+            ast_free(n->classDecl.fields);
+            ast_free(n->classDecl.methods);
             break;
 
-        case AST_STRUCT_INIT:
-            free(n->structInit.name);
-            ast_free(n->structInit.fields);
+        case AST_CLASS_INIT:
+            free(n->classInit.name);
+            ast_free(n->classInit.fields);
             break;
 
         case AST_MEMBER:

@@ -101,7 +101,7 @@ class HIRNode {
 
         struct { struct HIRNode *value; } ret;
 
-        struct { char *name; std::vector<struct Fields*> *fields; } structInit;
+        struct { char *name; std::vector<struct Fields*> *fields; } classInit;
         struct { char* name; std::vector<struct Fields*> *fields; } structDec;
         struct {
             HIRNode *target;

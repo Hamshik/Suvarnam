@@ -56,6 +56,7 @@ struct VarargCallState {
   size_t fixedParamCount;
   bool hasUserVarargs;
   size_t fixedUserParamCount;
+  size_t userParamOffset;
   FnSymbol *fnSymbol;
   std::vector<SA::Type *> varargTypes;
   std::vector<std::vector<HIRNode *>> varargGroups;
@@ -144,11 +145,13 @@ void appendVarargGroup(const VarargCallState &state, size_t groupIndex) {
 
 SA::Type *packedVarargType(const VarargCallState &state) {
   if (!state.fnSymbol || !state.fnSymbol->params ||
-      state.fixedUserParamCount >= state.fnSymbol->paramCount) {
+      state.fixedUserParamCount + state.userParamOffset >=
+          state.fnSymbol->paramCount) {
     return nullptr;
   }
 
-  SA::Type *paramType = state.fnSymbol->params[state.fixedUserParamCount].type;
+  SA::Type *paramType = state.fnSymbol->params[
+      state.fixedUserParamCount + state.userParamOffset].type;
   return paramType ? paramType->inner : nullptr;
 }
 
@@ -184,8 +187,10 @@ VarargCallState makeVarargState(HIRNode *callNode, const char *name,
 
   bool hasUserVarargs = false;
   size_t fixedUserParamCount = 0;
+  const size_t userParamOffset =
+      fnSymbol && fnSymbol->node_ptr && fnSymbol->node_ptr->fn_def.owner ? 1 : 0;
   if (fnSymbol && fnSymbol->params) {
-    for (int i = 0; i < fnSymbol->paramCount; ++i) {
+    for (int i = (int)userParamOffset; i < fnSymbol->paramCount; ++i) {
       if (fnSymbol->params[i].is_variadic) {
         hasUserVarargs = true;
         break;
@@ -200,15 +205,20 @@ VarargCallState makeVarargState(HIRNode *callNode, const char *name,
       .fixedParamCount = fixedParamCount,
       .hasUserVarargs = hasUserVarargs,
       .fixedUserParamCount = fixedUserParamCount,
+      .userParamOffset = userParamOffset,
       .fnSymbol = fnSymbol,
-      .varargTypes = collectVarargTypes(fnSymbol, fixedUserParamCount)};
+      .varargTypes = collectVarargTypes(
+          fnSymbol, fixedUserParamCount + userParamOffset)};
   state.varargGroups.resize(state.varargTypes.size());
   return state;
 }
 
 HIRNode *makeCallNode(ASTNode *node) {
   HIRNode *callNode = new HIRNode(ASTKind::AST_CALL);
-  callNode->name = strdup(node->call.name);
+  const char *targetName = node->call.resolvedName
+                               ? node->call.resolvedName
+                               : node->call.name;
+  callNode->call.targetFb = strdup(targetName);
   callNode->call.args = new std::vector<HIRNode *>();
   return callNode;
 }
@@ -234,9 +244,27 @@ void appendCallVarargs(HIRGenerator &generator, const VarargCallState &state) {
 
 HIRNode *HIRGenerator::emitCall(ASTNode *node) {
   HIRNode *callNode = makeCallNode(node);
-  FnSymbol *fnSymbol = ctx->sym.fnFind(node->call.name);
+  const char *targetName = node->call.resolvedName
+                               ? node->call.resolvedName
+                               : node->call.name;
+  FnSymbol *fnSymbol = ctx->sym.fnFind(targetName);
   VarargCallState state =
-      makeVarargState(callNode, node->call.name, fnSymbol);
+      makeVarargState(callNode, targetName, fnSymbol);
+  if (node->call.receiver) {
+    HIRNode *receiver = generate(node->call.receiver);
+    if (receiver &&
+        !(receiver->type && receiver->type->kind == SA::PRIMITIVE &&
+          receiver->type->base == PTR)) {
+      auto *address = new HIRNode(ASTKind::AST_UNOP);
+      address->binary.op = OP_ADDR;
+      address->binary.left = receiver;
+      address->type = new SA::Type(PTR, receiver->type);
+      address->loc = node->call.receiver->loc;
+      receiver = address;
+    }
+    if (receiver)
+      callNode->call.args->push_back(receiver);
+  }
   lowerArgs(*this, node, state);
   appendCallVarargs(*this, state);
 

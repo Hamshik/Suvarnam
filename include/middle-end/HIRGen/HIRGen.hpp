@@ -20,6 +20,7 @@ class HIRGenerator {
   std::vector<HIRNode*> sideEffectBuf;
   size_t temVarCounter = 0;
   std::unordered_set<std::string> currParams;
+  std::string currSelfClass;
   SA::CompilerContext* ctx;
 
   std::vector<ASTNode *> collectStructInitEntries(ASTNode *fields) const;

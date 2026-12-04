@@ -23,6 +23,7 @@ class Semantic {
   int isInFn = 0;
   int inLoop = 0;
   SA::Type *currFnRet = nullptr;
+  std::string currClass;
   size_t checkDepth = 0;
 
   void regGlobalVarAndFn(ASTNode*);
@@ -59,7 +60,6 @@ class Semantic {
   SA::Type *call(ASTNode *);
   bool fnAlwaysReturns(ASTNode *);
   struct ResolvedSig getCallSig(const char*);
-  void updateRetTy(const char *, SA::Type *);
 
   SA::Type *checkUncondBranch(ASTNode *n, SA::Type *type);
   SA::Type *checkWhileLoop(ASTNode *n, SA::Type *type);

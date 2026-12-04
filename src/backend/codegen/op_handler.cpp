@@ -148,21 +148,15 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
     num_inc_OR_dec(Instruction::Add, n, b);
   case OP_DEC:
     num_inc_OR_dec(Instruction::Sub, n, b);
-  
-  case OP_ADDR: {
-    
-    const char* var_name = n->binary.left->name;
-    
-    // Look up the raw variable pointer (the alloca or global variable address)
-    llvm::Value *varPtr = getOrAddAlloca(var_name, n->type->base, locals);
-    if (!varPtr) {
-        varPtr = b.GetInsertBlock()->getModule()->getGlobalVariable(var_name, true);
-    }
-    
-    // Return the raw pointer itself instead of loading from it!
-    return varPtr; 
-  }
 
+  case OP_ADDR: {
+    const char *var_name = n->binary.left->name;
+    llvm::Value *varPtr = getOrAddAlloca(var_name, n->type->base, locals);
+    if (!varPtr)
+      varPtr = b.GetInsertBlock()->getModule()->getGlobalVariable(var_name, true);
+    return varPtr;
+  }
+  
   case OP_DEREF: {
     // 1. Evaluate the inner expression recursively.
     llvm::Value *ptr_val = emitExpr(n->binary.left, locals);

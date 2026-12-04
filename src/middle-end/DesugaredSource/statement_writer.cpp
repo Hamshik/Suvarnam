@@ -167,7 +167,7 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
       return false;
     text(";\n");
     return true;
-  case AST_STRUCT:
+  case AST_CLASS:
     if (!node->structDec.name || !node->structDec.fields)
       return false;
     text("struct ");
@@ -206,7 +206,7 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
   case AST_LIST:
   case AST_INDEX:
   case AST_MEMBER:
-  case AST_STRUCT_INIT:
+  case AST_CLASS_INIT:
   case AST_RANGE:
     if (!writeExpression(node))
       return false;

@@ -9,11 +9,11 @@ fn_def:
         $$ = newFn($3->var, $5.params, $5.count, $2, $7, @1 + @7);
         ast_free($3);
     }
-  | FN IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+    | FN IDENTIFIER LPAREN opt_params RPAREN fn_block_t
     {
-        $$ = newFn($2->var, $4.params, $4.count, nullptr, $6, @1 + @6);
+        $$ = newFn($2->var, $4.params, $4.count, new SA::Type(VOID, nullptr), $6, @1 + @6);
         ast_free($2);
-    } 
+    }
 ;
 
 opt_params:

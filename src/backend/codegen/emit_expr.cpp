@@ -178,11 +178,11 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
         n->memberAccess.name + ".field");
   }
 
-  case AST_STRUCT:
+  case AST_CLASS:
     return nullptr;
 
-  case AST_STRUCT_INIT: {
-    if (!n->type || !n->structInit.fields)
+  case AST_CLASS_INIT: {
+    if (!n->type || !n->classInit.fields)
       return nullptr;
 
     llvm::Type *valueType = irType(n->type);
@@ -190,7 +190,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
       return nullptr;
 
     llvm::Value *value = llvm::UndefValue::get(valueType);
-    for (Fields *field : *n->structInit.fields) {
+    for (Fields *field : *n->classInit.fields) {
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode)
         return nullptr;

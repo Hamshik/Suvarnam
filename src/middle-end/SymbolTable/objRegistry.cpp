@@ -15,8 +15,8 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
   if (!node)
     return;
 
-  if (node->kind == AST_STRUCT){
-    flattenField(node->structDecl.fields, fieldMap, fieldOrder);
+  if (node->kind == AST_CLASS){
+    flattenField(node->classDecl.fields, fieldMap, fieldOrder);
     return;
   }
 
@@ -46,7 +46,7 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
   }
 }
 
-void SemanticSymTable::structDeclare(std::string &name, ASTNode *node) {
+void SemanticSymTable::classDeclare(std::string &name, ASTNode *node) {
   if (structExists(name) == exitcode::SUCCESS){
     panic(node->loc, SEM_VAR_REDECL, name.c_str());
     return;

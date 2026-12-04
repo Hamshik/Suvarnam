@@ -239,16 +239,16 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_BREAK:
     return new HIRNode(ASTKind::AST_BREAK);
 
-  case AST_STRUCT: {
-    HIRNode *declaration = new HIRNode(ASTKind::AST_STRUCT);
-    declaration->structDec.name = strdup(node->structDecl.name);
+  case AST_CLASS: {
+    HIRNode *declaration = new HIRNode(ASTKind::AST_CLASS);
+    declaration->structDec.name = strdup(node->classDecl.name);
     declaration->structDec.fields = new std::vector<Fields *>();
     declaration->type = node->type;
     declaration->loc = node->loc;
-    const size_t fieldCount = ctx->sym.structFieldCount(node->structDecl.name);
+    const size_t fieldCount = ctx->sym.structFieldCount(node->classDecl.name);
     for (size_t index = 0; index < fieldCount; ++index) {
       const Fields *fieldNode =
-          ctx->sym.structFieldAt(node->structDecl.name, index);
+          ctx->sym.structFieldAt(node->classDecl.name, index);
       if (!fieldNode || !fieldNode->type)
         continue;
       auto *field = new Fields;
@@ -263,10 +263,18 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
       field->type = fieldNode->type;
       declaration->structDec.fields->push_back(field);
     }
-    return declaration;
+    // Classes lower to a struct declaration plus ordinary functions. Each
+    // method's HIR function already has a class-qualified name and an
+    // explicit leading `self` parameter.
+    auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
+    classBody->blockStmts = new std::vector<HIRNode *>();
+    classBody->blockStmts->push_back(declaration);
+    flattenSeq(node->classDecl.methods, classBody->blockStmts);
+    classBody->loc = node->loc;
+    return classBody;
   }
 
-  case AST_STRUCT_INIT:
+  case AST_CLASS_INIT:
     return emitStructInit(node);
 
   default:

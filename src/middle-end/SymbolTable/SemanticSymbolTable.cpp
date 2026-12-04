@@ -224,7 +224,10 @@ void SemanticSymTable::pop() {
 void SemanticSymTable::clearSym() { top()->symbols.clear(); }
 
 bool SemanticSymTable::fnDeclare(ASTNode *node_ptr) {
-  char *name = node_ptr->fn_def.name;
+  return fnDeclareAs(node_ptr, node_ptr->fn_def.name);
+}
+
+bool SemanticSymTable::fnDeclareAs(ASTNode *node_ptr, const char *name) {
   if (fns.find(name) != fns.end()) {
     return false;
   }

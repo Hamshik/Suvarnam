@@ -1,6 +1,7 @@
 #include "shared/enums.h"
 #include "shared/structs.h"
 #include "ast/ast.h"
+#include <stdio.h>
 #include <string.h>
 
 
@@ -145,6 +146,8 @@ ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *re
     ASTNode *node = new ASTNode;
     node->kind = AST_FN;
     node->fn_def.name = strdup(name);
+    node->fn_def.owner = nullptr;
+    node->fn_def.symbolName = strdup(name);
     node->fn_def.params = params;
     node->fn_def.paramCount = paramCount;
     node->type = ret_type;
@@ -160,9 +163,18 @@ ASTNode* newFnCall(const char *name, ASTNode *args, SA::Location loc){
     ASTNode *node = new ASTNode;
     node->kind = AST_CALL;
     node->call.name = strdup(name);
+    node->call.resolvedName = nullptr;
     node->call.args = args;
+    node->call.receiver = nullptr;
     node->type = new SA::Type(UNKNOWN, NULL); // To be resolved by semantic pass
     node->loc = loc;
+    return node;
+}
+
+ASTNode *newMethodCall(ASTNode *receiver, const char *name, ASTNode *args,
+                       SA::Location loc) {
+    ASTNode *node = newFnCall(name, args, loc);
+    node->call.receiver = receiver;
     return node;
 }
 
@@ -244,22 +256,57 @@ ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name
     return node;
 }
 
-ASTNode* newStruct(const char* name, ASTNode* fields, SA::Location loc) {
+static void setClassMethodOwner(ASTNode *methods, const char *className) {
+    if (!methods)
+        return;
+    if (methods->kind == AST_SEQ) {
+        setClassMethodOwner(methods->seq.a, className);
+        setClassMethodOwner(methods->seq.b, className);
+        return;
+    }
+    if (methods->kind != AST_FN)
+        return;
+
+    methods->fn_def.owner = strdup(className);
+    free(methods->fn_def.symbolName);
+    const size_t symbolLength = strlen(className) + strlen(methods->fn_def.name) + 3;
+    methods->fn_def.symbolName = (char *)malloc(symbolLength);
+    snprintf(methods->fn_def.symbolName, symbolLength, "%s::%s", className,
+             methods->fn_def.name);
+
+    // Put the receiver in the ordinary function signature. Later stages can
+    // now treat this method as a plain function with a leading Class* param.
+    const int oldParamCount = methods->fn_def.paramCount;
+    SA::Param *params = (SA::Param *)calloc(
+        (size_t)oldParamCount + 1, sizeof(SA::Param));
+    params[0].name = strdup("self");
+    auto *classType = new SA::Type(new std::string(className), nullptr);
+    params[0].type = new SA::Type(PTR, classType);
+    for (int index = 0; index < oldParamCount; ++index)
+        params[index + 1] = methods->fn_def.params[index];
+    free(methods->fn_def.params);
+    methods->fn_def.params = params;
+    methods->fn_def.paramCount = oldParamCount + 1;
+}
+
+ASTNode* newClass(const char* name, ASTNode* fields, ASTNode* methods, SA::Location loc) {
     ASTNode* node = new ASTNode;
-    node->kind = AST_STRUCT;
-    node->structDecl.name = strdup(name);
-    node->structDecl.fields = fields;
+    node->kind = AST_CLASS;
+    node->classDecl.name = strdup(name);
+    node->classDecl.fields = fields;
+    node->classDecl.methods = methods;
+    setClassMethodOwner(methods, name);
     node->type = nullptr;
     node->loc = loc;
     return node;
 }
 
-ASTNode* newStructInit(const char* name, ASTNode* fields, SA::Location loc) {
+ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc) {
     ASTNode* node = new ASTNode;
-    node->kind = AST_STRUCT_INIT;
-    node->structInit.name = strdup(name);
-    node->structInit.fields = fields;
-    node->type = nullptr;
+    node->kind = AST_CLASS_INIT;
+    node->classInit.name = strdup(name);
+    node->classInit.fields = fields;
+    node->type = new SA::Type(new std::string(name), nullptr);
     node->loc = loc;
     return node;
 }
@@ -271,7 +318,7 @@ ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc) {
     node->member.name = new std::string(name);
     node->member.index = 0;
     node->member.is_mutable = false;
-    node->type = nullptr;
+    node->type = new SA::Type(UNKNOWN, nullptr);
     node->loc = loc;
     return node;
 }

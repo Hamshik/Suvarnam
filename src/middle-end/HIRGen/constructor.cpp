@@ -130,7 +130,10 @@ HIRNode *HIRGenerator::createBlock(std::vector<HIRNode *> *statements) {
 
 // Helper: Lower a function definition/declaration
 HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
-  if (strcmp(node->fn_def.name, "main") == 0 &&
+  const char *loweredName = node->fn_def.symbolName
+                                ? node->fn_def.symbolName
+                                : node->fn_def.name;
+  if (!node->fn_def.owner && strcmp(node->fn_def.name, "main") == 0 &&
       (!node->type || !ctx->semantic.isNumeric(node->type->base))) {
     panic(node->loc, SEM_RETURN_TYPE_MISMATCH,
           "main requires return stmt or mumeric return datatype");
@@ -142,7 +145,7 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   fn_node->fn.params = new std::vector<SA::Param*>();
   fn_node->fn.body = new std::vector<HIRNode*>();
 
-  fn_node->fn.name = strdup(node->fn_def.name);
+  fn_node->fn.name = strdup(loweredName);
   fn_node->type = node->type ? node->type : 
       new SA::Type(VOID, nullptr); // Function return type
   fn_node->fn.paramCount = node->fn_def.paramCount;
@@ -166,9 +169,12 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   }
 
   // 2. Flatten Body: Transform recursive AST_SEQ into a linear vector
+  const std::string savedSelfClass = currSelfClass;
+  currSelfClass = node->fn_def.owner ? node->fn_def.owner : "";
   if (node->fn_def.body) {
     flattenSeq(node->fn_def.body, fn_node->fn.body);
   }
+  currSelfClass = savedSelfClass;
 
   return fn_node;
 }

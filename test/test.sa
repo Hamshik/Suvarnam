@@ -1,11 +1,22 @@
-import "fn.sa"
 
-fn main() {
-    process([[1,2,3,4,5,6], [7,8,9,10,11,12]]);
-    
-    for i in [[1,2,3,4,5,6], [7,8,9,10,11,12]]:
-        for j in i:
-            printf("val(main): %d\n", j);
-        
+fn i32 main() {
+    var mut test = Test{a: 10};
+    test.test();
+    test = Test2{a: 20};
+    test.tests();
     return 0;
+}
+
+class Test {
+    var i32 a = 10;
+    fn void test() {
+        printf("Test: %d\n", a);
+    }
+}
+
+class Test2 {
+    var i32 a = 10;
+    fn void tests() {
+        printf("Test2: %d\n", self.a);
+    }
 }

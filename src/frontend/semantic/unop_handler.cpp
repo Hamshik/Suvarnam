@@ -39,6 +39,12 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
     return n->type;
 
   case OP_ADDR:{
+    if (!n->unop.operand || n->unop.operand->kind != AST_VAR) {
+      Semantic::typeError(n,
+                          "address-of currently requires a variable name");
+      return n->type;
+    }
+
     n->type = new SA::Type(PTR, t);
     auto node = getBaseVar(n->unop.operand->var);
     if (!node)

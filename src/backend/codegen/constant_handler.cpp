@@ -9,8 +9,8 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
     return nullptr;
 
   switch (node->kind) {
-  case AST_STRUCT_INIT: {
-    if (!node->structInit.fields || !node->type)
+  case AST_CLASS_INIT: {
+    if (!node->classInit.fields || !node->type)
       return nullptr;
     auto *structType =
         llvm::dyn_cast_or_null<llvm::StructType>(irType(node->type));
@@ -21,7 +21,7 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
     values.reserve(structType->getNumElements());
     for (llvm::Type *fieldType : structType->elements())
       values.push_back(llvm::Constant::getNullValue(fieldType));
-    for (Fields *field : *node->structInit.fields) {
+    for (Fields *field : *node->classInit.fields) {
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode ||
           field->index >= structType->getNumElements())

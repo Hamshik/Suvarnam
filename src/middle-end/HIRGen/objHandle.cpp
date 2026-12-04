@@ -2,6 +2,7 @@
 #include "SymbolTable/SymbolTableInternal.hpp"
 #include "HIRGen/HIRGen.hpp"
 #include "utils/error_handler/error.h"
+#include <cstring>
 
 std::vector<ASTNode *>
 HIRGenerator::collectStructInitEntries(ASTNode *fields) const {
@@ -61,22 +62,22 @@ Fields *HIRGenerator::emitStructInitField(const Fields &declaration,
 }
 
 HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
-  if (!node || !node->structInit.name) {
+  if (!node || !node->classInit.name) {
     if (node)
       panic(node->loc, INTERNAL_ERROR, "Struct initializer has no name");
     return nullptr;
   }
 
-  const std::string structName = node->structInit.name;
+  const std::string structName = node->classInit.name;
   const size_t fieldCount = ctx->sym.structFieldCount(structName);
   const std::vector<ASTNode *> entries =
-      collectStructInitEntries(node->structInit.fields);
+      collectStructInitEntries(node->classInit.fields);
 
   const bool named = !entries.empty() && entries.front() &&
                      entries.front()->kind == AST_FIELD;
-  auto *result = new HIRNode(ASTKind::AST_STRUCT_INIT);
-  result->structInit.name = strdup(node->structInit.name);
-  result->structInit.fields = new std::vector<Fields *>();
+  auto *result = new HIRNode(ASTKind::AST_CLASS_INIT);
+  result->classInit.name = strdup(node->classInit.name);
+  result->classInit.fields = new std::vector<Fields *>();
   result->type = node->type;
   result->loc = node->loc;
 
@@ -98,7 +99,7 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
     Fields *field = emitStructInitField(*declaration, value, index);
     if (!field)
       return nullptr;
-    result->structInit.fields->push_back(field);
+    result->classInit.fields->push_back(field);
   }
 
   return result;
@@ -110,6 +111,16 @@ HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
 
   auto *member = new HIRNode(ASTKind::AST_MEMBER);
   member->memberAccess.target = generate(node->member.target);
+  if (!currSelfClass.empty() && node->member.target->kind == AST_VAR &&
+      node->member.target->var &&
+      strcmp(node->member.target->var, "self") == 0) {
+    auto *dereference = new HIRNode(ASTKind::AST_UNOP);
+    dereference->binary.op = OP_DEREF;
+    dereference->binary.left = member->memberAccess.target;
+    dereference->type = node->member.target->type;
+    dereference->loc = node->member.target->loc;
+    member->memberAccess.target = dereference;
+  }
   member->memberAccess.index = node->member.index;
   member->memberAccess.name = *node->member.name;
   member->type = node->type;

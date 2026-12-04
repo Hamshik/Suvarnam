@@ -1,28 +1,33 @@
 structs:
-    STRUCT IDENTIFIER LBRACE fields RBRACE
+    CLASS IDENTIFIER LBRACE fields opt_fns RBRACE
     {
-        $$ = newStruct($2->var, $4, @1 + @5);
+        $$ = newClass($2->var, $4, $5, @1 + @5);
+        ast_free($2);
+    }
+  | CLASS IDENTIFIER LBRACE opt_fns RBRACE
+    {
+        $$ = newClass($2->var, nullptr, $4, @1 + @5);
         ast_free($2);
     }
 ;
 
-struct_init:
-    IDENTIFIER LBRACE struct_init_fields RBRACE
+classInit:
+    IDENTIFIER LBRACE classInitFields RBRACE
     {
-        $$ = newStructInit($1->var, $3, @1 + @4);
+        $$ = newClassInit($1->var, $3, @1 + @4);
         ast_free($1);
     }
 ;
 
-struct_init_fields:
+classInitFields:
     /* empty */                         { $$ = null(ASTNode*); }
-    | struct_init_field                { $$ = $1; }
-    | struct_init_fields COMMA struct_init_field
+    | classInitField                { $$ = $1; }
+    | classInitFields COMMA classInitField
                                         { $$ = newSeq($1, $3); }
-    | struct_init_fields COMMA         { $$ = $1; }
+    | classInitFields COMMA         { $$ = $1; }
 ;
 
-struct_init_field:
+classInitField:
     IDENTIFIER COLON expr
     {
         $$ = newField(nullptr, $3, $1->var, @1 + @3);
@@ -32,8 +37,8 @@ struct_init_field:
 ;
 
 fields:
-    field                               { $$ = $1; }
-    | fields field                      { $$ = newSeq($1, $2); }
+      field                                 { $$ = $1; }
+    | fields field                          { $$ = newSeq($1, $2); }
 ;
 
 field:
@@ -53,5 +58,9 @@ field:
 opt_field_default:
     /* empty */                         { $$ = null(ASTNode*); }
     | ASSIGN expr                       { $$ = $2; }
+;
 
+opt_fns:
+    /* empty */ { $$ = null(ASTNode*); }
+    | fn_def opt_fns { $$ = $2 ? newSeq($1, $2) : $1; }
 ;

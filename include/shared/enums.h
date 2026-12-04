@@ -28,8 +28,8 @@ enum ASTKind {
     AST_BLOCK,
     AST_DECL,
     AST_FIELD,
-    AST_STRUCT,
-    AST_STRUCT_INIT,
+    AST_CLASS,
+    AST_CLASS_INIT,
     AST_MEMBER
 };
 

@@ -135,15 +135,15 @@ bool Writer::writeExpression(const HIRNode *node) {
     character('.');
     writeName(node->memberAccess.name.c_str());
     return true;
-  case AST_STRUCT_INIT:
-    if (!node->structInit.name || !node->structInit.fields)
+  case AST_CLASS_INIT:
+    if (!node->classInit.name || !node->classInit.fields)
       return false;
-    writeName(node->structInit.name);
+    writeName(node->classInit.name);
     text(" { ");
-    for (size_t i = 0; i < node->structInit.fields->size(); ++i) {
+    for (size_t i = 0; i < node->classInit.fields->size(); ++i) {
       if (i)
         text(", ");
-      const Fields *field = (*node->structInit.fields)[i];
+      const Fields *field = (*node->classInit.fields)[i];
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode)
         return false;

@@ -22,6 +22,7 @@ ASTNode *newWhilw(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newBool(bool, SA::Location);
 ASTNode *newFn(const char *, SA::Param *, int, SA::Type *, ASTNode *, SA::Location);
 ASTNode *newFnCall(const char *, ASTNode *, SA::Location);
+ASTNode *newMethodCall(ASTNode *, const char *, ASTNode *, SA::Location);
 ASTNode *newRet(ASTNode *, SA::Location);
 ASTNode *newImport(const char *, SA::Location);
 ASTNode *newList(ASTNode *, SA::Location);
@@ -30,8 +31,8 @@ ASTNode *newRange(ASTNode *, ASTNode *, ASTNode *, bool);
 ASTNode *newBreak(SA::Location);
 ASTNode *newCont(SA::Location);
 ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name, SA::Location loc);
-ASTNode* newStruct(const char* name, ASTNode* fields, SA::Location loc);
-ASTNode* newStructInit(const char* name, ASTNode* fields, SA::Location loc);
+ASTNode* newClass(const char* name, ASTNode* fields, ASTNode* methods, SA::Location loc);
+ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc);
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc);
 
 void ast_free(ASTNode *n);

@@ -5,6 +5,7 @@
 #include "shared/enums.h"
 #include "shared/nodes.h"
 #include "shared/structs.h"
+#include "frontend/ast/ast.h"
 #include "utils/error_handler/error.h"
 #include <cctype>
 #include <cstddef>
@@ -119,6 +120,19 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
     switch (exit_code) {
     case NOT_DECLARED:
+      if (!currClass.empty() &&
+          ctx->sym.structField(currClass, n->var)) {
+        char *fieldName = strdup(n->var);
+        free(n->var);
+        ASTNode *fieldAccess = newMember(
+            newVar("self", UNKNOWN, n->loc), fieldName, n->loc);
+        free(fieldName);
+        SA::Type *inferredType = n->type;
+        *n = *fieldAccess;
+        n->type = inferredType;
+        free(fieldAccess);
+        return checkStructMember(n);
+      }
       panic(n->loc, SEM_VAR_UNDECL, n->var);
       return nullptr;
 
@@ -245,10 +259,13 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_INDEX:
     return idxHandle(n);
 
-  case AST_STRUCT:
-    return checkStruct(n, type);
+  case AST_CLASS: {
+    SA::Type *classType = checkStruct(n, type);
+    checkExpr(n->classDecl.methods, type);
+    return classType;
+  }
 
-  case AST_STRUCT_INIT:
+  case AST_CLASS_INIT:
     return checkStructInit(n, type);
 
   case AST_MEMBER:

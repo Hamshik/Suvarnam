@@ -29,12 +29,12 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   if (!n)
     return nullptr;
 
-  std::string structName = n->structDecl.name ? n->structDecl.name : "";
+  std::string structName = n->classDecl.name ? n->classDecl.name : "";
   if (structName.empty())
     return nullptr;
 
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS)
-    ctx->sym.structDeclare(structName, n);
+    ctx->sym.classDeclare(structName, n);
   else if (ctx->sym.structDefinition(structName) != n) {
     panic(n->loc, SEM_VAR_REDECL, structName.c_str());
     return nullptr;
@@ -143,10 +143,10 @@ bool Semantic::checkStructInitRequiredFields(
 }
 
 SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
-  if (!n || !n->structInit.name)
+  if (!n || !n->classInit.name)
     return nullptr;
 
-  const std::string structName = n->structInit.name;
+  const std::string structName = n->classInit.name;
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS) {
     panic(n->loc, SEM_VAR_UNDECL, structName.c_str());
     return nullptr;
@@ -154,7 +154,8 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
 
   SA::Type *structType = new SA::Type(new std::string(structName), nullptr);
   const bool inferredType =
-      type && type->kind == SA::PRIMITIVE && type->base == UNKNOWN;
+      type && type->kind == SA::PRIMITIVE &&
+      (type->base == UNKNOWN || type->base == ANY);
   if (type && !inferredType &&
       !(type->kind == SA::USER_DEFINED && type->objType &&
         *type->objType == structName)) {
@@ -165,7 +166,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
   }
 
   const std::vector<ASTNode *> entries =
-      collectStructInitEntries(n->structInit.fields);
+      collectStructInitEntries(n->classInit.fields);
   const bool named =
       !entries.empty() && entries.front() && entries.front()->kind == AST_FIELD;
   std::unordered_set<std::string> initialized;

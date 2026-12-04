@@ -192,6 +192,11 @@ HIRNode *HIRGenerator::createVar(ASTNode *node) {
   HIRNode *m_node = new HIRNode(ASTKind::AST_VAR);
   m_node->name = strdup(node->var);
   m_node->type = node->type;
+  if (node->var && strcmp(node->var, "self") == 0 &&
+      !currSelfClass.empty()) {
+    auto *classType = new SA::Type(new std::string(currSelfClass), nullptr);
+    m_node->type = new SA::Type(PTR, classType);
+  }
   m_node->isglobal = node->isglobal;
   m_node->loc = node->loc;
   return m_node;

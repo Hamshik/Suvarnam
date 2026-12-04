@@ -40,7 +40,7 @@ expr:
 
     | LPAREN expr RPAREN         { $$ = $2; }
 
-    | struct_init                { $$ = $1; }
+    | classInit                { $$ = $1; }
     | list_stmt                  { $$ = $1; } 
     | index_stmt                 { $$ = $1; $$->isglobal = $1->isglobal;}
     | standAloneExpr             { $$ = $1; }
@@ -52,6 +52,11 @@ standAloneExpr:
     | expr DOT IDENTIFIER %prec DOT
     {
       $$ = newMember($1, $3->var, @1 + @3);
+      ast_free($3);
+    }
+    | expr DOT IDENTIFIER LPAREN opt_args RPAREN
+    {
+      $$ = newMethodCall($1, $3->var, $5, @1 + @6);
       ast_free($3);
     }
     | expr ARROW IDENTIFIER {

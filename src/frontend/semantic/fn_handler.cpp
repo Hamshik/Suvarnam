@@ -3,6 +3,7 @@
 #include "SymbolTable/BuiltinRegistry.hpp"
 #include "shared/enums.h"
 #include "shared/structs.h"
+#include "frontend/ast/ast.h"
 #include <float.h>
 #include <limits.h>
 #include <stdio.h>
@@ -46,32 +47,28 @@ ResolvedSig Semantic::getCallSig(const char* name) {
   return sig;
 }
 
-void Semantic::updateRetTy(const char *fn_name, SA::Type *rt) {
-  if (!fn_name || !rt)
-    return;
-
-  FnSymbol *fn = ctx->sym.fnFind(fn_name);
-  if (!fn)
-    return;
-
-  fn->ret = rt;
-  fn->node_ptr->type = rt;
-
-  if (currFnRet && currFnRet->base == UNKNOWN) 
-    currFnRet = rt;
-
-}
-
 SA::Type* Semantic::fn(ASTNode *n) {
-  
-  fn_name = n->fn_def.name;
+  fn_name = n->fn_def.symbolName ? n->fn_def.symbolName : n->fn_def.name;
+
+  const std::string savedClass = currClass;
+  currClass = n->fn_def.owner ? n->fn_def.owner : "";
 
   ctx->sym.push();
   for (int i = 0; i < n->fn_def.paramCount; i++) {
     if (!n->fn_def.params[i].type) n->fn_def.params[i].type = new SA::Type(UNKNOWN, NULL);
+
+    SA::Type *parameterType = n->fn_def.params[i].type;
+    // The signature carries Class* for codegen. Within the method body,
+    // `self` has the class value type so ordinary field checking applies.
+    if (!currClass.empty() && i == 0 &&
+        strcmp(n->fn_def.params[i].name, "self") == 0)
+      parameterType = new SA::Type(new std::string(currClass), nullptr);
     
+    const bool isMutableReceiver =
+        currClass.empty() || i != 0 ||
+        strcmp(n->fn_def.params[i].name, "self") != 0;
     if (!ctx->sym.declare(n->fn_def.params[i].name, &n->isglobal,
-       n->fn_def.params[i].type, nullptr, true))
+       parameterType, nullptr, isMutableReceiver))
       panic(n->loc, SEM_OTHER_ERROR,
             logf_msg("duplicate parameter name: %s",
                      n->fn_def.params[i].name));
@@ -102,6 +99,7 @@ SA::Type* Semantic::fn(ASTNode *n) {
   fnRet = saved_g_fn_ret;
   currFnRet = saved_current_fn_ret_type;
   isInFn = saved_in_fn;
+  currClass = savedClass;
 
   ctx->sym.pop();
   return nullptr;
@@ -110,8 +108,32 @@ SA::Type* Semantic::fn(ASTNode *n) {
 SA::Type* Semantic::call(ASTNode *n) {
   if (!n || !n->call.name) return nullptr;
 
+  std::string lookupName = n->call.name;
+  if (!n->call.receiver && !currClass.empty()) {
+    const std::string classMethodName = currClass + "::" + n->call.name;
+    if (ctx->sym.fnFind(classMethodName.c_str())) {
+      n->call.receiver = newVar("self", UNKNOWN, n->loc);
+      lookupName = classMethodName;
+      if (!n->call.resolvedName)
+        n->call.resolvedName = strdup(lookupName.c_str());
+    }
+  }
+  if (n->call.receiver) {
+    SA::Type *receiverType = checkExpr(n->call.receiver);
+    if (!receiverType || receiverType->isPoisonTy())
+      return receiverType;
+    if (receiverType->kind != SA::USER_DEFINED || !receiverType->objType) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Method calls require an instance of a class");
+      return nullptr;
+    }
+    lookupName = *receiverType->objType + "::" + n->call.name;
+    if (!n->call.resolvedName)
+      n->call.resolvedName = strdup(lookupName.c_str());
+  }
+
   // Special handling for built-in 'len' property
-  if (strcmp(n->call.name, "len") == 0) {
+  if (!n->call.receiver && strcmp(n->call.name, "len") == 0) {
     SA::Type* arg_type = checkExpr(n->call.args);
     if (!arg_type || arg_type->base != LIST) {
       panic( n->loc, SEM_INDEX_NOT_ARRAY, "len() expects a list argument");
@@ -122,7 +144,11 @@ SA::Type* Semantic::call(ASTNode *n) {
     return n->type;
   }
 
-  ResolvedSig sig = getCallSig(n->call.name);
+  ResolvedSig sig = getCallSig(lookupName.c_str());
+  FnSymbol *f = ctx->sym.fnFind(lookupName.c_str());
+  const int parameterOffset =
+      n->call.receiver && f && f->node_ptr && f->node_ptr->fn_def.owner ? 1 : 0;
+  sig.paramCount -= parameterOffset;
   
   if (!sig.exists) {
     panic( n->loc, SEM_CALL_UNDEF_FN, n->call.name);
@@ -139,8 +165,9 @@ SA::Type* Semantic::call(ASTNode *n) {
       it = NULL;
   }
 
-  FnSymbol *f = ctx->sym.fnFind(n->call.name);
-  BuiltinFunction* b = BuiltinRegistry::instance().lookup(n->call.name);
+  BuiltinFunction* b = n->call.receiver
+                           ? nullptr
+                           : BuiltinRegistry::instance().lookup(n->call.name);
 
   bool isVariadicBuiltin = false;
   bool has_variadic_user_param = false;
@@ -154,7 +181,7 @@ SA::Type* Semantic::call(ASTNode *n) {
     }
   }
   if (f) {
-    for (int i = 0; i < f->paramCount; ++i) {
+    for (int i = parameterOffset; i < f->paramCount; ++i) {
       if (f->params[i].is_variadic) {
         has_variadic_user_param = true;
         break;
@@ -179,8 +206,8 @@ SA::Type* Semantic::call(ASTNode *n) {
     for (int i = 0; i < sig.paramCount; ++i) {
       ASTNode *cur = arg ? (arg->kind == AST_SEQ ? arg->seq.a : arg) : NULL;
       SA::Type *want = nullptr;
-      if (f && i < f->paramCount) {
-        want = f->params[i].type;
+      if (f && i + parameterOffset < f->paramCount) {
+        want = f->params[i + parameterOffset].type;
       } else if (b && i < (int)b->param_types.size()) {
         want = b->param_types[i]->type;
       }
@@ -256,7 +283,8 @@ SA::Type* Semantic::call(ASTNode *n) {
   } else /* has_variadic_user_param */ {
     // Build variadic inner type list
     std::vector<SA::Type *> variadic_inner_types;
-    for (int i = fixed_user_param_count; i < f->paramCount; ++i) {
+    for (int i = fixed_user_param_count + parameterOffset;
+         i < f->paramCount; ++i) {
       if (f->params[i].is_variadic) {
         SA::Type *inner = f->params[i].type ? f->params[i].type->inner : nullptr;
         variadic_inner_types.push_back(inner);
@@ -273,7 +301,9 @@ SA::Type* Semantic::call(ASTNode *n) {
     // First, check fixed parameters
     for (int i = 0; i < (int)fixed_user_param_count; ++i, ++idx) {
       ASTNode *cur = arg ? (arg->kind == AST_SEQ ? arg->seq.a : arg) : NULL;
-      SA::Type *want = f && i < f->paramCount ? f->params[i].type : nullptr;
+      SA::Type *want = f && i + parameterOffset < f->paramCount
+                           ? f->params[i + parameterOffset].type
+                           : nullptr;
       if (want && want->base != UNKNOWN && isNumeric(want->base))
         forceNumericType(cur, want->base);
       SA::Type *at = checkExpr(cur, want);
@@ -382,10 +412,6 @@ SA::Type* Semantic::ret(ASTNode *n) {
 
   // Check the type of the return expression, passing the expected return type for inference
   SA::Type* rt = checkExpr(n->ret.value, currFnRet);
-  
-  if(fnRet== UNKNOWN){
-    updateRetTy(fn_name, rt);
-  }
 
   // Handle potential null from checkExpr (error already reported)
   if (!rt) {

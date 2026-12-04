@@ -61,6 +61,7 @@ public:
   void pop();
   void clearSym();
   bool fnDeclare(ASTNode *);
+  bool fnDeclareAs(ASTNode *, const char *);
   FnSymbol *fnFind(const char *);
   void clearFns();
   DataTypes updateType(const char *, DataTypes);
@@ -72,7 +73,7 @@ public:
   void restoreTypes(const std::vector<SemanticTypeState> &);
 
   exitcode structExists(const std::string& name) const;
-  void structDeclare(std::string& name, ASTNode *node);
+  void classDeclare(std::string& name, ASTNode *node);
   const Fields *structField(const std::string& structName,
                             const std::string& fieldName) const;
   const Fields *structFieldAt(const std::string& structName,

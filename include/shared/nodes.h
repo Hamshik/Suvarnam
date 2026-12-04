@@ -51,8 +51,8 @@ typedef struct ASTNode {
         } fornode;
         
         // function definition and call
-        struct { char *name; SA::Param *params; int paramCount; struct ASTNode *body; } fn_def;
-        struct { char *name; struct ASTNode *args; } call;
+        struct { char *name; char *owner; char *symbolName; SA::Param *params; int paramCount; struct ASTNode *body; } fn_def;
+        struct { char *name; char *resolvedName; struct ASTNode *args; struct ASTNode *receiver; } call;
         struct { struct ASTNode *value; } ret;
         //Import Nodes
         struct { char *path; } importNode;
@@ -71,8 +71,8 @@ typedef struct ASTNode {
             bool islhs;
         } index;
         struct { struct ASTNode *defaultField; std::string* name; } field;
-        struct { char *name; struct ASTNode *fields; } structDecl;
-        struct { char *name; struct ASTNode *fields; } structInit;
+        struct { char *name; struct ASTNode *fields; struct ASTNode *methods; } classDecl;
+        struct { char *name; struct ASTNode *fields; } classInit;
         struct {
             struct ASTNode *target;
             std::string *name;

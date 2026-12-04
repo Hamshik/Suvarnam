@@ -17,15 +17,20 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     return;
   }
 
-  if (n->kind == AST_STRUCT) {
-    std::string struct_name = n->structDecl.name ? n->structDecl.name : "";
-    ctx->sym.structDeclare(struct_name, n);
+  if (n->kind == AST_CLASS) {
+    std::string struct_name = n->classDecl.name ? n->classDecl.name : "";
+    ctx->sym.classDeclare(struct_name, n);
+    // Methods use the existing function registry for now. This makes their
+    // signatures visible before any function body is checked, like top-level
+    // functions. HIR lowering can later turn them into ordinary functions.
+    regGlobalVarAndFn(n->classDecl.methods);
     return;
   }
 
   // Capture every function signature early
   if (n->kind == AST_FN) {
-    const char *fn_name = n->fn_def.name;
+    const char *fn_name = n->fn_def.symbolName ? n->fn_def.symbolName
+                                               : n->fn_def.name;
 
     // Ensure the function isn't duplicated
     if (ctx->sym.fnFind(fn_name) != nullptr) {
@@ -60,7 +65,7 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     }
 
     // Push into the global functional index map
-    ctx->sym.fnDeclare(n);
+    ctx->sym.fnDeclareAs(n, fn_name);
   }
 
   if (n->kind == AST_IMPORT) {
