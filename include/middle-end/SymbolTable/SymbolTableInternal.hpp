@@ -43,6 +43,8 @@ class SemanticSymTable {
   std::unordered_map<std::string, std::unique_ptr<ASTMod>> mod;
   std::unordered_map<std::string,
                      std::unique_ptr<std::map<std::string, Fields>>> structs;
+  std::unordered_map<std::string,
+                     std::unique_ptr<std::map<std::string, Fields>>> staticFields;
   std::unordered_map<std::string, std::vector<Fields *>> structFieldOrder;
   std::unordered_map<std::string, ASTNode *> structDefinitions;
   Importer* importer;
@@ -75,6 +77,8 @@ public:
   exitcode structExists(const std::string& name) const;
   void classDeclare(std::string& name, ASTNode *node);
   const Fields *structField(const std::string& structName,
+                            const std::string& fieldName) const;
+  const Fields *staticField(const std::string& structName,
                             const std::string& fieldName) const;
   const Fields *structFieldAt(const std::string& structName,
                               size_t index) const;

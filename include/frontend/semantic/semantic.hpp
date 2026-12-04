@@ -24,6 +24,7 @@ class Semantic {
   int inLoop = 0;
   SA::Type *currFnRet = nullptr;
   std::string currClass;
+  bool currFnStatic = false;
   size_t checkDepth = 0;
 
   void regGlobalVarAndFn(ASTNode*);
@@ -79,6 +80,7 @@ class Semantic {
       const std::vector<ASTNode *> &entries, bool named,
       const std::unordered_set<std::string> &initialized);
   SA::Type *checkStructMember(ASTNode *n);
+  SA::Type *checkStaticMember(ASTNode *n);
 
 public:
   bool importParseFailed = false;

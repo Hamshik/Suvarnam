@@ -63,6 +63,7 @@ void ast_free(ASTNode *n) {
         case AST_CALL:
             free(n->call.name);
             free(n->call.resolvedName);
+            free(n->call.staticOwner);
             ast_free(n->call.args);
             ast_free(n->call.receiver);
             break;
@@ -80,6 +81,7 @@ void ast_free(ASTNode *n) {
             free(n->classDecl.name);
             ast_free(n->classDecl.fields);
             ast_free(n->classDecl.methods);
+            ast_free(n->classDecl.staticFields);
             break;
 
         case AST_CLASS_INIT:
@@ -90,6 +92,11 @@ void ast_free(ASTNode *n) {
         case AST_MEMBER:
             ast_free(n->member.target);
             delete n->member.name;
+            break;
+
+        case AST_STATIC_MEMBER:
+            free(n->staticMember.className);
+            delete n->staticMember.name;
             break;
 
         case AST_BOOL:

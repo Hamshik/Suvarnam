@@ -54,6 +54,18 @@ standAloneExpr:
       $$ = newMember($1, $3->var, @1 + @3);
       ast_free($3);
     }
+    | IDENTIFIER SCOPE IDENTIFIER
+    {
+      $$ = newStaticMember($1->var, $3->var, @1 + @3);
+      ast_free($1);
+      ast_free($3);
+    }
+    | IDENTIFIER SCOPE IDENTIFIER LPAREN opt_args RPAREN
+    {
+      $$ = newStaticMethodCall($1->var, $3->var, $5, @1 + @6);
+      ast_free($1);
+      ast_free($3);
+    }
     | expr DOT IDENTIFIER LPAREN opt_args RPAREN
     {
       $$ = newMethodCall($1, $3->var, $5, @1 + @6);

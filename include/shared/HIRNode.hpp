@@ -24,6 +24,8 @@ struct Fields {
     std::string name;
     size_t index = 0;
     bool isMut = false;
+    bool isStatic = false;
+    AccessLevel access = ACCESS_PUBLIC;
     SA::Type *type = nullptr;
 };
 
@@ -97,6 +99,7 @@ class HIRNode {
             std::vector<SA::Param*>* params;
             size_t paramCount;
             const char* name;
+            bool isInternal;
         } fn;
 
         struct { struct HIRNode *value; } ret;

@@ -197,13 +197,15 @@ void IRGen::emitGlobVar(HIRNode *n) {
               ? llvm::ArrayType::get(llvm::Type::getInt8Ty(ctx), 32)
               : irType(valueType);
       llvm::Constant *initializer =
-          stmt->isDynamic ? llvm::Constant::getNullValue(storageType)
-                          : tryEmitConst(stmt->assign.value);
+          stmt->isDynamic || !stmt->assign.value
+              ? llvm::Constant::getNullValue(storageType)
+              : tryEmitConst(stmt->assign.value);
       if (!initializer)
         panic(n->loc, INTERNAL_ERROR,
               "Failed to emit constant initializer for global variable");
 
-      if (valueType->kind == SA::PRIMITIVE && valueType->base == LIST) {
+      if (stmt->assign.value && valueType->kind == SA::PRIMITIVE &&
+          valueType->base == LIST) {
         if (!initializer || !initializer->getType()->isArrayTy()) {
           panic(n->loc, INTERNAL_ERROR,
                 "Global list initializer must lower to an array constant");

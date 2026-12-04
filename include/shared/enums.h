@@ -30,7 +30,15 @@ enum ASTKind {
     AST_FIELD,
     AST_CLASS,
     AST_CLASS_INIT,
-    AST_MEMBER
+    AST_MEMBER,
+    AST_STATIC_MEMBER,
+    AST_ACCESS_LABEL
+};
+
+enum AccessLevel {
+    ACCESS_PUBLIC,
+    ACCESS_PRIVATE,
+    ACCESS_PROTECTED
 };
 
 enum DataTypes {

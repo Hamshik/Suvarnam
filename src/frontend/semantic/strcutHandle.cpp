@@ -83,6 +83,7 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
                                            : "<unnamed>"));
   };
   checkFieldDefaults(n->classDecl.fields);
+  checkFieldDefaults(n->classDecl.staticFields);
 
   if (!type || (type->kind == SA::PRIMITIVE && type->base == UNKNOWN))
     type = n->type;
@@ -253,15 +254,54 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
 
   const Fields *field =
       ctx->sym.structField(*targetType->objType, *n->member.name);
-  if (!field || field->name.empty() || !field->type) {
+  if (!field) {
+    if (ctx->sym.staticField(*targetType->objType, *n->member.name))
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Static fields must be accessed with Class::field");
+    else
+      panic(n->loc, SEM_OTHER_ERROR,
+            logf_msg("struct '%s' has no field named '%s'",
+                     targetType->objType->c_str(), n->member.name->c_str()));
+    return nullptr;
+  }
+  if (field->name.empty() || !field->type) {
     panic(n->loc, SEM_OTHER_ERROR,
           logf_msg("struct '%s' has no field named '%s'",
                    targetType->objType->c_str(), n->member.name->c_str()));
     return nullptr;
   }
 
+  if (field->access != ACCESS_PUBLIC && currClass != *targetType->objType) {
+    panic(n->loc, SEM_OTHER_ERROR, "Field is not accessible here");
+    return nullptr;
+  }
+
   n->member.index = field->index;
   n->member.is_mutable = field->isMut;
   n->type = field->type;
+  return n->type;
+}
+
+SA::Type *Semantic::checkStaticMember(ASTNode *n) {
+  if (!n || !n->staticMember.className || !n->staticMember.name)
+    return nullptr;
+  const std::string owner = n->staticMember.className;
+  const Fields *field = ctx->sym.staticField(owner, *n->staticMember.name);
+  if (!field) {
+    if (ctx->sym.structField(owner, *n->staticMember.name))
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Instance fields require an object; use object.field");
+    else
+      panic(n->loc, SEM_OTHER_ERROR,
+            logf_msg("class '%s' has no static field named '%s'",
+                     owner.c_str(), n->staticMember.name->c_str()));
+    return nullptr;
+  }
+  if (field->access != ACCESS_PUBLIC && currClass != owner) {
+    panic(n->loc, SEM_OTHER_ERROR, "Static field is not accessible here");
+    return nullptr;
+  }
+  n->type = field->type;
+  n->staticMember.is_mutable = field->isMut;
   return n->type;
 }

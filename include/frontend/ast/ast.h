@@ -23,6 +23,7 @@ ASTNode *newBool(bool, SA::Location);
 ASTNode *newFn(const char *, SA::Param *, int, SA::Type *, ASTNode *, SA::Location);
 ASTNode *newFnCall(const char *, ASTNode *, SA::Location);
 ASTNode *newMethodCall(ASTNode *, const char *, ASTNode *, SA::Location);
+ASTNode *newStaticMethodCall(const char *, const char *, ASTNode *, SA::Location);
 ASTNode *newRet(ASTNode *, SA::Location);
 ASTNode *newImport(const char *, SA::Location);
 ASTNode *newList(ASTNode *, SA::Location);
@@ -31,9 +32,13 @@ ASTNode *newRange(ASTNode *, ASTNode *, ASTNode *, bool);
 ASTNode *newBreak(SA::Location);
 ASTNode *newCont(SA::Location);
 ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name, SA::Location loc);
-ASTNode* newClass(const char* name, ASTNode* fields, ASTNode* methods, SA::Location loc);
+ASTNode* newClass(const char* name, ASTNode* members, SA::Location loc);
 ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc);
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc);
+ASTNode* newStaticMember(const char *className, const char *name, SA::Location loc);
+ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);
+void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
+                    bool hasExplicitAccess);
 
 void ast_free(ASTNode *n);
 ASTNode *ast_alloc(void);

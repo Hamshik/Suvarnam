@@ -51,7 +51,9 @@ SA::Type* Semantic::fn(ASTNode *n) {
   fn_name = n->fn_def.symbolName ? n->fn_def.symbolName : n->fn_def.name;
 
   const std::string savedClass = currClass;
+  const bool savedStatic = currFnStatic;
   currClass = n->fn_def.owner ? n->fn_def.owner : "";
+  currFnStatic = n->fn_def.isStatic;
 
   ctx->sym.push();
   for (int i = 0; i < n->fn_def.paramCount; i++) {
@@ -60,12 +62,12 @@ SA::Type* Semantic::fn(ASTNode *n) {
     SA::Type *parameterType = n->fn_def.params[i].type;
     // The signature carries Class* for codegen. Within the method body,
     // `self` has the class value type so ordinary field checking applies.
-    if (!currClass.empty() && i == 0 &&
+    if (!currClass.empty() && !currFnStatic && i == 0 &&
         strcmp(n->fn_def.params[i].name, "self") == 0)
       parameterType = new SA::Type(new std::string(currClass), nullptr);
     
     const bool isMutableReceiver =
-        currClass.empty() || i != 0 ||
+        currClass.empty() || currFnStatic || i != 0 ||
         strcmp(n->fn_def.params[i].name, "self") != 0;
     if (!ctx->sym.declare(n->fn_def.params[i].name, &n->isglobal,
        parameterType, nullptr, isMutableReceiver))
@@ -100,6 +102,7 @@ SA::Type* Semantic::fn(ASTNode *n) {
   currFnRet = saved_current_fn_ret_type;
   isInFn = saved_in_fn;
   currClass = savedClass;
+  currFnStatic = savedStatic;
 
   ctx->sym.pop();
   return nullptr;
@@ -109,13 +112,20 @@ SA::Type* Semantic::call(ASTNode *n) {
   if (!n || !n->call.name) return nullptr;
 
   std::string lookupName = n->call.name;
+  if (n->call.staticOwner) {
+    lookupName = std::string(n->call.staticOwner) + "::" + n->call.name;
+    if (!n->call.resolvedName)
+      n->call.resolvedName = strdup(lookupName.c_str());
+  }
   if (!n->call.receiver && !currClass.empty()) {
     const std::string classMethodName = currClass + "::" + n->call.name;
-    if (ctx->sym.fnFind(classMethodName.c_str())) {
-      n->call.receiver = newVar("self", UNKNOWN, n->loc);
+    FnSymbol *method = ctx->sym.fnFind(classMethodName.c_str());
+    if (method) {
       lookupName = classMethodName;
       if (!n->call.resolvedName)
         n->call.resolvedName = strdup(lookupName.c_str());
+      if (method->node_ptr && !method->node_ptr->fn_def.isStatic)
+        n->call.receiver = newVar("self", UNKNOWN, n->loc);
     }
   }
   if (n->call.receiver) {
@@ -128,6 +138,12 @@ SA::Type* Semantic::call(ASTNode *n) {
       return nullptr;
     }
     lookupName = *receiverType->objType + "::" + n->call.name;
+    FnSymbol *method = ctx->sym.fnFind(lookupName.c_str());
+    if (method && method->node_ptr->fn_def.isStatic) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Static methods must be called with Class::method");
+      return nullptr;
+    }
     if (!n->call.resolvedName)
       n->call.resolvedName = strdup(lookupName.c_str());
   }
@@ -146,6 +162,18 @@ SA::Type* Semantic::call(ASTNode *n) {
 
   ResolvedSig sig = getCallSig(lookupName.c_str());
   FnSymbol *f = ctx->sym.fnFind(lookupName.c_str());
+  if (f && f->node_ptr && f->node_ptr->fn_def.owner) {
+    const auto &method = f->node_ptr->fn_def;
+    if (n->call.staticOwner && !method.isStatic) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Instance methods require an object; use object.method");
+      return nullptr;
+    }
+    if (method.access != ACCESS_PUBLIC && currClass != method.owner) {
+      panic(n->loc, SEM_OTHER_ERROR, "Method is not accessible here");
+      return nullptr;
+    }
+  }
   const int parameterOffset =
       n->call.receiver && f && f->node_ptr && f->node_ptr->fn_def.owner ? 1 : 0;
   sig.paramCount -= parameterOffset;

@@ -119,7 +119,7 @@ void panic(SA::Location loc, errc_t code, const char *detail) {
     span_width = 1;
   fprintf(stderr, SA_BOLD SA_RED "^");
   while (--span_width)
-    fputc('-', stderr);
+    fprintf(stderr, "─");
   fprintf(stderr, SA_RESET "\n");
 
   free(src);

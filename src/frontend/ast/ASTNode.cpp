@@ -148,6 +148,9 @@ ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *re
     node->fn_def.name = strdup(name);
     node->fn_def.owner = nullptr;
     node->fn_def.symbolName = strdup(name);
+    node->fn_def.isStatic = false;
+    node->fn_def.access = ACCESS_PUBLIC;
+    node->fn_def.hasExplicitAccess = false;
     node->fn_def.params = params;
     node->fn_def.paramCount = paramCount;
     node->type = ret_type;
@@ -164,6 +167,7 @@ ASTNode* newFnCall(const char *name, ASTNode *args, SA::Location loc){
     node->kind = AST_CALL;
     node->call.name = strdup(name);
     node->call.resolvedName = nullptr;
+    node->call.staticOwner = nullptr;
     node->call.args = args;
     node->call.receiver = nullptr;
     node->type = new SA::Type(UNKNOWN, NULL); // To be resolved by semantic pass
@@ -175,6 +179,13 @@ ASTNode *newMethodCall(ASTNode *receiver, const char *name, ASTNode *args,
                        SA::Location loc) {
     ASTNode *node = newFnCall(name, args, loc);
     node->call.receiver = receiver;
+    return node;
+}
+
+ASTNode *newStaticMethodCall(const char *className, const char *name,
+                             ASTNode *args, SA::Location loc) {
+    ASTNode *node = newFnCall(name, args, loc);
+    node->call.staticOwner = strdup(className);
     return node;
 }
 
@@ -251,51 +262,118 @@ ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name
     node->type = type;
     node->field.defaultField = defaultField;
     node->field.name = new std::string(name);
+    node->field.isStatic = false;
+    node->field.access = ACCESS_PRIVATE;
     node->ismut = false;
     node->loc = loc;
     return node;
 }
 
-static void setClassMethodOwner(ASTNode *methods, const char *className) {
-    if (!methods)
+void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
+                    bool hasExplicitAccess) {
+    if (!fn || fn->kind != AST_FN)
         return;
-    if (methods->kind == AST_SEQ) {
-        setClassMethodOwner(methods->seq.a, className);
-        setClassMethodOwner(methods->seq.b, className);
-        return;
-    }
-    if (methods->kind != AST_FN)
-        return;
-
-    methods->fn_def.owner = strdup(className);
-    free(methods->fn_def.symbolName);
-    const size_t symbolLength = strlen(className) + strlen(methods->fn_def.name) + 3;
-    methods->fn_def.symbolName = (char *)malloc(symbolLength);
-    snprintf(methods->fn_def.symbolName, symbolLength, "%s::%s", className,
-             methods->fn_def.name);
-
-    // Put the receiver in the ordinary function signature. Later stages can
-    // now treat this method as a plain function with a leading Class* param.
-    const int oldParamCount = methods->fn_def.paramCount;
-    SA::Param *params = (SA::Param *)calloc(
-        (size_t)oldParamCount + 1, sizeof(SA::Param));
-    params[0].name = strdup("self");
-    auto *classType = new SA::Type(new std::string(className), nullptr);
-    params[0].type = new SA::Type(PTR, classType);
-    for (int index = 0; index < oldParamCount; ++index)
-        params[index + 1] = methods->fn_def.params[index];
-    free(methods->fn_def.params);
-    methods->fn_def.params = params;
-    methods->fn_def.paramCount = oldParamCount + 1;
+    fn->fn_def.isStatic = isStatic;
+    fn->fn_def.access = access;
+    fn->fn_def.hasExplicitAccess = hasExplicitAccess;
 }
 
-ASTNode* newClass(const char* name, ASTNode* fields, ASTNode* methods, SA::Location loc) {
+ASTNode *newAccessLabel(AccessLevel access, SA::Location loc) {
+    ASTNode *node = new ASTNode;
+    node->kind = AST_ACCESS_LABEL;
+    node->accessLabel.access = access;
+    node->loc = loc;
+    return node;
+}
+
+ASTNode *newStaticMember(const char *className, const char *name,
+                         SA::Location loc) {
+    ASTNode *node = new ASTNode;
+    node->kind = AST_STATIC_MEMBER;
+    node->staticMember.className = strdup(className);
+    node->staticMember.name = new std::string(name);
+    node->staticMember.is_mutable = false;
+    node->type = new SA::Type(UNKNOWN, nullptr);
+    node->loc = loc;
+    return node;
+}
+
+namespace {
+struct ClassMemberLists {
+    ASTNode *fields = nullptr;
+    ASTNode *methods = nullptr;
+    ASTNode *staticFields = nullptr;
+    AccessLevel fieldAccess = ACCESS_PRIVATE;
+    AccessLevel methodAccess = ACCESS_PUBLIC;
+};
+
+void appendClassMember(ASTNode *&list, ASTNode *member) {
+    if (!member)
+        return;
+    list = list ? newSeq(list, member) : member;
+}
+
+void partitionClassMembers(ASTNode *member, ClassMemberLists &lists,
+                           const char *className) {
+    if (!member)
+        return;
+    if (member->kind == AST_SEQ) {
+        partitionClassMembers(member->seq.a, lists, className);
+        partitionClassMembers(member->seq.b, lists, className);
+        free(member);
+        return;
+    }
+    if (member->kind == AST_ACCESS_LABEL) {
+        lists.fieldAccess = member->accessLabel.access;
+        lists.methodAccess = member->accessLabel.access;
+        free(member);
+        return;
+    }
+    if (member->kind == AST_FIELD) {
+        member->field.access = lists.fieldAccess;
+        appendClassMember(member->field.isStatic ? lists.staticFields
+                                                : lists.fields,
+                          member);
+        return;
+    }
+    if (member->kind != AST_FN)
+        return;
+
+    if (!member->fn_def.hasExplicitAccess)
+        member->fn_def.access = lists.methodAccess;
+    member->fn_def.owner = strdup(className);
+    free(member->fn_def.symbolName);
+    const size_t symbolLength = strlen(className) + strlen(member->fn_def.name) + 3;
+    member->fn_def.symbolName = (char *)malloc(symbolLength);
+    snprintf(member->fn_def.symbolName, symbolLength, "%s::%s", className,
+             member->fn_def.name);
+
+    if (!member->fn_def.isStatic) {
+        const int oldCount = member->fn_def.paramCount;
+        auto *params = (SA::Param *)calloc((size_t)oldCount + 1,
+                                            sizeof(SA::Param));
+        params[0].name = strdup("self");
+        auto *classType = new SA::Type(new std::string(className), nullptr);
+        params[0].type = new SA::Type(PTR, classType);
+        for (int index = 0; index < oldCount; ++index)
+            params[index + 1] = member->fn_def.params[index];
+        free(member->fn_def.params);
+        member->fn_def.params = params;
+        member->fn_def.paramCount = oldCount + 1;
+    }
+    appendClassMember(lists.methods, member);
+}
+} // namespace
+
+ASTNode *newClass(const char *name, ASTNode *members, SA::Location loc) {
     ASTNode* node = new ASTNode;
     node->kind = AST_CLASS;
     node->classDecl.name = strdup(name);
-    node->classDecl.fields = fields;
-    node->classDecl.methods = methods;
-    setClassMethodOwner(methods, name);
+    ClassMemberLists lists;
+    partitionClassMembers(members, lists, name);
+    node->classDecl.fields = lists.fields;
+    node->classDecl.methods = lists.methods;
+    node->classDecl.staticFields = lists.staticFields;
     node->type = nullptr;
     node->loc = loc;
     return node;

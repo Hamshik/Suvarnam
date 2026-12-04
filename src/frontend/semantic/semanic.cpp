@@ -120,8 +120,20 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
     switch (exit_code) {
     case NOT_DECLARED:
-      if (!currClass.empty() &&
-          ctx->sym.structField(currClass, n->var)) {
+      if (!currClass.empty() && ctx->sym.staticField(currClass, n->var)) {
+        ASTNode *fieldAccess = newStaticMember(currClass.c_str(), n->var, n->loc);
+        SA::Type *inferredType = n->type;
+        *n = *fieldAccess;
+        n->type = inferredType;
+        free(fieldAccess);
+        return checkStaticMember(n);
+      }
+      if (!currClass.empty() && ctx->sym.structField(currClass, n->var)) {
+        if (currFnStatic) {
+          panic(n->loc, SEM_OTHER_ERROR,
+                "Static methods cannot access instance fields without an object");
+          return nullptr;
+        }
         char *fieldName = strdup(n->var);
         free(n->var);
         ASTNode *fieldAccess = newMember(
@@ -270,6 +282,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
   case AST_MEMBER:
     return checkStructMember(n);
+
+  case AST_STATIC_MEMBER:
+    return checkStaticMember(n);
 
   case AST_BLOCK:
     return checkExpr(n->block.block, type);

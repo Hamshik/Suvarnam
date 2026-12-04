@@ -146,6 +146,7 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   fn_node->fn.body = new std::vector<HIRNode*>();
 
   fn_node->fn.name = strdup(loweredName);
+  fn_node->fn.isInternal = node->fn_def.isStatic && !node->fn_def.owner;
   fn_node->type = node->type ? node->type : 
       new SA::Type(VOID, nullptr); // Function return type
   fn_node->fn.paramCount = node->fn_def.paramCount;
@@ -170,7 +171,9 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
 
   // 2. Flatten Body: Transform recursive AST_SEQ into a linear vector
   const std::string savedSelfClass = currSelfClass;
-  currSelfClass = node->fn_def.owner ? node->fn_def.owner : "";
+  currSelfClass = node->fn_def.owner && !node->fn_def.isStatic
+                      ? node->fn_def.owner
+                      : "";
   if (node->fn_def.body) {
     flattenSeq(node->fn_def.body, fn_node->fn.body);
   }

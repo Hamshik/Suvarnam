@@ -145,6 +145,9 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
     return verifyExprPathIsMut(n->member.target);
   }
 
+  if (n->kind == AST_STATIC_MEMBER)
+    return n->staticMember.is_mutable;
+
   // Dereference Case: e.g., *i1, **i2, ***i3
   if (n->kind == AST_UNOP && n->unop.op == OP_DEREF) {
     // 🎯 RUST RULE: To write through a pointer (*i = x),
@@ -270,6 +273,8 @@ void Semantic::resolveTargetType(ASTNode *n, SA::Type *&type) {
   else if (lhs->kind == AST_INDEX) {
     idxAssign(n, lhs, type);
   } else if (lhs->kind == AST_MEMBER) {
+    type = checkExpr(lhs);
+  } else if (lhs->kind == AST_STATIC_MEMBER) {
     type = checkExpr(lhs);
   } else {
     panic(n->loc, SEM_ASSIGN_TARGET_NOT_VAR, NULL);

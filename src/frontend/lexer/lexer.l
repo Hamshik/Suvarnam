@@ -112,6 +112,7 @@
 "->"                { return Parser::ARROW; }
 "--"                { return Parser::DEC; }
 ":"                 { return Parser::COLON; }
+"::"                { return Parser::SCOPE; }
 "+"                 { return Parser::PLUS; }
 "-"                 { return Parser::MINUS; }
 "*"                 { return Parser::STAR; }

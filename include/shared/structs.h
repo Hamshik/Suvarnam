@@ -29,6 +29,12 @@ class Importer;
 struct ASTNode;
 
 namespace SA {
+struct FunctionModifiers {
+  bool isStatic = false;
+  bool hasAccess = false;
+  AccessLevel access = ACCESS_PUBLIC;
+};
+
 /* Extended source location that includes absolute byte offsets. */
 struct Location {
   size_t firstLn;

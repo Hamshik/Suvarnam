@@ -42,7 +42,16 @@ void HIRGenerator::flattenSeq(ASTNode *node,
     // 4. Now safely append the main statement node that relies on those
     // temporaries
     if (m_node) {
-      stmts->push_back(m_node);
+      // Class lowering returns a block containing a struct declaration,
+      // lowered globals, and ordinary function definitions. Keep those at
+      // module level so generic global/function passes can see them.
+      if (node->kind == AST_CLASS && m_node->kind == AST_BLOCK &&
+          m_node->blockStmts) {
+        stmts->insert(stmts->end(), m_node->blockStmts->begin(),
+                      m_node->blockStmts->end());
+      } else {
+        stmts->push_back(m_node);
+      }
     } else {
       panic(node->loc, INTERNAL_ERROR,
             "MASTGen: Failed to lower node kind");

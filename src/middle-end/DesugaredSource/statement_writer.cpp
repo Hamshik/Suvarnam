@@ -79,9 +79,11 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
     }
     if (!writeExpression(node->assign.target))
       return false;
-    text(" = ");
-    if (!writeExpression(node->assign.value))
-      return false;
+    if (node->assign.value) {
+      text(" = ");
+      if (!writeExpression(node->assign.value))
+        return false;
+    }
     text(";\n");
     return true;
   case AST_FN:

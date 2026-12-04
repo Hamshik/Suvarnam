@@ -1,22 +1,16 @@
 
 fn i32 main() {
     var mut test = Test{a: 10};
-    test.test();
-    test = Test2{a: 20};
-    test.tests();
+    test.test2();
     return 0;
 }
 
 class Test {
     var i32 a = 10;
-    fn void test() {
-        printf("Test: %d\n", a);
+    private static fn void test() {
+        printf("Test: %d\n", 10);
     }
-}
-
-class Test2 {
-    var i32 a = 10;
-    fn void tests() {
-        printf("Test2: %d\n", self.a);
+    public fn void test2() {
+        printf("Test2: %d\n", 20);
     }
 }

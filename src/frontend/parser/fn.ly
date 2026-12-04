@@ -4,16 +4,36 @@ fn_block_t:
 ;
 
 fn_def:
-    FN recursive_type IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+    fn_prefix recursive_type IDENTIFIER LPAREN opt_params RPAREN fn_block_t
     {
         $$ = newFn($3->var, $5.params, $5.count, $2, $7, @1 + @7);
+        setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
         ast_free($3);
     }
-    | FN IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+    | fn_prefix IDENTIFIER LPAREN opt_params RPAREN fn_block_t
     {
-        $$ = newFn($2->var, $4.params, $4.count, new SA::Type(VOID, nullptr), $6, @1 + @6);
+        $$ = newFn($2->var, $4.params, $4.count,
+                   new SA::Type(VOID, nullptr), $6, @1 + @6);
+        setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
         ast_free($2);
     }
+;
+
+fn_prefix:
+    FN { $$ = SA::FunctionModifiers{}; }
+    | FN fn_modifiers { $$ = $2; }
+    | fn_modifiers FN { $$ = $1; }
+;
+
+fn_modifiers:
+    STATIC { $$ = SA::FunctionModifiers{}; $$.isStatic = true; }
+    | PUBLIC { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PUBLIC; $$.hasAccess = true; }
+    | PRIVATE  { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PRIVATE; $$.hasAccess = true; }
+    | PROTECTED  { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PROTECTED; $$.hasAccess = true; }
+    | fn_modifiers STATIC { $1.isStatic = true; $$ = $1; }
+    | fn_modifiers PUBLIC { $1.access = ACCESS_PUBLIC; $1.hasAccess = true; $$ = $1; }
+    | fn_modifiers PRIVATE { $1.access = ACCESS_PRIVATE; $1.hasAccess = true; $$ = $1; }
+    | fn_modifiers PROTECTED { $1.access = ACCESS_PROTECTED; $1.hasAccess = true; $$ = $1; }
 ;
 
 opt_params:

@@ -33,7 +33,13 @@ Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
     return_type = llvm::Type::getInt32Ty(ctx);
 
   FunctionType *type = FunctionType::get(return_type, params, false);
-  return Function::Create(type, Function::ExternalLinkage, name, mod);
+  const bool internal = symbol->node_ptr &&
+                        symbol->node_ptr->fn_def.isStatic &&
+                        !symbol->node_ptr->fn_def.owner;
+  return Function::Create(type,
+                          internal ? Function::InternalLinkage
+                                   : Function::ExternalLinkage,
+                          name, mod);
 }
 
 Function *FnHelper::getOrAddPrototypes(HIRNode *fn_ast) {
@@ -50,7 +56,10 @@ Function *FnHelper::getOrAddPrototypes(HIRNode *fn_ast) {
   FunctionType *ft = FunctionType::get(retTy, params, false);
   Function *fn = mod.getFunction(fn_ast->fn.name);
   if (!fn) {
-    fn = Function::Create(ft, Function::ExternalLinkage, fn_ast->fn.name, mod);
+    fn = Function::Create(ft,
+                          fn_ast->fn.isInternal ? Function::InternalLinkage
+                                                : Function::ExternalLinkage,
+                          fn_ast->fn.name, mod);
   }
   return fn;
 }

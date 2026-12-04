@@ -51,8 +51,8 @@ typedef struct ASTNode {
         } fornode;
         
         // function definition and call
-        struct { char *name; char *owner; char *symbolName; SA::Param *params; int paramCount; struct ASTNode *body; } fn_def;
-        struct { char *name; char *resolvedName; struct ASTNode *args; struct ASTNode *receiver; } call;
+        struct { char *name; char *owner; char *symbolName; SA::Param *params; int paramCount; struct ASTNode *body; bool isStatic; AccessLevel access; bool hasExplicitAccess; } fn_def;
+        struct { char *name; char *resolvedName; char *staticOwner; struct ASTNode *args; struct ASTNode *receiver; } call;
         struct { struct ASTNode *value; } ret;
         //Import Nodes
         struct { char *path; } importNode;
@@ -70,8 +70,8 @@ typedef struct ASTNode {
             SA::idxExpr* idx;      // The position (e.g., the number '0' or expr 'i+1')
             bool islhs;
         } index;
-        struct { struct ASTNode *defaultField; std::string* name; } field;
-        struct { char *name; struct ASTNode *fields; struct ASTNode *methods; } classDecl;
+        struct { struct ASTNode *defaultField; std::string* name; bool isStatic; AccessLevel access; } field;
+        struct { char *name; struct ASTNode *fields; struct ASTNode *methods; struct ASTNode *staticFields; } classDecl;
         struct { char *name; struct ASTNode *fields; } classInit;
         struct {
             struct ASTNode *target;
@@ -79,5 +79,7 @@ typedef struct ASTNode {
             size_t index;
             bool is_mutable;
         } member;
+        struct { char *className; std::string *name; bool is_mutable; } staticMember;
+        struct { AccessLevel access; } accessLabel;
     };
 } ASTNode;

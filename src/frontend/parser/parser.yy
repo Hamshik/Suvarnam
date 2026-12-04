@@ -9,13 +9,15 @@
     datatype: DataTypes;
     paramlist: SA::ParamList;
     idx_epr: SA::idxExpr*;
+    fnmods: SA::FunctionModifiers;
     type: SA::Type*;
     size: size_t;
     op: OP_kind_t;
 
 %token LEX_ERROR
-%token RBRACE SEMICOLON COLON IN COMMA ELLIPSIS
+%token RBRACE SEMICOLON COLON SCOPE IN COMMA ELLIPSIS
 %token IF FOR WHILE MUT VAR FN RETURN IMPORT CLASS
+%token PUBLIC PRIVATE PROTECTED STATIC
 %token CONTINUE BREAK 
 
 %token <datatype> DATATYPES
@@ -24,8 +26,10 @@
 %type <op> assign_op
 %type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
 %type <node>  fn_def param param_tail return_stmt opt_args args list_stmt expr_stmt top_level_stmt index_stmt fn_block_t
-%type <node>  assign_expr import_list expr assignment program range structs fields field opt_field_default
-%type <node>  classInit classInitFields classInitField standAloneExpr opt_fns
+%type <node>  assign_expr import_list expr assignment program range structs field opt_field_default
+%type <node>  classInit classInitFields classInitField standAloneExpr classMembers classMember
+%type <node>  static_field
+%type <fnmods> fn_prefix fn_modifiers
 %type <paramlist> opt_params params
 %type <type>  recursive_type
 %type <size>  opt_list_size

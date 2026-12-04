@@ -118,6 +118,11 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
       break;
     }
 
+    case AST_STATIC_MEMBER: {
+      target = generate(node->assign.lhs);
+      break;
+    }
+
     case AST_UNOP: {
       if (node->assign.lhs->unop.op != OP_DEREF)
         break;
@@ -199,6 +204,20 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_MEMBER:
     return emitStructMember(node);
 
+  case AST_STATIC_MEMBER: {
+    HIRNode *variable = new HIRNode(ASTKind::AST_VAR);
+    const std::string loweredName =
+        std::string(node->staticMember.className) + "__" +
+        *node->staticMember.name;
+    variable->name = strdup(loweredName.c_str());
+    variable->type = node->type;
+    variable->isglobal = true;
+    variable->isMutable = node->staticMember.is_mutable;
+    variable->hasMutableInfo = true;
+    variable->loc = node->loc;
+    return variable;
+  }
+
   case AST_FOR:
     return emitForLoop(node);
 
@@ -269,6 +288,30 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
     classBody->blockStmts = new std::vector<HIRNode *>();
     classBody->blockStmts->push_back(declaration);
+    for (ASTNode *field = node->classDecl.staticFields; field;) {
+      ASTNode *current = field->kind == AST_SEQ ? field->seq.a : field;
+      ASTNode *next = field->kind == AST_SEQ ? field->seq.b : nullptr;
+      if (current && current->kind == AST_FIELD) {
+        const std::string loweredName = std::string(node->classDecl.name) +
+                                        "__" + *current->field.name;
+        auto *target = new HIRNode(ASTKind::AST_VAR);
+        target->name = strdup(loweredName.c_str());
+        target->type = current->type;
+        target->isglobal = true;
+        auto *init = new HIRNode(ASTKind::AST_ASSIGN);
+        init->assign.target = target;
+        init->assign.value = current->field.defaultField
+                                 ? generate(current->field.defaultField)
+                                 : nullptr;
+        init->assign.isDec = true;
+        init->type = current->type;
+        init->isglobal = true;
+        init->isMutable = current->ismut;
+        init->hasMutableInfo = true;
+        classBody->blockStmts->push_back(init);
+      }
+      field = next;
+    }
     flattenSeq(node->classDecl.methods, classBody->blockStmts);
     classBody->loc = node->loc;
     return classBody;

@@ -1,14 +1,24 @@
 structs:
-    CLASS IDENTIFIER LBRACE fields opt_fns RBRACE
+    CLASS IDENTIFIER LBRACE classMembers RBRACE
     {
-        $$ = newClass($2->var, $4, $5, @1 + @5);
+        $$ = newClass($2->var, $4, @1 + @5);
         ast_free($2);
     }
-  | CLASS IDENTIFIER LBRACE opt_fns RBRACE
-    {
-        $$ = newClass($2->var, nullptr, $4, @1 + @5);
-        ast_free($2);
-    }
+;
+
+classMembers:
+    /* empty */ { $$ = null(ASTNode*); }
+    | classMember classMembers
+      { $$ = $2 ? newSeq($1, $2) : $1; }
+;
+
+classMember:
+    field { $$ = $1; }
+    | static_field { $$ = $1; }
+    | fn_def { $$ = $1; }
+    | PUBLIC COLON { $$ = newAccessLabel(ACCESS_PUBLIC, @1 + @2); }
+    | PRIVATE COLON { $$ = newAccessLabel(ACCESS_PRIVATE, @1 + @2); }
+    | PROTECTED COLON { $$ = newAccessLabel(ACCESS_PROTECTED, @1 + @2); }
 ;
 
 classInit:
@@ -36,11 +46,6 @@ classInitField:
     | expr                              { $$ = $1; }
 ;
 
-fields:
-      field                                 { $$ = $1; }
-    | fields field                          { $$ = newSeq($1, $2); }
-;
-
 field:
     VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
     {
@@ -55,12 +60,24 @@ field:
     }
 ;
 
+static_field:
+    STATIC VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
+    {
+        $$ = newField($3, $5, $4->var, @1 + @6);
+        $$->field.isStatic = true;
+        ast_free($4);
+    }
+    | STATIC VAR MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
+    {
+        $$ = newField($4, $6, $5->var, @1 + @7);
+        $$->field.isStatic = true;
+        $$->ismut = true;
+        ast_free($5);
+    }
+;
+
 opt_field_default:
     /* empty */                         { $$ = null(ASTNode*); }
     | ASSIGN expr                       { $$ = $2; }
 ;
 
-opt_fns:
-    /* empty */ { $$ = null(ASTNode*); }
-    | fn_def opt_fns { $$ = $2 ? newSeq($1, $2) : $1; }
-;
