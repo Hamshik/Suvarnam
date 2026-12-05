@@ -1,4 +1,5 @@
 #include "Scanner.h"
+#include "lexer/keywords.h"
 #include "utils/utf-8_lib/utf8/unchecked.hpp"
 
 Scanner::Scanner(std::istream &in, std::ostream &out, bool keepCwd)
@@ -108,9 +109,9 @@ bool Scanner::isSingleChar(const char *bytes, size_t len) {
   return current == end;
 }
 
-const SA_Keyword *Scanner::findKeyword(const char *text, size_t len) {
+const SA::Keyword *Scanner::findKeyword(const char *text, size_t len) {
   if (!text)
     return nullptr;
-  const auto keyword = SA_keywords.find(std::string_view{text, len});
-  return keyword == SA_keywords.end() ? nullptr : &keyword->second;
+  const auto keyword = SA::keywords.find(std::string_view{text, len});
+  return keyword == SA::keywords.end() ? nullptr : &keyword->second;
 }

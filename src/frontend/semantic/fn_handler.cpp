@@ -72,7 +72,7 @@ SA::Type* Semantic::fn(ASTNode *n) {
     if (!ctx->sym.declare(n->fn_def.params[i].name, &n->isglobal,
        parameterType, nullptr, isMutableReceiver))
       panic(n->loc, SEM_OTHER_ERROR,
-            logf_msg("duplicate parameter name: %s",
+            logfMsg("duplicate parameter name: %s",
                      n->fn_def.params[i].name));
   }
 
@@ -166,7 +166,7 @@ SA::Type* Semantic::call(ASTNode *n) {
     const auto &method = f->node_ptr->fn_def;
     if (n->call.staticOwner && !method.isStatic) {
       panic(n->loc, SEM_OTHER_ERROR,
-            "Instance methods require an object; use object.method");
+            logfMsg("Instance method '%s' reqiures instance of object '%s'", n->call.name, n->call.staticOwner));
       return nullptr;
     }
     if (method.access != ACCESS_PUBLIC && currClass != method.owner) {

@@ -24,23 +24,6 @@ void Semantic::resloveNestedNumeric(ASTNode *n, SA::Type *t) {
   }
 }
 
-void Semantic::checkNameConflictWithDec(const char *name,
-                                                 SA::Location loc) {
-  if (!name || !ctx)
-    return;
-
-  if (ctx->sym.structExists(name) == SUCCESS) {
-    panic(loc, SEM_OTHER_ERROR,
-          logf_msg("variable '%s' conflicts with a struct name", name));
-    return;
-  }
-
-  if (ctx->sym.fnFind(name)) {
-    panic(loc, SEM_OTHER_ERROR,
-          logf_msg("variable '%s' conflicts with a function name", name));
-  }
-}
-
 // Helper to find the base variable node at the bottom of derefs or indices
 ASTNode *Semantic::getBaseVarNode(ASTNode *n) {
   if (!n)
@@ -99,7 +82,7 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
         (Semantic::isSignedNumeric(rhs_t->base) &&
          Semantic::isUnsignedNumeric(lhs_t->base))) {
       panic(n->loc, SEM_OTHER_ERROR,
-            logf_msg("numeric literal does not fit the type of '%s'",
+            logfMsg("numeric literal does not fit the type of '%s'",
                      var_name));
     }
     rhs_t = rhs->type = lhs_t;
@@ -113,7 +96,6 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
   if (!isreloved && !n->isglobal)
     panic(n->loc, SEM_VAR_REDECL, var_name);
 
-  checkNameConflictWithDec(var_name, n->loc);
 }
 
 bool Semantic::verifyExprPathIsMut(ASTNode *n) {
@@ -287,7 +269,7 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
 
   if (n->isglobal && !globalVarAllowed)
     panic(n->assign.lhs->loc, SEM_OTHER_ERROR,
-          logf_msg("'@' variable '%s' is not allowed in this scope",
+          logfMsg("'@' variable '%s' is not allowed in this scope",
                    getSafeName(n->assign.lhs)));
 
   // Resolve target memory space type (Now correctly extracts STRINGS for *i1)

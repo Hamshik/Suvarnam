@@ -84,8 +84,8 @@
 }
 
 #[a-zA-Z_][a-zA-Z0-9_]*     {
-    const SA_Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
-    if (keyword && keyword->kind == SA_KEYWORD_TOKEN) return keyword->token;
+    const SA::Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
+    if (keyword && keyword->kind == SA::KEYWORD) return keyword->token;
     panic(*loc, LEX_UNKNOWN_CHAR, "unknown directive");
     lexMarkErr();
     return Parser::LEX_ERROR;
@@ -154,21 +154,22 @@
 "..."               { return Parser::ELLIPSIS; }
 
 [@a-zA-Z_][a-zA-Z0-9_]*|[a-zA-Z_] {
-    const SA_Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
+    const SA::Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
     if (keyword) {
-        if (keyword->kind == SA_KEYWORD_TOKEN) return keyword->token;
-        if (keyword->kind == SA_KEYWORD_DATATYPE) {
-            if(strcmp(keyword->text, "any") == 0 && !nonStaticType &&
-               !emitDesugaredSource)
-                goto createID;
-            
+        if (keyword->kind == SA::KEYWORD) {
+            if(keyword->token == Parser::IDENTIFIER){
+                VAL(node, newVar(matched().c_str(), UNKNOWN, tokenLoc()));
+                return Parser::IDENTIFIER;
+            }
+            return keyword->token;
+        }
+        if (keyword->kind == SA::DATATYPE) {          
             VAL(datatype, keyword->datatype);
             return keyword->token;
         }
         VAL(node, newBool(keyword->bool_value, tokenLoc()));
         return keyword->token;
     }
-    createID:
     VAL(node, newVar(matched().c_str(), UNKNOWN, tokenLoc()));
     return Parser::IDENTIFIER;
 }

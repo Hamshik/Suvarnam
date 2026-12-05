@@ -1,7 +1,10 @@
+fn Test(){}
 
 fn i32 main() {
     var mut test = Test{a: 10};
     test.test();
+    var mut Test = Test{a:10};
+    Test.test();
     return 0;
 }
 
@@ -10,7 +13,6 @@ class Test {
     var i32 a = 10;
     public fn void test() {
         var a = 100;
-        self = Test{};
         printf("Test(a): %d\n", a);
         printf("Test(self.a) %d\n", self.a);
         printf("Test(@a) %d\n", @a);

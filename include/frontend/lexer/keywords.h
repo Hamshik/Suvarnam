@@ -4,37 +4,39 @@
 #include <stddef.h>
 
 #include "shared/enums.h"
+#include "Parser.h"
 
 /*
  * The language keyword registry.  Keep this as the single source of truth for
  * words reserved by the lexer and for diagnostic syntax highlighting.
  */
-typedef enum SA_KeywordKind {
-    SA_KEYWORD_TOKEN,
-    SA_KEYWORD_DATATYPE,
-    SA_KEYWORD_BOOL_LITERAL,
-} SA_KeywordKind;
+namespace SA {
 
-typedef struct SA_Keyword {
+
+enum KeywordKind {
+    KEYWORD,
+    DATATYPE,
+    BOOL_LITERAL,
+};
+
+struct Keyword {
     const char *text;
-    SA_KeywordKind kind;
+    KeywordKind kind;
     int token;
     DataTypes datatype;
     bool bool_value;
-} SA_Keyword;
+};
 
-#include "Parser.h"
-
-typedef Parser::Tokens_ Tokens;
+typedef Parser Tokens;
 
 #define TOKEN_KEYWORD(word, token_name) \
-    { word, { word, SA_KEYWORD_TOKEN, token_name, UNKNOWN, false } }
+    { word, { word, KEYWORD, token_name, UNKNOWN, false } }
 #define TYPE_KEYWORD(word, type_name) \
-    { word, { word, SA_KEYWORD_DATATYPE, Parser::DATATYPES, type_name, false } }
+    { word, { word, DATATYPE, Parser::DATATYPES, type_name, false } }
 #define BOOL_KEYWORD(word, value) \
-    { word, { word, SA_KEYWORD_BOOL_LITERAL, Parser::BOOL_LITERAL, UNKNOWN, value } }
+    { word, { word, SA::BOOL_LITERAL, Parser::BOOL_LITERAL, UNKNOWN, value } }
 
-static const std::unordered_map<std::string_view, SA_Keyword> SA_keywords = {
+static const std::unordered_map<std::string_view, Keyword> keywords = {
     TOKEN_KEYWORD("import", Tokens::IMPORT),
     TOKEN_KEYWORD("else", Tokens::ELSE),
     TOKEN_KEYWORD("if", Tokens::IF),
@@ -76,5 +78,7 @@ static const std::unordered_map<std::string_view, SA_Keyword> SA_keywords = {
     TOKEN_KEYWORD("mut", Tokens::MUT),
     TOKEN_KEYWORD("fn", Tokens::FN),
     TOKEN_KEYWORD("ret", Tokens::RETURN),
-    TOKEN_KEYWORD("return", Tokens::RETURN)
+    TOKEN_KEYWORD("return", Tokens::RETURN),
+    TOKEN_KEYWORD("self", Tokens::IDENTIFIER),
 };
+}

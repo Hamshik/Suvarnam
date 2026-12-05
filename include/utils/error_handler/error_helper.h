@@ -3,6 +3,8 @@
 #include <stddef.h>
 
 /* Source rendering helpers shared by errors and warnings. */
-void SA_print_highlighted_source_line(const char *line, size_t len);
-void SA_print_source_padding(const char *source, size_t begin, size_t end);
-size_t SA_source_display_width(const char *source, size_t begin, size_t end);
+namespace SA {
+void printHighlightedSourceLine(const char *line, size_t len);
+void printSourcePadding(const char *source, size_t begin, size_t end);
+size_t sourceDisplayWidth(const char *source, size_t begin, size_t end);
+}

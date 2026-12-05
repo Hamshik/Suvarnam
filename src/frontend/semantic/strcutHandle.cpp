@@ -78,7 +78,7 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
         isNumeric(fieldNode->type->base) && isNumeric(actualType->base);
     if (!typesAreEqual(fieldNode->type, actualType) && !numericCompatible)
       panic(fieldNode->field.defaultField->loc, SEM_OTHER_ERROR,
-            logf_msg("default value type does not match class field '%s'",
+            logfMsg("default value type does not match class field '%s'",
                      fieldNode->field.name ? fieldNode->field.name->c_str()
                                            : "<unnamed>"));
   };
@@ -110,7 +110,7 @@ const Fields *Semantic::resolveStructInitField(
     field = ctx->sym.structField(structName, fieldName);
     if (!field) {
       panic(entry->loc, SEM_OTHER_ERROR,
-            logf_msg("struct '%s' has no field named '%s'",
+            logfMsg("struct '%s' has no field named '%s'",
                      structName.c_str(), fieldName.c_str()));
       return nullptr;
     }
@@ -152,7 +152,7 @@ bool Semantic::validateStructInitFieldValue(ASTNode *initializer,
          valueType->kind == SA::PRIMITIVE && isNumeric(field->type->base) &&
          isNumeric(valueType->base)))) {
     panic(value ? value->loc : initializer->loc, SEM_OTHER_ERROR,
-          logf_msg("type mismatch for struct field '%s'",
+          logfMsg("type mismatch for struct field '%s'",
                    field->name.c_str()));
     return false;
   }
@@ -177,7 +177,7 @@ bool Semantic::checkStructInitRequiredFields(
       continue;
 
     panic(initializer->loc, SEM_OTHER_ERROR,
-          logf_msg("missing required struct field '%s'",
+          logfMsg("missing required struct field '%s'",
                    field->name.c_str()));
     return false;
   }
@@ -202,7 +202,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
       !(type->kind == SA::USER_DEFINED && type->objType &&
         *type->objType == structName)) {
     panic(n->loc, SEM_OTHER_ERROR,
-          logf_msg("struct initializer for '%s' does not match the expected type",
+          logfMsg("struct initializer for '%s' does not match the expected type",
                    structName.c_str()));
     return nullptr;
   }
@@ -260,13 +260,13 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
             "Static fields must be accessed with Class::field");
     else
       panic(n->loc, SEM_OTHER_ERROR,
-            logf_msg("struct '%s' has no field named '%s'",
+            logfMsg("struct '%s' has no field named '%s'",
                      targetType->objType->c_str(), n->member.name->c_str()));
     return nullptr;
   }
   if (field->name.empty() || !field->type) {
     panic(n->loc, SEM_OTHER_ERROR,
-          logf_msg("struct '%s' has no field named '%s'",
+          logfMsg("struct '%s' has no field named '%s'",
                    targetType->objType->c_str(), n->member.name->c_str()));
     return nullptr;
   }
@@ -293,7 +293,7 @@ SA::Type *Semantic::checkStaticMember(ASTNode *n) {
             "Instance fields require an object; use object.field");
     else
       panic(n->loc, SEM_OTHER_ERROR,
-            logf_msg("class '%s' has no static field named '%s'",
+            logfMsg("class '%s' has no static field named '%s'",
                      owner.c_str(), n->staticMember.name->c_str()));
     return nullptr;
   }

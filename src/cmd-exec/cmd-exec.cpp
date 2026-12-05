@@ -12,16 +12,15 @@
 #include <vector>
 
 extern std::vector<std::string> irOut;
-SemanticSymTable *semanticSymbols;
+SemanticSymTable *semanticSymbols = nullptr;
 
 int compileAndExecute(ASTNode *root, const Options *options,
                       Importer *importer) {
   error_fatal = false;
 
   SA::CompilerContext *context = importer->getCtx();
-  context->semantic.main(root);
-
   semanticSymbols = &context->sym;
+  context->semantic.main(root);
   delete importer;
 
   error_fatal = true;

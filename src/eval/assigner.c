@@ -317,7 +317,7 @@ SA::Value eval_assign(ASTNode *lhs, ASTNode *rhs, OP_kind_t op, SA::Type *type,
       // We must use the dynamic size of the list in memory
       if (idx < 0 || (size_t)idx >= current_container.type->size) {
         panic( curr_idx_node->exprNode->loc, RT_INDEX_OUT_OF_BOUNDS,
-              logf_msg("Index %d out of bounds for list of size %zu", idx, current_container.type->size));
+              logfMsg("Index %d out of bounds for list of size %zu", idx, current_container.type->size));
         return (SA::Value){0};
       }
 

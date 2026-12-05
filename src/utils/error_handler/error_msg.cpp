@@ -5,15 +5,17 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-static SA_MessageTranslator message_translator = NULL;
+namespace SA {
+
+static MessageTranslator message_translator = NULL;
 static void *message_translator_context = NULL;
-void SA_set_message_translator(SA_MessageTranslator translator, void *context)
+void setMessageTranslator(MessageTranslator translator, void *context)
 {
     message_translator = translator;
     message_translator_context = context;
 }
 
-static const char *errc_msg_english(errc_t code) {
+static const char *errMsgEng(errc_t code) {
     switch (code) {
         case LEX_UNKNOWN_CHAR: return "unknown character";
         case LEX_INVALID_ESCAPE: return "invalid escape sequence";
@@ -53,7 +55,7 @@ static const char *errc_msg_english(errc_t code) {
     }
 }
 
-static const char *warnc_msg_english(warnc_t code) {
+static const char *warnMsgEng(warnc_t code) {
     switch (code) {
         case SEM_VAR_SHADOW: return "variable shadows another variable";
         case SEM_UNUSED_VAR: return "unused variable";
@@ -63,7 +65,7 @@ static const char *warnc_msg_english(warnc_t code) {
     }
 }
 
-static const char *translated_message(const char *kind, int code, const char *fallback)
+static const char *translatedMsg(const char *kind, int code, const char *fallback)
 {
     if (!message_translator) return fallback;
 
@@ -74,17 +76,19 @@ static const char *translated_message(const char *kind, int code, const char *fa
     return translation ? translation : fallback;
 }
 
-const char *errc_msg(errc_t code)
+const char *errcMsg(errc_t code)
 {
-    return translated_message("error", (int)code, errc_msg_english(code));
+    return translatedMsg("error", (int)code, errMsgEng(code));
 }
 
-const char *warnc_msg(warnc_t code)
+const char *warncMsg(warnc_t code)
 {
-    return translated_message("warning", (int)code, warnc_msg_english(code));
+    return translatedMsg("warning", (int)code, warnMsgEng(code));
 }
 
-char *logf_msg(const char *fmt, ...) {
+}
+
+char *logfMsg(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
 
@@ -103,7 +107,7 @@ char *logf_msg(const char *fmt, ...) {
     return buf;
 }
 
-char *read_entire_path(FILE *f, size_t *out_len) {
+char *readEntirePath(FILE *f, size_t *out_len) {
     if (!f) return NULL;
 
     long saved = ftell(f);
@@ -131,13 +135,13 @@ char *read_entire_path(FILE *f, size_t *out_len) {
     return buf;
 }
 
-int digits_int(int v) {
+int digitsInt(int v) {
     int d = 1;
     while (v >= 10) { v /= 10; d++; }
     return d;
 }
 
-int starts_with(const char *s, const char *prefix) {
+int startsWith(const char *s, const char *prefix) {
     if (!s || !prefix) return 0;
     while (*prefix) {
         if (*s++ != *prefix++) return 0;

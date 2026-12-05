@@ -44,7 +44,7 @@ class Scanner: public ScannerBase
 
         bool lexTakeErr(void);
         void lexMarkErr(void);
-        static const SA_Keyword *findKeyword(const char *text, size_t len);
+        static const SA::Keyword *findKeyword(const char *text, size_t len);
 
     private:
         int lex_();

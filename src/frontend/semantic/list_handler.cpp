@@ -92,7 +92,7 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
   // If the type has a fixed size (e.g., list[i32; 3]), check it
   if (target_type->size != 0 && target_type->size != actual_count) {
     panic(n->loc, SEM_LIST_SIZE_MISMATCH,
-        logf_msg("expected %zu no. of elements, got %zu", target_type->size, actual_count));
+        logfMsg("expected %zu no. of elements, got %zu", target_type->size, actual_count));
     return nullptr;
   }
 

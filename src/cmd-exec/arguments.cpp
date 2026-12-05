@@ -144,7 +144,7 @@ bool parseArguments(int argc, char **argv, Options *options) {
 
     const auto handler = optionHandlers.find(option);
     if (handler == optionHandlers.end()) {
-      syserr(logf_msg("Unknown argument: %s\n%s", argv[index], usage));
+      syserr(logfMsg("Unknown argument: %s\n%s", argv[index], usage));
       return false;
     }
     if (!handler->second(index, argc, argv))

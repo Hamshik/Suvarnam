@@ -15,3 +15,7 @@
 #define SA_DIM         "\x1b[2m"
 #define SA_ITALIC      "\x1b[3m"
 #define SA_UNDERLINE   "\x1b[4m"
+#define SA_TYPE        "\x1b[38;2;78;201;176m"
+#define SA_FUNCTION    "\x1b[38;2;197;134;192m"
+#define SA_LOCATION    "\x1b[38;2;86;156;214m"
+#define SA_BORDER      "\x1b[38;2;128;128;128m"

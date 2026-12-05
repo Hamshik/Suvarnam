@@ -151,7 +151,7 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
     case TYPE_MISMATCH:
       if (!nonStaticType || !symbol || !symbol->isAny)
         panic(n->loc, SEM_OTHER_ERROR,
-              logf_msg("variable type mismatch: %s", n->var));
+              logfMsg("variable type mismatch: %s", n->var));
       else
         return type;
       n->type = SA::Type::poison();
@@ -159,7 +159,7 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
     case NOT_DEC_AT_GLOB_SCOPE:
       panic(n->loc, SEM_OTHER_ERROR,
-            logf_msg("variable is not declared at global scope: %s", n->var));
+            logfMsg("variable is not declared at global scope: %s", n->var));
       n->type = SA::Type::poison();
       return n->type;
     case SUCCESS:

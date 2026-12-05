@@ -17,7 +17,7 @@ bool error_fatal = true;
 
 namespace {
 
-const char *resolve_filename(const SA::Location &loc) {
+const char *resolveFilename(const SA::Location &loc) {
   if (loc.filename && *loc.filename)
     return loc.filename;
   if (file && file->filename && *file->filename)
@@ -25,7 +25,7 @@ const char *resolve_filename(const SA::Location &loc) {
   return "<input>";
 }
 
-char *load_source(const SA::Location &loc, size_t *out_len) {
+char *loadSource(const SA::Location &loc, size_t *out_len) {
   *out_len = 0;
   const char *path = (loc.filename && *loc.filename)
                          ? loc.filename
@@ -34,7 +34,7 @@ char *load_source(const SA::Location &loc, size_t *out_len) {
   if (path) {
     FILE *fp = fopen(path, "rb");
     if (fp) {
-      char *buf = read_entire_path(fp, out_len);
+      char *buf = readEntirePath(fp, out_len);
       fclose(fp);
       if (buf)
         return buf;
@@ -45,7 +45,7 @@ char *load_source(const SA::Location &loc, size_t *out_len) {
     long prev = ftell(file->source);
     if (prev >= 0)
       rewind(file->source);
-    char *buf = read_entire_path(file->source, out_len);
+    char *buf = readEntirePath(file->source, out_len);
     if (prev >= 0)
       fseek(file->source, prev, SEEK_SET);
     return buf;
@@ -54,36 +54,37 @@ char *load_source(const SA::Location &loc, size_t *out_len) {
   return nullptr;
 }
 
-void print_header(const char *bold_color, const char *plain_color,
-                  const char *kind, int code, const char *base,
-                  const char *detail) {
-  fprintf(stderr, "%s%s[SA%04d]: %s" SA_RESET, bold_color, kind, code, base);
-  if (detail && *detail && !starts_with(detail, base)) {
-    fprintf(stderr, "%s, %s" SA_RESET, plain_color, detail);
-  }
+void printHeader(const char *bold_color, const char *plain_color,
+                  const char *kind, int code) {
+  (void)plain_color;
+  fprintf(stderr, "  %s%s" SA_RESET " " SA_DIM "[SA%04d]" SA_RESET,
+          bold_color, kind, code);
   fputc('\n', stderr);
 }
 
-void print_gutter(int ln_width, int line_num, bool with_trailing_space) {
+void printGutter(int ln_width, int line_num, bool with_trailing_space) {
   const char *tail = with_trailing_space ? " " : "";
   if (line_num > 0) {
-    fprintf(stderr, SA_DIM " %*d │" SA_RESET "%s", ln_width, line_num, tail);
+    fprintf(stderr, SA_DIM " %*d " SA_BORDER "│" SA_RESET "%s",
+            ln_width, line_num, tail);
   } else {
-    fprintf(stderr, SA_DIM " %*s │" SA_RESET "%s", ln_width, "", tail);
+    fprintf(stderr, SA_DIM " %*s " SA_BORDER "│" SA_RESET "%s",
+            ln_width, "", tail);
   }
 }
 
-void print_snippet(const SA::Location &loc, const char *bold_color,
+void printSnippet(const SA::Location &loc, const char *bold_color,
                    const char *plain_color, const char *msg,
                    const char *detail) {
-  const char *filename = resolve_filename(loc);
+  const char *filename = resolveFilename(loc);
   size_t src_len = 0;
-  char *src = load_source(loc, &src_len);
+  char *src = loadSource(loc, &src_len);
 
   if (!src || src_len == 0) {
     free(src);
-    fprintf(stderr, SA_DIM "  --> %s:%zu:%zu\n" SA_RESET, filename,
-            loc.firstLn, loc.firstCol);
+    fprintf(stderr, "  " SA_LOCATION "→" SA_RESET " " SA_DIM "%s:" SA_RESET
+                    SA_LOCATION "%zu:%zu" SA_RESET "\n",
+            filename, loc.firstLn, loc.firstCol);
     return;
   }
 
@@ -108,7 +109,9 @@ void print_snippet(const SA::Location &loc, const char *bold_color,
     ++col;
   }
 
-  fprintf(stderr, SA_DIM "  -->" SA_RESET " %s:%zu:%zu\n", filename, line, col);
+  fprintf(stderr, "  " SA_LOCATION "→" SA_RESET " " SA_DIM "%s:" SA_RESET
+                  SA_LOCATION "%zu:%zu" SA_RESET "\n",
+          filename, line, col);
 
   size_t line_start = pos;
   while (line_start > 0 && src[line_start - 1] != '\n')
@@ -121,54 +124,50 @@ void print_snippet(const SA::Location &loc, const char *bold_color,
   if (loc.firstPos >= src_len)
     pos = line_end;
 
-  int ln_width = digits_int((int)line);
+  int ln_width = digitsInt((int)line);
 
-  print_gutter(ln_width, -1, false);
+  printGutter(ln_width, -1, false);
   fputc('\n', stderr);
 
-  print_gutter(ln_width, (int)line, true);
-  SA_print_highlighted_source_line(src + line_start, line_end - line_start);
+  printGutter(ln_width, (int)line, true);
+  SA::printHighlightedSourceLine(src + line_start, line_end - line_start);
   fputc('\n', stderr);
 
   size_t span_end = pos + 1;
   if (loc.lastPos >= pos && loc.lastPos < line_end)
     span_end = loc.lastPos + 1;
 
-  size_t span_width = SA_source_display_width(src, pos, span_end);
+  size_t span_width = SA::sourceDisplayWidth(src, pos, span_end);
   if (span_width == 0)
     span_width = 1;
 
-  print_gutter(ln_width, -1, true);
-  SA_print_source_padding(src, line_start, pos);
+  printGutter(ln_width, -1, true);
+  SA::printSourcePadding(src, line_start, pos);
   fprintf(stderr, "%s▲", bold_color);
   for (size_t i = 1; i < span_width; ++i)
     fputs("─", stderr);
   fprintf(stderr, SA_RESET "\n");
 
   if ((msg && *msg) || (detail && *detail)) {
-    print_gutter(ln_width, -1, true);
-    SA_print_source_padding(src, line_start, pos);
-    fprintf(stderr, "%s│\n" SA_RESET, bold_color);
+    printGutter(ln_width, -1, true);
+    SA::printSourcePadding(src, line_start, pos);
 
-    print_gutter(ln_width, -1, true);
-    SA_print_source_padding(src, line_start, pos);
-    fprintf(stderr, "%s└─ ", bold_color);
-    if (msg && *msg) {
-      fprintf(stderr, "%s%s" SA_RESET, bold_color, msg);
-    }
-    if (detail && *detail && !starts_with(detail, msg ? msg : "")) {
-      fprintf(stderr, "%s %s" SA_RESET, plain_color, detail);
-    }
+    fprintf(stderr, "%s╰─ " SA_RESET, bold_color);
+    if (msg && *msg) 
+      fprintf(stderr, "%s" SA_BOLD "%s" SA_RESET, bold_color, msg);
+    
+    if (detail && *detail && !startsWith(detail, msg ? msg : "")) 
+      fprintf(stderr, " %s%s" SA_RESET, plain_color, detail);
+
     fputc('\n', stderr);
   }
 
-  print_gutter(ln_width, -1, false);
   fputc('\n', stderr);
 
   free(src);
 }
 
-void print_sys(const char *bold_color, const char *plain_color,
+void printSys(const char *bold_color, const char *plain_color,
                const char *label, const char *ctx) {
   int saved_errno = errno;
   fprintf(stderr, "Suvarnam: %s%s" SA_RESET ": %s%s" SA_RESET "\n",
@@ -181,33 +180,32 @@ void print_sys(const char *bold_color, const char *plain_color,
 } // namespace
 
 void panic(SA::Location loc, errc_t code, const char *detail) {
-  const char *msg = errc_msg(code);
+  const char *msg = SA::errcMsg(code);
   isError = true;
   ++err_no;
-  print_header(SA_BOLD SA_RED, SA_RED, "error", (int)code, msg, detail);
-  print_snippet(loc, SA_BOLD SA_RED, SA_RED, msg, detail);
+  printHeader(SA_BOLD SA_RED, SA_RED, "error", code);
+  printSnippet(loc, SA_BOLD SA_RED, SA_RED, msg, detail);
   if (error_fatal)
     exit(EXIT_FAILURE);
 }
 
 void warn(SA::Location loc, warnc_t code, const char *detail) {
-  const char *msg = warnc_msg(code);
+  const char *msg = SA::warncMsg(code);
   isWarning = true;
   ++warn_no;
-  print_header(SA_BOLD SA_YELLOW, SA_YELLOW, "warning", (int)code, msg,
-               detail);
-  print_snippet(loc, SA_BOLD SA_YELLOW, SA_YELLOW, msg, detail);
+  printHeader(SA_BOLD SA_YELLOW, SA_YELLOW, "warning", (int)code);
+  printSnippet(loc, SA_BOLD SA_YELLOW, SA_YELLOW, msg, detail);
 }
 
 void syserr(const char *context) {
   isError = true;
   ++err_no;
-  print_sys(SA_BOLD SA_RED, SA_RED, "fatal error", context);
+  printSys(SA_BOLD SA_RED, SA_RED, "fatal error", context);
   exit(EXIT_FAILURE);
 }
 
 void syswarn(const char *context) {
   isWarning = true;
   ++warn_no;
-  print_sys(SA_BOLD SA_YELLOW, SA_YELLOW, "system warning", context);
+  printSys(SA_BOLD SA_YELLOW, SA_YELLOW, "system warning", context);
 }

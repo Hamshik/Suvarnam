@@ -54,7 +54,6 @@ class Semantic {
   const char* getSafeName(ASTNode *);
   void resloveNestedNumeric(ASTNode *, SA::Type *);
   ASTNode* getBaseVarNode(ASTNode *);
-  void checkNameConflictWithDec(const char *, SA::Location);
 
   SA::Type *fn(ASTNode *);
   SA::Type *ret(ASTNode *);
