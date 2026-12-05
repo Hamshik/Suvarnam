@@ -29,6 +29,11 @@ bool isVariadicBuiltin(const char *name) {
   return false;
 }
 
+bool hasImplicitReceiver(FnSymbol *fnSymbol) {
+  return fnSymbol && fnSymbol->node_ptr && fnSymbol->node_ptr->fn_def.owner &&
+         !fnSymbol->node_ptr->fn_def.isStatic;
+}
+
 size_t countFixedBuiltinParams(const char *name) {
   if (!name) {
     return 0;
@@ -187,8 +192,7 @@ VarargCallState makeVarargState(HIRNode *callNode, const char *name,
 
   bool hasUserVarargs = false;
   size_t fixedUserParamCount = 0;
-  const size_t userParamOffset =
-      fnSymbol && fnSymbol->node_ptr && fnSymbol->node_ptr->fn_def.owner ? 1 : 0;
+  const size_t userParamOffset = hasImplicitReceiver(fnSymbol) ? 1 : 0;
   if (fnSymbol && fnSymbol->params) {
     for (int i = (int)userParamOffset; i < fnSymbol->paramCount; ++i) {
       if (fnSymbol->params[i].is_variadic) {
@@ -250,7 +254,7 @@ HIRNode *HIRGenerator::emitCall(ASTNode *node) {
   FnSymbol *fnSymbol = ctx->sym.fnFind(targetName);
   VarargCallState state =
       makeVarargState(callNode, targetName, fnSymbol);
-  if (node->call.receiver) {
+  if (node->call.receiver && hasImplicitReceiver(fnSymbol)) {
     HIRNode *receiver = generate(node->call.receiver);
     if (receiver &&
         !(receiver->type && receiver->type->kind == SA::PRIMITIVE &&

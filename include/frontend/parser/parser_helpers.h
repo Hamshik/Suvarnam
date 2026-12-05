@@ -41,10 +41,8 @@ static inline int pointerDepth(const SA::Type *type) {
   return depth;
 }
 
-static inline ASTNode *makeDerefMember(ASTNode *target,
-                                            const char *member_name,
-                                            size_t deref_count,
-                                            SA::Location loc) {
+static inline ASTNode *makeDerefMember(ASTNode *target, const char *member_name,
+                                       size_t deref_count, SA::Location loc) {
   while (deref_count--)
     target = newUnop(target, loc, OP_DEREF);
   return newMember(target, member_name, loc);
@@ -55,5 +53,24 @@ extern File *file;
 
 void panic(SA::Location, errc_t, const char *);
 unsigned __int128 SA_parse_u128(const char *, int *);
+
+#define checkFnModifier(currMod, loc)                                          \
+  do {                                                                         \
+    if ((currMod).hasAccess)                                                   \
+      panic((loc), PARSE_SYNTAX,                                              \
+            "A function can only have one access modifier");                 \
+  } while (0)
+
+namespace SA {
+inline FunctionModifiers operator+(FunctionModifiers lhs,
+                                   const FunctionModifiers& rhs) {
+  lhs.isStatic = lhs.isStatic || rhs.isStatic;
+  if (rhs.hasAccess) {
+    lhs.access = rhs.access;
+    lhs.hasAccess = true;
+  }
+  return lhs;
+}
+}
 
 #endif

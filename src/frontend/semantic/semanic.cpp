@@ -120,6 +120,12 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
     switch (exit_code) {
     case NOT_DECLARED:
+      if (currFnStatic && !currClass.empty() &&
+          strcmp(n->var, "self") == 0) {
+        panic(n->loc, SEM_OTHER_ERROR,
+              "'self' cannot be used in a static method");
+        return nullptr;
+      }
       if (!currClass.empty() && ctx->sym.staticField(currClass, n->var)) {
         ASTNode *fieldAccess = newStaticMember(currClass.c_str(), n->var, n->loc);
         SA::Type *inferredType = n->type;

@@ -20,7 +20,7 @@ char* fn_name = nullptr;
 struct ResolvedSig {
   SA::Type* ret;
   SA::Type** params; // Pointer to array of SA::Type*
-  int paramCount;
+  size_t paramCount;
   bool exists;
 };
 
@@ -140,9 +140,8 @@ SA::Type* Semantic::call(ASTNode *n) {
     lookupName = *receiverType->objType + "::" + n->call.name;
     FnSymbol *method = ctx->sym.fnFind(lookupName.c_str());
     if (method && method->node_ptr->fn_def.isStatic) {
-      panic(n->loc, SEM_OTHER_ERROR,
+      warn(n->loc, (warnc_t)SEM_OTHER_ERROR,
             "Static methods must be called with Class::method");
-      return nullptr;
     }
     if (!n->call.resolvedName)
       n->call.resolvedName = strdup(lookupName.c_str());
@@ -175,7 +174,9 @@ SA::Type* Semantic::call(ASTNode *n) {
     }
   }
   const int parameterOffset =
-      n->call.receiver && f && f->node_ptr && f->node_ptr->fn_def.owner ? 1 : 0;
+      n->call.receiver && f && f->node_ptr && f->node_ptr->fn_def.owner &&
+              !f->node_ptr->fn_def.isStatic
+          ? 1 : 0;
   sig.paramCount -= parameterOffset;
   
   if (!sig.exists) {
@@ -218,10 +219,6 @@ SA::Type* Semantic::call(ASTNode *n) {
     }
   }
 
-  // If builtin variadic, keep the old semantics: accept any number of
-  // trailing args. If user-defined variadic parameters exist (possibly
-  // multiple, e.g., `str..., i32...`) we must distribute call-site args
-  // into the declared variadic groups by matching element types.
   if (!isVariadicBuiltin && !has_variadic_user_param) {
     // Non-variadic: exact arg count must match signature
     if (argc != (int)sig.paramCount) {

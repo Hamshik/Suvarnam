@@ -23,6 +23,14 @@ fn_prefix:
     FN { $$ = SA::FunctionModifiers{}; }
     | FN fn_modifiers { $$ = $2; }
     | fn_modifiers FN { $$ = $1; }
+    | fn_modifiers FN fn_modifiers {
+        if($1.hasAccess && $3.hasAccess)
+            panic(@1 + @3, PARSE_SYNTAX,
+                  "A function can only have one access modifier");
+        if($1.isStatic && $3.isStatic)
+            panic(@1 + @3, PARSE_SYNTAX, "Please use 'static' once");
+        $$ = $1 + $3;
+    }
 ;
 
 fn_modifiers:
@@ -30,10 +38,23 @@ fn_modifiers:
     | PUBLIC { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PUBLIC; $$.hasAccess = true; }
     | PRIVATE  { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PRIVATE; $$.hasAccess = true; }
     | PROTECTED  { $$ = SA::FunctionModifiers{}; $$.access = ACCESS_PROTECTED; $$.hasAccess = true; }
-    | fn_modifiers STATIC { $1.isStatic = true; $$ = $1; }
-    | fn_modifiers PUBLIC { $1.access = ACCESS_PUBLIC; $1.hasAccess = true; $$ = $1; }
-    | fn_modifiers PRIVATE { $1.access = ACCESS_PRIVATE; $1.hasAccess = true; $$ = $1; }
-    | fn_modifiers PROTECTED { $1.access = ACCESS_PROTECTED; $1.hasAccess = true; $$ = $1; }
+    | fn_modifiers STATIC {
+        if($1.isStatic)
+            panic(@2, PARSE_SYNTAX, "Please use 'static' once");
+        $1.isStatic = true; $$ = $1;
+    }
+    | fn_modifiers PUBLIC {
+        checkFnModifier($1, @2);
+        $1.access = ACCESS_PUBLIC; $1.hasAccess = true; $$ = $1;
+    }
+    | fn_modifiers PRIVATE {
+        checkFnModifier($1, @2);
+        $1.access = ACCESS_PRIVATE; $1.hasAccess = true; $$ = $1;
+    }
+    | fn_modifiers PROTECTED {
+        checkFnModifier($1, @2);
+        $1.access = ACCESS_PROTECTED; $1.hasAccess = true; $$ = $1;
+    }
 ;
 
 opt_params:
