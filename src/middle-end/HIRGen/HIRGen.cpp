@@ -207,7 +207,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_STATIC_MEMBER: {
     HIRNode *variable = new HIRNode(ASTKind::AST_VAR);
     const std::string loweredName =
-        std::string(node->staticMember.className) + "__" +
+        std::string(node->staticMember.className) + "::" +
         *node->staticMember.name;
     variable->name = strdup(loweredName.c_str());
     variable->type = node->type;
@@ -293,7 +293,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
       ASTNode *next = field->kind == AST_SEQ ? field->seq.b : nullptr;
       if (current && current->kind == AST_FIELD) {
         const std::string loweredName = std::string(node->classDecl.name) +
-                                        "__" + *current->field.name;
+                                        "::" + *current->field.name;
         auto *target = new HIRNode(ASTKind::AST_VAR);
         target->name = strdup(loweredName.c_str());
         target->type = current->type;

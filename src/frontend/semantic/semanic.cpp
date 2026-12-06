@@ -151,7 +151,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
         free(fieldAccess);
         return checkStructMember(n);
       }
-      panic(n->loc, SEM_VAR_UNDECL, n->var);
+      if (ctx->sym.structExists(n->var) != SUCCESS)
+        panic(n->loc, SEM_VAR_UNDECL, n->var);
+      
       return nullptr;
 
     case TYPE_MISMATCH:

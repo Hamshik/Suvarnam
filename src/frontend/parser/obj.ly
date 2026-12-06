@@ -14,7 +14,6 @@ classMembers:
 
 classMember:
     field { $$ = $1; }
-    | static_field { $$ = $1; }
     | fn_def { $$ = $1; }
     | PUBLIC COLON { $$ = newAccessLabel(ACCESS_PUBLIC, @1 + @2); }
     | PRIVATE COLON { $$ = newAccessLabel(ACCESS_PRIVATE, @1 + @2); }
@@ -47,33 +46,28 @@ classInitField:
 ;
 
 field:
-    VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
-    {
-        $$ = newField($2, $4, $3->var, @1 + @5);
-        ast_free($3);
-    }
-    | VAR MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
+    optional_modifiers VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
     {
         $$ = newField($3, $5, $4->var, @1 + @6);
-        $$->ismut = true;
+        $$->field.isStatic = $1.isStatic;
+        $$->field.access = $1.access;
+        $$->field.hasExplicitAccess = $1.hasAccess;
         ast_free($4);
     }
-;
-
-static_field:
-    STATIC VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
-    {
-        $$ = newField($3, $5, $4->var, @1 + @6);
-        $$->field.isStatic = true;
-        ast_free($4);
-    }
-    | STATIC VAR MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
+    | optional_modifiers VAR MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
     {
         $$ = newField($4, $6, $5->var, @1 + @7);
-        $$->field.isStatic = true;
+        $$->field.isStatic = $1.isStatic;
+        $$->field.access = $1.access;
+        $$->field.hasExplicitAccess = $1.hasAccess;
         $$->ismut = true;
         ast_free($5);
     }
+;
+
+optional_modifiers:
+    /* empty */ { $$ = SA::Modifiers{}; }
+    | modifiers { $$ = $1; }
 ;
 
 opt_field_default:

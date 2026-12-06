@@ -264,6 +264,7 @@ ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name
     node->field.name = new std::string(name);
     node->field.isStatic = false;
     node->field.access = ACCESS_PRIVATE;
+    node->field.hasExplicitAccess = false;
     node->ismut = false;
     node->loc = loc;
     return node;
@@ -330,7 +331,8 @@ void partitionClassMembers(ASTNode *member, ClassMemberLists &lists,
         return;
     }
     if (member->kind == AST_FIELD) {
-        member->field.access = lists.fieldAccess;
+        if (!member->field.hasExplicitAccess)
+            member->field.access = lists.fieldAccess;
         appendClassMember(member->field.isStatic ? lists.staticFields
                                                 : lists.fields,
                           member);
@@ -396,6 +398,7 @@ ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc) {
     node->member.name = new std::string(name);
     node->member.index = 0;
     node->member.is_mutable = false;
+    node->member.is_static = false;
     node->type = new SA::Type(UNKNOWN, nullptr);
     node->loc = loc;
     return node;

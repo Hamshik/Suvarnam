@@ -1,3 +1,4 @@
+#include "SymbolTable/SymbolTable.hpp"
 #include "shared/HIRNode.hpp"
 #include "SymbolTable/SymbolTableInternal.hpp"
 #include "HIRGen/HIRGen.hpp"
@@ -108,6 +109,19 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
 HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
   if (!node || !node->member.target || !node->member.name)
     return nullptr;
+
+  if (node->member.is_static) {
+    auto *variable = new HIRNode(ASTKind::AST_VAR);
+    const std::string loweredName =
+        std::string(node->member.target->var) + "::" + *node->member.name;
+    variable->name = strdup(loweredName.c_str());
+    variable->type = node->type;
+    variable->isglobal = true;
+    variable->isMutable = node->member.is_mutable;
+    variable->hasMutableInfo = true;
+    variable->loc = node->loc;
+    return variable;
+  }
 
   auto *member = new HIRNode(ASTKind::AST_MEMBER);
   member->memberAccess.target = generate(node->member.target);

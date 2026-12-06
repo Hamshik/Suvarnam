@@ -44,15 +44,15 @@ modifiers:
         $1.isStatic = true; $$ = $1;
     }
     | modifiers PUBLIC {
-        checkFnModifier($1, @2);
+        checkAccessModifier($1, @2);
         $1.access = ACCESS_PUBLIC; $1.hasAccess = true; $$ = $1;
     }
     | modifiers PRIVATE {
-        checkFnModifier($1, @2);
+        checkAccessModifier($1, @2);
         $1.access = ACCESS_PRIVATE; $1.hasAccess = true; $$ = $1;
     }
     | modifiers PROTECTED {
-        checkFnModifier($1, @2);
+        checkAccessModifier($1, @2);
         $1.access = ACCESS_PROTECTED; $1.hasAccess = true; $$ = $1;
     }
 ;

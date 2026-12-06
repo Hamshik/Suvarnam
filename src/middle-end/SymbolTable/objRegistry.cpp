@@ -18,6 +18,8 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
 
   if (node->kind == AST_CLASS){
     flattenField(node->classDecl.fields, fieldMap, fieldOrder, staticFieldMap);
+    flattenField(node->classDecl.staticFields, fieldMap, fieldOrder,
+                 staticFieldMap);
     return;
   }
 

@@ -77,8 +77,8 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     }
 
     fprintf(stderr,
-            "Codegen Error: Undefined variable '%s' evaluated at runtime \
-      at line %zu col %zu\n",
+            "Codegen Error: Undefined variable '%s' evaluated at runtime"
+            "at line %zu col %zu\n",
             varName.c_str(), n->loc.firstLn, n->loc.firstCol);
     return nullptr;
   }

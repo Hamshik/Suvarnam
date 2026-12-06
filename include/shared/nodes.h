@@ -70,7 +70,7 @@ typedef struct ASTNode {
             SA::idxExpr* idx;      // The position (e.g., the number '0' or expr 'i+1')
             bool islhs;
         } index;
-        struct { struct ASTNode *defaultField; std::string* name; bool isStatic; AccessLevel access; } field;
+        struct { struct ASTNode *defaultField; std::string* name; bool isStatic; AccessLevel access; bool hasExplicitAccess; } field;
         struct { char *name; struct ASTNode *fields; struct ASTNode *methods; struct ASTNode *staticFields; } classDecl;
         struct { char *name; struct ASTNode *fields; } classInit;
         struct {
@@ -78,6 +78,7 @@ typedef struct ASTNode {
             std::string *name;
             size_t index;
             bool is_mutable;
+            bool is_static;
         } member;
         struct { char *className; std::string *name; bool is_mutable; } staticMember;
         struct { AccessLevel access; } accessLabel;

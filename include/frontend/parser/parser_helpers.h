@@ -54,16 +54,16 @@ extern File *file;
 void panic(SA::Location, errc_t, const char *);
 unsigned __int128 SA_parse_u128(const char *, int *);
 
-#define checkFnModifier(currMod, loc)                                          \
+#define checkAccessModifier(currMod, loc)                                      \
   do {                                                                         \
     if ((currMod).hasAccess)                                                   \
       panic((loc), PARSE_SYNTAX,                                              \
-            "A function can only have one access modifier");                 \
+            "Only one access modifier is allowed");                           \
   } while (0)
 
 namespace SA {
-inline FunctionModifiers operator+(FunctionModifiers lhs,
-                                   const FunctionModifiers& rhs) {
+inline Modifiers operator+(Modifiers lhs,
+                                   const Modifiers& rhs) {
   lhs.isStatic = lhs.isStatic || rhs.isStatic;
   if (rhs.hasAccess) {
     lhs.access = rhs.access;

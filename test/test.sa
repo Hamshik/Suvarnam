@@ -2,18 +2,17 @@ fn Test(){}
 
 fn i32 main() {
     var mut test = Test{};
-    printf("%d\n", test.test().a());
+    printf("%d\n", Test2.a);
     return 0;
 }
 
 class Test {
     public fn Test2 test() {
-        return Test2{109};
+        return Test2{};
     }
 
 }
 
 class Test2 {
-    var i32 a = 10;
-    fn i32 a() ret a;
+    pub static var i32 a = 100;
 }
