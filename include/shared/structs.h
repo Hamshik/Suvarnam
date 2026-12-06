@@ -29,7 +29,7 @@ class Importer;
 struct ASTNode;
 
 namespace SA {
-struct FunctionModifiers {
+struct Modifiers {
   bool isStatic = false;
   bool hasAccess = false;
   AccessLevel access = ACCESS_PUBLIC;

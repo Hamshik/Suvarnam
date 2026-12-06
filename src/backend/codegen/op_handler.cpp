@@ -133,16 +133,20 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
 
 
 llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
-  llvm::Value *opnd = emitExpr(n->binary.left, locals);
-  if (!opnd)
-    return nullptr;
-
   switch (n->binary.op) {
-  case OP_NEG:
+  case OP_NEG: {
+    llvm::Value *opnd = emitExpr(n->binary.left, locals);
+    if (!opnd)
+      return nullptr;
     return is_float_dtype(n->type->base) ? b.CreateFNeg(opnd)
                                          : b.CreateNeg(opnd);
-  case OP_NOT:
+  }
+  case OP_NOT: {
+    llvm::Value *opnd = emitExpr(n->binary.left, locals);
+    if (!opnd)
+      return nullptr;
     return b.CreateNot(opnd);
+  }
 
   case OP_INC:
     num_inc_OR_dec(Instruction::Add, n, b);
@@ -150,21 +154,40 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
     num_inc_OR_dec(Instruction::Sub, n, b);
 
   case OP_ADDR: {
-    const char *var_name = n->binary.left->name;
-    llvm::Value *varPtr = getOrAddAlloca(var_name, n->type->base, locals);
-    if (!varPtr)
-      varPtr = b.GetInsertBlock()->getModule()->getGlobalVariable(var_name, true);
-    return varPtr;
+    HIRNode *operand = n->binary.left;
+    if (!operand)
+      return nullptr;
+
+    if (operand->kind == AST_VAR) {
+      const char *varName = operand->name ? operand->name : "";
+      Module *module = b.GetInsertBlock()->getModule();
+      llvm::Value *varPtr =
+          operand->isglobal ? module->getGlobalVariable(varName, true)
+                            : locals.lookup(varName);
+      if (!varPtr)
+        varPtr = module->getGlobalVariable(varName, true);
+      if (varPtr)
+        return varPtr;
+
+      llvm::Type *valueType = irType(operand->type);
+      return valueType ? getOrAddAlloca(varName, valueType, locals) : nullptr;
+    }
+
+    llvm::Value *value = emitExpr(operand, locals);
+    llvm::Type *valueType = irType(operand->type);
+    if (!value || !valueType)
+      return nullptr;
+
+    AllocaInst *temporary =
+        entryBuilder.CreateAlloca(valueType, nullptr, "receiver.tmp");
+    b.CreateStore(value, temporary);
+    return temporary;
   }
   
   case OP_DEREF: {
-    // 1. Evaluate the inner expression recursively.
     llvm::Value *ptr_val = emitExpr(n->binary.left, locals);
     if (!ptr_val) return nullptr;
 
-    // 2. 🎯 THE LLVM 22 OPAQUE POINTER FIX: 
-    // If this specific dereference layer results in another pointer type, 
-    // use b.getPtrTy() directly to maintain perfect opaque pointer stability.
     llvm::Type *targetTy =
         n->type && n->type->kind == SA::PRIMITIVE && n->type->base == PTR
             ? b.getPtrTy()
@@ -172,11 +195,10 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
     if (!targetTy)
       return nullptr;
 
-    // 3. Emit the explicit element load instruction
     return b.CreateLoad(targetTy, ptr_val, "deref_val");
   }
 
   default:
-    return opnd;
+    return emitExpr(n->binary.left, locals);
   }
 }
