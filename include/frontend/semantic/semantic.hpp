@@ -17,6 +17,12 @@ extern ASTNode *root;
 extern bool nonStaticType;
 extern bool emitDesugaredSource;
 
+struct ResolvedSig {
+  SA::Type *ret;
+  size_t paramCount;
+  bool exists;
+};
+
 class Semantic {
   bool globalVarAllowed = true;
   DataTypes fnRet = UNKNOWN;
@@ -59,7 +65,7 @@ class Semantic {
   SA::Type *ret(ASTNode *);
   SA::Type *call(ASTNode *);
   bool fnAlwaysReturns(ASTNode *);
-  struct ResolvedSig getCallSig(const char*);
+  ResolvedSig getCallSig(const char *);
 
   SA::Type *checkUncondBranch(ASTNode *n, SA::Type *type);
   SA::Type *checkWhileLoop(ASTNode *n, SA::Type *type);

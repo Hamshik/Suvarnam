@@ -258,64 +258,8 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_BREAK:
     return new HIRNode(ASTKind::AST_BREAK);
 
-  case AST_CLASS: {
-    HIRNode *declaration = new HIRNode(ASTKind::AST_CLASS);
-    declaration->structDec.name = strdup(node->classDecl.name);
-    declaration->structDec.fields = new std::vector<Fields *>();
-    declaration->type = node->type;
-    declaration->loc = node->loc;
-    const size_t fieldCount = ctx->sym.structFieldCount(node->classDecl.name);
-    for (size_t index = 0; index < fieldCount; ++index) {
-      const Fields *fieldNode =
-          ctx->sym.structFieldAt(node->classDecl.name, index);
-      if (!fieldNode || !fieldNode->type)
-        continue;
-      auto *field = new Fields;
-      field->nodePtrKind = Fields::NodePtrKind::HIR;
-      field->nodePtr.hirNode =
-          generate(fieldNode->nodePtrKind == Fields::NodePtrKind::AST
-                       ? fieldNode->nodePtr.astNode
-                       : nullptr);
-      field->name = fieldNode->name;
-      field->index = fieldNode->index;
-      field->isMut = fieldNode->isMut;
-      field->type = fieldNode->type;
-      declaration->structDec.fields->push_back(field);
-    }
-    // Classes lower to a struct declaration plus ordinary functions. Each
-    // method's HIR function already has a class-qualified name and an
-    // explicit leading `self` parameter.
-    auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
-    classBody->blockStmts = new std::vector<HIRNode *>();
-    classBody->blockStmts->push_back(declaration);
-    for (ASTNode *field = node->classDecl.staticFields; field;) {
-      ASTNode *current = field->kind == AST_SEQ ? field->seq.a : field;
-      ASTNode *next = field->kind == AST_SEQ ? field->seq.b : nullptr;
-      if (current && current->kind == AST_FIELD) {
-        const std::string loweredName = std::string(node->classDecl.name) +
-                                        "::" + *current->field.name;
-        auto *target = new HIRNode(ASTKind::AST_VAR);
-        target->name = strdup(loweredName.c_str());
-        target->type = current->type;
-        target->isglobal = true;
-        auto *init = new HIRNode(ASTKind::AST_ASSIGN);
-        init->assign.target = target;
-        init->assign.value = current->field.defaultField
-                                 ? generate(current->field.defaultField)
-                                 : nullptr;
-        init->assign.isDec = true;
-        init->type = current->type;
-        init->isglobal = true;
-        init->isMutable = current->ismut;
-        init->hasMutableInfo = true;
-        classBody->blockStmts->push_back(init);
-      }
-      field = next;
-    }
-    flattenSeq(node->classDecl.methods, classBody->blockStmts);
-    classBody->loc = node->loc;
-    return classBody;
-  }
+  case AST_CLASS:
+    return emitClassDecl(node);
 
   case AST_CLASS_INIT:
     return emitStructInit(node);

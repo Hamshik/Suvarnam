@@ -58,8 +58,6 @@ static void printIdentifierOrCall(const char *line, size_t start, size_t end,
             line + start);
   else if (isUserDefinedIdentifier(line + start, end - start))
     fprintf(stderr, SA_TYPE "%.*s" SA_RESET, (int)(end - start), line + start);
-  else if (next < len && line[next] == '{')
-    fprintf(stderr, SA_TYPE "%.*s" SA_RESET, (int)(end - start), line + start);
   else
     fwrite(line + start, 1, end - start, stderr);
 }

@@ -1,18 +1,24 @@
-fn Test(){}
+class Store {
+    pub static var mut i32 value = 5;
 
-fn i32 main() {
-    var mut test = Test{};
-    printf("%d\n", Test2.a);
-    return 0;
-}
-
-class Test {
-    public fn Test2 test() {
-        return Test2{};
+    pub static fn i32 get() {
+        var i32 value = 99;
+        return self.value;
     }
 
+    pub static fn i32 set() {
+        self.value = 6;
+        return self.value;
+    }
+
+    pub static fn i32 getViaSelf() {
+        return self.get();
+    }
 }
 
-class Test2 {
-    pub static var i32 a = 100;
+fn i32 main() {
+    printf("%d:%d\n", Store.get(), Store.set());
+    printf("%d\n", Store.getViaSelf());
+
+    return 0;
 }

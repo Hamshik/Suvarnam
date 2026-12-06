@@ -53,6 +53,7 @@ public:
   HIRNode *emitForRange(ASTNode *);
   HIRNode *emitForIterableObj(ASTNode *);
   HIRNode *cloneNode(const HIRNode *);
+  HIRNode *emitClassDecl(ASTNode *);
   HIRNode *emitStructInit(ASTNode *);
   HIRNode *emitStructMember(ASTNode *);
   void flattenSeq(ASTNode *, std::vector<HIRNode *> *);
