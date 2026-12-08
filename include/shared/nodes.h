@@ -40,6 +40,7 @@ typedef struct ASTNode {
         struct { struct ASTNode *a, *b; } seq;
         // conditionals
         struct { struct ASTNode *cond, *thenBranch, *elseBranch; } ifnode;
+        struct { struct ASTNode *cond, *thenExpr, *elseExpr; } ternary;
         //loops
         struct { struct ASTNode *cond, *body, *expr; } whilenode;
         // New: Python-like for-in loop

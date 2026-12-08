@@ -50,6 +50,18 @@ ASTNode* newBool(bool val, SA::Location loc) {
     return node;
 }
 
+ASTNode *newTernary(ASTNode *cond, ASTNode *thenExpr, ASTNode *elseExpr,
+                    SA::Location loc) {
+    ASTNode *node = new ASTNode;
+    node->kind = AST_TERNARY;
+    node->type = new SA::Type(UNKNOWN, nullptr);
+    node->ternary.cond = cond;
+    node->ternary.thenExpr = thenExpr;
+    node->ternary.elseExpr = elseExpr;
+    node->loc = loc;
+    return node;
+}
+
 ASTNode* newVar(const char *name, DataTypes datatype, SA::Location loc) {
     ASTNode *node = new ASTNode;
     node->kind = AST_VAR;

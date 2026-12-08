@@ -89,4 +89,6 @@ standAloneExpr:
           $$ = newFnCall($1->var, $3, @1 + @4);
           ast_free($1);
       }
+    | expr QUESTION expr COLON expr %prec QUESTION
+                                { $$ = newTernary($1, $3, $5, @1 + @5); }
 ;

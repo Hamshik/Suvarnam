@@ -20,6 +20,7 @@ ASTNode *newFor(const char *, ASTNode *, ASTNode *, SA::Location, bool);
 ASTNode *newSeq(ASTNode *, ASTNode *);
 ASTNode *newWhilw(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newBool(bool, SA::Location);
+ASTNode *newTernary(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newFn(const char *, SA::Param *, int, SA::Type *, ASTNode *, SA::Location);
 ASTNode *newFnCall(const char *, ASTNode *, SA::Location);
 ASTNode *newMethodCall(ASTNode *, const char *, ASTNode *, SA::Location);

@@ -76,9 +76,9 @@ SA::Type *Semantic::handleVar(ASTNode *n, SA::Type *&type) {
   return n->type;
 }
 namespace {
-const SemanticTypeState *findTypeState(
-    const std::vector<SemanticTypeState> &states,
-    const SemanticSymbolRecord *symbol) {
+const SemanticTypeState *
+findTypeState(const std::vector<SemanticTypeState> &states,
+              const SemanticSymbolRecord *symbol) {
   for (const SemanticTypeState &state : states) {
     if (state.symbol == symbol)
       return &state;
@@ -98,12 +98,11 @@ bool sameBranchType(const SA::Type *left, const SA::Type *right) {
   }
   if (left->base != right->base)
     return false;
-  if ((left->base == LIST || left->base == PTR) &&
-      left->size != right->size)
+  if ((left->base == LIST || left->base == PTR) && left->size != right->size)
     return false;
   return sameBranchType(left->inner, right->inner);
 }
-}
+} // namespace
 
 SA::Type *Semantic::handleIf(ASTNode *n) {
   SA::Type *ct = checkExpr(n->ifnode.cond);
@@ -149,4 +148,45 @@ SA::Type *Semantic::handleIf(ASTNode *n) {
   }
 
   return nullptr;
+}
+
+SA::Type *Semantic::ternary(ASTNode *n, SA::Type *& type) {
+  SA::Type *conditionType = checkExpr(n->ternary.cond);
+  if (!conditionType || conditionType->isPoisonTy())
+    return conditionType;
+  if (conditionType->kind != SA::PRIMITIVE || conditionType->base != BOOL) {
+    panic(n->ternary.cond->loc, SEM_OTHER_ERROR,
+          "ternary condition must be boolean");
+    return SA::Type::poison();
+  }
+
+  SA::Type *expected =
+      type && !(type->kind == SA::PRIMITIVE && type->base == UNKNOWN) ? type
+                                                                      : nullptr;
+  SA::Type *thenType = nullptr;
+  SA::Type *elseType = nullptr;
+
+  if (n->ternary.thenExpr->kind == AST_NULL &&
+      n->ternary.elseExpr->kind != AST_NULL) {
+    elseType = checkExpr(n->ternary.elseExpr, expected);
+    SA::Type *nullExpected = expected ? expected : elseType;
+    thenType = checkExpr(n->ternary.thenExpr, nullExpected);
+  } else {
+    SA::Type *thenExpected = expected;
+    thenType = checkExpr(n->ternary.thenExpr, thenExpected);
+    SA::Type *elseExpected = expected ? expected : thenType;
+    elseType = checkExpr(n->ternary.elseExpr, elseExpected);
+  }
+
+  if (!thenType || !elseType || thenType->isPoisonTy() ||
+      elseType->isPoisonTy())
+    return SA::Type::poison();
+  if (!typesAreCompatible(thenType, elseType)) {
+    panic(n->loc, SEM_ASSIGN_TYPE_MISMATCH,
+          "ternary branches must have compatible types");
+    return SA::Type::poison();
+  }
+  n->type = expected ? expected : thenType;
+  type = n->type;
+  return n->type;
 }

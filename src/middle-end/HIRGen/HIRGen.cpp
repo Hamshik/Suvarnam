@@ -72,6 +72,16 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return m_node;
   }
 
+  case AST_TERNARY: {
+    HIRNode *ifNode = new HIRNode(ASTKind::AST_IF);
+    ifNode->ifStmt.cond = generate(node->ternary.cond);
+    ifNode->ifStmt.thenBranch = generate(node->ternary.thenExpr);
+    ifNode->ifStmt.elseBranch = generate(node->ternary.elseExpr);
+    ifNode->type = nullptr;
+    ifNode->loc = node->loc;
+    return ifNode;
+  }
+
   case AST_RANGE: {
     HIRNode *m_node = new HIRNode(ASTKind::AST_RANGE);
     m_node->range.start = generate(node->range.start);
@@ -104,60 +114,8 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return m_node;
   }
 
-  case AST_ASSIGN: {
-    HIRNode *target = nullptr;
-
-    switch (node->assign.lhs->kind) {
-    case AST_VAR: {
-      target = generate(node->assign.lhs);
-      target->isglobal = node->assign.lhs->isglobal;
-      break;
-    }
-
-    case AST_INDEX: {
-      node->assign.lhs->index.islhs = true;
-      target = generate(node->assign.lhs);
-      break;
-    }
-
-    case AST_MEMBER: {
-      target = generate(node->assign.lhs);
-      break;
-    }
-
-    case AST_STATIC_MEMBER: {
-      target = generate(node->assign.lhs);
-      break;
-    }
-
-    case AST_UNOP: {
-      if (node->assign.lhs->unop.op != OP_DEREF)
-        break;
-
-      target = generate(node->assign.lhs);
-      break;
-    }
-
-    default:
-      fprintf(stderr,
-              "[HIRGen] Error: Unhandled Assignment LHS kind %d at line %zu\n",
-              node->assign.lhs->kind, (size_t)node->loc.firstLn);
-      return nullptr;
-    }
-
-    HIRNode *value = generate(node->assign.rhs);
-
-    auto n = createAssign(target, value, node->assign.op,
-                               node->assign.isDec);
-
-    n->isglobal = node->isglobal;
-    n->isDynamic = node->isDynamic;
-    n->isMutable = node->ismut;
-    n->hasMutableInfo = true;
-    n->loc = node->loc;
-
-    return n;
-  }
+  case AST_ASSIGN:
+    return handleAssign(node);
 
   case AST_SEQ: {
     HIRNode *block = new HIRNode(ASTKind::AST_BLOCK);
@@ -270,7 +228,6 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_CLASS_INIT:
     return emitStructInit(node);
-
   default:
     fprintf(stderr, "[HIRGen] Error: Unhandled AST node kind %d at line %zu\n",
             node->kind, (size_t)node->loc.firstLn);

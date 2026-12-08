@@ -105,6 +105,7 @@
 }
 
 ","                 { return Parser::COMMA; }
+"?"                 { return Parser::QUESTION; }
 "."                 { return Parser::DOT; }
 "++"                { return Parser::INC; }
 "--->"              { return Parser::TRIPLE_DEREF_ARROW; }

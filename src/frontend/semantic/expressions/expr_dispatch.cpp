@@ -20,6 +20,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
       n->type = type;
     return n->type;
 
+  case AST_TERNARY: 
+    return ternary(n, type);
+
   case AST_NUM:
     return handleNum(n, type);
 

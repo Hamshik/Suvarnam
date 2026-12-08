@@ -7,43 +7,43 @@
 #include <unordered_set>
 #include <vector>
 
-#define assignCases(assign_op, bin_op)                     \
-    case OP_kind::assign_op:                               \
-        node->assign.value = createBinOp(             \
-            OP_kind::bin_op,                               \
-            cloneNode(target),                            \
-            value,                                         \
-            value->type);                                  \
-        break;
+#define assignCases(assign_op, bin_op)                                         \
+  case OP_kind::assign_op:                                                     \
+    node->assign.value =                                                       \
+        createBinOp(OP_kind::bin_op, cloneNode(target), value, value->type);   \
+    break;
 class HIRGenerator {
-  // Accumulates side-effect statements synthesized during nested expression lowering
-  std::vector<HIRNode*> sideEffectBuf;
+  // Accumulates side-effect statements synthesized during nested expression
+  // lowering
+  std::vector<HIRNode *> sideEffectBuf;
   size_t temVarCounter = 0;
   std::unordered_set<std::string> currParams;
   std::string currSelfClass;
-  SA::CompilerContext* ctx;
+  SA::CompilerContext *ctx;
 
   std::vector<ASTNode *> collectStructInitEntries(ASTNode *fields) const;
-  ASTNode *resolveStructInitValue(
-      ASTNode *initializer, const Fields &declaration, size_t index,
-      const std::vector<ASTNode *> &entries, bool named);
+  ASTNode *resolveStructInitValue(ASTNode *initializer,
+                                  const Fields &declaration, size_t index,
+                                  const std::vector<ASTNode *> &entries,
+                                  bool named);
   Fields *emitStructInitField(const Fields &declaration, ASTNode *value,
                               size_t index);
 
 public:
-  explicit HIRGenerator(SA::CompilerContext* ctx): ctx(ctx) {}
+  explicit HIRGenerator(SA::CompilerContext *ctx) : ctx(ctx) {}
 
-  bool isParam(const std::string& name) const;
-  
+  bool isParam(const std::string &name) const;
+
   HIRNode *createFnDef(ASTNode *);
   HIRNode *createCall(const char *, std::vector<HIRNode *> *, SA::Type *);
   HIRNode *createWhileLoop(HIRNode *, HIRNode *);
   HIRNode *createBlock(std::vector<HIRNode *> *);
   HIRNode *createLiteral(SA::Value, SA::Type *, ASTKind);
   HIRNode *createBinOp(OP_kind_t, HIRNode *, HIRNode *, SA::Type *);
-  HIRNode *createAssign(HIRNode *, HIRNode *, OP_kind_t op = OP_ASSIGN, bool isDec = true);
+  HIRNode *createAssign(HIRNode *, HIRNode *, OP_kind_t op = OP_ASSIGN,
+                        bool isDec = true);
   HIRNode *createIfStmt(HIRNode *, HIRNode *, HIRNode *);
-  HIRNode *createVar(ASTNode *); 
+  HIRNode *createVar(ASTNode *);
 
   HIRNode *generateModule(ASTNode *);
   HIRNode *emitForLoop(ASTNode *);
@@ -59,7 +59,7 @@ public:
   void flattenSeq(ASTNode *, std::vector<HIRNode *> *);
 
   HIRNode *generate(ASTNode *node);
-
+  HIRNode *handleAssign(ASTNode *);
 };
 
 bool writeDesugaredSource(const HIRNode *root, const std::string &path);

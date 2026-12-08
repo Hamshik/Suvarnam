@@ -43,6 +43,12 @@ void ast_free(ASTNode *n) {
             ast_free(n->ifnode.elseBranch);
             break;
 
+        case AST_TERNARY:
+            ast_free(n->ternary.cond);
+            ast_free(n->ternary.thenExpr);
+            ast_free(n->ternary.elseExpr);
+            break;
+
         case AST_FOR:
             ast_free(n->fornode.body);
             ast_free(n->fornode.iterable);

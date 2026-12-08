@@ -1,5 +1,12 @@
 fn i32 main(){
-    var i32& i = null;
-    printf("%d", i);
+    var mut i32 i = null;
+    i = 0;
+    i == 0 ? call1() : call2();
     ret 0;
 }
+
+fn call1()
+    printf("hello");
+
+fn call2()
+    printf("hola");

@@ -138,6 +138,12 @@ void Semantic::forceNumericType(ASTNode *n, DataTypes t) {
     if (n->type->base == UNKNOWN)
       n->type->base = t;
     break;
+  case AST_TERNARY:
+    forceNumericType(n->ternary.thenExpr, t);
+    forceNumericType(n->ternary.elseExpr, t);
+    if (n->type->base == UNKNOWN)
+      n->type->base = t;
+    break;
   default:
     break;
   }
