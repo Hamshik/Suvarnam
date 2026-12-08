@@ -1,12 +1,8 @@
 #include "SymbolTable/BuiltinRegistry.hpp"
-#include "SymbolTable/SymbolTable.hpp"
 #include "SymbolTable/SymbolTableInternal.hpp"
 #include "semantic/semantic.hpp"
-#include "shared/enums.h"
 #include "shared/nodes.h"
 #include "shared/structs.h"
-#include "frontend/ast/ast.h"
-#include "utils/error_handler/error.h"
 #include <cctype>
 #include <cstddef>
 #include <string.h>

@@ -86,7 +86,8 @@ class Semantic {
       const std::unordered_set<std::string> &initialized);
   SA::Type *checkStructMember(ASTNode *n);
   SA::Type *checkStaticMember(ASTNode *n);
-
+  SA::Type *handleVar(ASTNode *n, SA::Type *&type);
+  SA::Type *handleIf(ASTNode *n);
 public:
   bool importParseFailed = false;
   static bool isNumeric(DataTypes);

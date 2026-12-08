@@ -1,24 +1,6 @@
-class Store {
-    pub static var mut i32 value = 5;
-
-    pub static fn i32 get() {
-        var i32 value = 99;
-        return self.value;
-    }
-
-    pub static fn i32 set() {
-        self.value = 6;
-        return self.value;
-    }
-
-    pub static fn i32 getViaSelf() {
-        return self.get();
-    }
-}
-
 fn i32 main() {
-    printf("%d:%d\n", Store.get(), Store.set());
-    printf("%d\n", Store.getViaSelf());
+    var mut nameAge = "Hamshik";
 
-    return 0;
+    if(true) nameAge = 10;
+    else nameAge = "XXXX";
 }

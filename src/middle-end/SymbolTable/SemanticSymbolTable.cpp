@@ -1,17 +1,13 @@
 #include "SymbolTable/SymbolTable.hpp"
 #include "SymbolTable/SymbolTableInternal.hpp"
-#include "cmd-exec/cmd-exec.hpp"
-#include "semantic/import.hpp"
 #include "semantic/semantic.hpp"
 #include "shared/enums.h"
 #include "shared/nodes.h"
 #include "shared/structs.h"
-#include "utils/error_handler/error.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <memory>
 
 extern std::vector<char *> importSources;
@@ -79,9 +75,8 @@ std::vector<SemanticTypeState> SemanticSymTable::snapshotTypes() const {
     snapshot.reserve(snapshot.size() + scope->symbols.size());
     for (const auto &[name, symbol] : scope->symbols) {
       (void)name;
-      snapshot.push_back(
-          {const_cast<SemanticSymbolRecord *>(&symbol), cloneType(symbol.type),
-           symbol.isAny});
+      snapshot.push_back({const_cast<SemanticSymbolRecord *>(&symbol),
+                          cloneType(symbol.type), symbol.isAny});
     }
   }
   return snapshot;
@@ -122,8 +117,7 @@ bool SemanticSymTable::declare(const char *name, bool *isglobal, SA::Type *type,
       (type && type->kind == SA::PRIMITIVE && type->base == ANY) ||
       (node && node->type && node->type->kind == SA::PRIMITIVE &&
        node->type->base == ANY);
-  it->second.max_type =
-      type->kind == SA::PRIMITIVE ? type->base : UNKNOWN;
+  it->second.max_type = type->kind == SA::PRIMITIVE ? type->base : UNKNOWN;
   it->second.last_maxed_type = UNKNOWN;
   it->second.is_mutable = is_mutable;
   it->second.is_used = false;
@@ -159,7 +153,7 @@ exitcode_t SemanticSymTable::exists(ASTNode *n) {
     if (*symbol->type->objType != *n->type->objType)
       return TYPE_MISMATCH;
     return SUCCESS;
-  } else if(symbol->type->kind != n->type->kind){
+  } else if (symbol->type->kind != n->type->kind) {
     return TYPE_MISMATCH;
   }
 
