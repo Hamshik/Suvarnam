@@ -38,6 +38,13 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   case AST_BOOL:
     return ConstantInt::get(llvm::Type::getInt1Ty(ctx), n->val.bval ? 1 : 0);
 
+  case AST_NULL: {
+    llvm::Type *valueType = irType(n->type);
+    return valueType && !valueType->isVoidTy()
+               ? llvm::Constant::getNullValue(valueType)
+               : nullptr;
+  }
+
   case AST_STR:
     return strHelper.emitStr(n);
 

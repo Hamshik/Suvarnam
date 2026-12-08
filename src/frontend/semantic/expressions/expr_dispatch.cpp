@@ -15,6 +15,11 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_BOOL:
     return n->type;
 
+  case AST_NULL:
+    if (type && !(type->kind == SA::PRIMITIVE && type->base == UNKNOWN))
+      n->type = type;
+    return n->type;
+
   case AST_NUM:
     return handleNum(n, type);
 

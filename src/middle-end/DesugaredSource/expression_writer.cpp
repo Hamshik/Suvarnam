@@ -46,6 +46,9 @@ bool Writer::writeExpression(const HIRNode *node) {
   case AST_BOOL:
     text(node->val.bval ? "true" : "false");
     return true;
+  case AST_NULL:
+    text("null");
+    return true;
   case AST_VAR:
     if (!node->name)
       return false;

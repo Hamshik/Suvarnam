@@ -65,6 +65,13 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return m_node;
   }
 
+  case AST_NULL: {
+    HIRNode *m_node = new HIRNode(ASTKind::AST_NULL);
+    m_node->type = node->type;
+    m_node->loc = node->loc;
+    return m_node;
+  }
+
   case AST_RANGE: {
     HIRNode *m_node = new HIRNode(ASTKind::AST_RANGE);
     m_node->range.start = generate(node->range.start);

@@ -161,6 +161,14 @@
                 VAL(node, newVar(matched().c_str(), UNKNOWN, tokenLoc()));
                 return Parser::IDENTIFIER;
             }
+            if (keyword->token == Parser::NULL_LITERAL) {
+                ASTNode *node = new ASTNode;
+                node->kind = AST_NULL;
+                node->type = new SA::Type(PTR, nullptr);
+                node->loc = tokenLoc();
+                VAL(node, node);
+                return Parser::NULL_LITERAL;
+            }
             return keyword->token;
         }
         if (keyword->kind == SA::DATATYPE) {          

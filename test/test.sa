@@ -1,6 +1,5 @@
-fn i32 main() {
-    var mut nameAge = "Hamshik";
-
-    if(true) nameAge = 10;
-    else nameAge = "XXXX";
+fn i32 main(){
+    var i32& i = null;
+    printf("%d", i);
+    ret 0;
 }

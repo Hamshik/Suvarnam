@@ -21,7 +21,7 @@
 %token CONTINUE BREAK 
 
 %token <datatype> DATATYPES
-%token <node> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL
+%token <node> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL NULL_LITERAL
 
 %type <op> assign_op
 %type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts

@@ -39,6 +39,12 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
   case AST_BOOL:
     return llvm::ConstantInt::get(llvm::Type::getInt1Ty(ctx),
                                   node->val.bval ? 1 : 0, false);
+  case AST_NULL: {
+    llvm::Type *valueType = irType(node->type);
+    return valueType && !valueType->isVoidTy()
+               ? llvm::Constant::getNullValue(valueType)
+               : nullptr;
+  }
   case AST_STR: {
     const char *data = node->val.chars ? node->val.chars : "";
     llvm::Constant *stringData =

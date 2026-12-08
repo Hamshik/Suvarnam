@@ -4,6 +4,7 @@ expr:
     | STRING_LITERAL            { $$ = $1; }
     | CHAR_LITERAL              { $$ = $1; }
     | BOOL_LITERAL              { $$ = $1; }
+    | NULL_LITERAL              { $$ = $1; }
 
     | expr PLUS expr            { $$ = newBinop($1, $3, @1 + @3, OP_ADD); }
     | expr MINUS expr           { $$ = newBinop($1, $3, @1 + @3, OP_SUB); }

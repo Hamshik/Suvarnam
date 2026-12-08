@@ -80,5 +80,7 @@ static const std::unordered_map<std::string_view, Keyword> keywords = {
     TOKEN_KEYWORD("ret", Tokens::RETURN),
     TOKEN_KEYWORD("return", Tokens::RETURN),
     TOKEN_KEYWORD("self", Tokens::IDENTIFIER),
+    TOKEN_KEYWORD("null", Tokens::NULL_LITERAL),
+    TOKEN_KEYWORD("nil", Tokens::NULL_LITERAL),
 };
 }
