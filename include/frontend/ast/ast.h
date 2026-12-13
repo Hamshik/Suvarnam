@@ -35,6 +35,10 @@ ASTNode *newCont(SA::Location);
 ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name, SA::Location loc);
 ASTNode* newClass(const char* name, ASTNode* members, SA::Location loc);
 ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc);
+ASTNode* newNewExpr(const char* className, ASTNode* args, bool isMutable,
+                    SA::Location loc);
+ASTNode *newNewAggregate(const char *className, ASTNode *fields,
+                         bool isMutable, SA::Location loc);
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc);
 ASTNode* newStaticMember(const char *className, const char *name, SA::Location loc);
 ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);

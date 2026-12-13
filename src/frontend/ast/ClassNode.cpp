@@ -127,6 +127,28 @@ ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc) {
     return node;
 }
 
+ASTNode *newNewExpr(const char *className, ASTNode *args, bool isMutable,
+                    SA::Location loc) {
+    ASTNode *node = new ASTNode;
+    node->kind = AST_NEW;
+    node->newExpr.className = strdup(className);
+    node->newExpr.args = args;
+    node->newExpr.fields = nullptr;
+    node->newExpr.isMutable = isMutable;
+    node->newExpr.isAggregate = false;
+    node->type = new SA::Type(UNKNOWN, nullptr);
+    node->loc = loc;
+    return node;
+}
+
+ASTNode *newNewAggregate(const char *className, ASTNode *fields,
+                         bool isMutable, SA::Location loc) {
+    ASTNode *node = newNewExpr(className, nullptr, isMutable, loc);
+    node->newExpr.fields = fields;
+    node->newExpr.isAggregate = true;
+    return node;
+}
+
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc) {
     ASTNode* node = new ASTNode;
     node->kind = AST_MEMBER;

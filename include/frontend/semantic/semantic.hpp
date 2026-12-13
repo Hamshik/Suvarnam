@@ -78,6 +78,7 @@ class Semantic {
 
   SA::Type *checkStruct(ASTNode *n, SA::Type *&type);
   SA::Type *checkStructInit(ASTNode *n, SA::Type *&type);
+  SA::Type *checkNew(ASTNode *n);
   const Fields *resolveStructInitField(
       ASTNode *initializer, const std::string &structName, ASTNode *entry,
       size_t index, bool named,

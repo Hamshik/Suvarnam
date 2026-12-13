@@ -110,6 +110,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_CLASS_INIT:
     return checkStructInit(n, type);
 
+  case AST_NEW:
+    return checkNew(n);
+
   case AST_MEMBER:
     return checkStructMember(n);
 

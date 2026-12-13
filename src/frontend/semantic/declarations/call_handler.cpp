@@ -344,3 +344,68 @@ SA::Type *Semantic::call(ASTNode *n) {
   n->type = sig.ret;
   return sig.ret;
 }
+
+SA::Type *Semantic::checkNew(ASTNode *n) {
+  if (!n || !n->newExpr.className)
+    return nullptr;
+
+  const std::string className = n->newExpr.className;
+  if (ctx->sym.structExists(className) != SUCCESS) {
+    panic(n->loc, SEM_VAR_UNDECL, className.c_str());
+    return nullptr;
+  }
+
+  const std::string constructorName = className + "::init";
+  FnSymbol *constructor = ctx->sym.fnFind(constructorName.c_str());
+  const bool aggregateInitialization =
+      n->newExpr.isAggregate || (!constructor && !n->newExpr.args);
+  if (aggregateInitialization) {
+    ASTNode initializer{};
+    initializer.kind = AST_CLASS_INIT;
+    initializer.classInit.name = n->newExpr.className;
+    initializer.classInit.fields = n->newExpr.fields;
+    initializer.loc = n->loc;
+    SA::Type *expected = nullptr;
+    if (!checkStructInit(&initializer, expected))
+      return nullptr;
+    n->newExpr.isAggregate = true;
+  } else if (!constructor) {
+    if (n->newExpr.args) {
+      panic(n->loc, SEM_CALL_UNDEF_FN, "init");
+      return nullptr;
+    }
+  } else {
+    if (!constructor->node_ptr || constructor->node_ptr->fn_def.isStatic) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "A class constructor must be an instance method");
+      return nullptr;
+    }
+    const auto &method = constructor->node_ptr->fn_def;
+    if (method.access != ACCESS_PUBLIC && currClass != className) {
+      panic(n->loc, SEM_OTHER_ERROR, "Constructor is not accessible here");
+      return nullptr;
+    }
+
+    ResolvedSig sig = getCallSig(constructorName.c_str());
+    if (!sig.exists || sig.paramCount == 0) {
+      panic(n->loc, INTERNAL_ERROR,
+            "Constructor signature is missing its instance parameter");
+      return nullptr;
+    }
+    --sig.paramCount;
+
+    ASTNode callNode{};
+    callNode.kind = AST_CALL;
+    callNode.call.name = const_cast<char *>("init");
+    callNode.call.args = n->newExpr.args;
+    callNode.loc = n->loc;
+    if (!checkCallArguments(&callNode, sig, constructor, 1))
+      return nullptr;
+  }
+
+  auto *classType =
+      new SA::Type(new std::string(className), nullptr);
+  n->type = new SA::Type(PTR, classType);
+  n->type->ismut = n->newExpr.isMutable;
+  return n->type;
+}

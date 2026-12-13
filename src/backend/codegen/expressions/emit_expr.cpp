@@ -48,6 +48,15 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   case AST_STR:
     return strHelper.emitStr(n);
 
+  case AST_SIZEOF: {
+    llvm::Type *sizedType = irType(n->type);
+    if (!sizedType || !sizedType->isSized())
+      return nullptr;
+    const uint64_t size =
+        mod.getDataLayout().getTypeAllocSize(sizedType).getFixedValue();
+    return ConstantInt::get(llvm::Type::getInt64Ty(ctx), size);
+  }
+
   case AST_CHAR:
     return strHelper.emitChar(n);
 

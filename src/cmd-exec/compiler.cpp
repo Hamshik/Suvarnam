@@ -143,11 +143,17 @@ bool findCompatibleClang(std::string &compilerPath) {
     return true;
   }
 
+  major = 0;
+  if (clangMajorVersion("clang", major, reason)) {
+    compilerPath = "clang";
+    return true;
+  }
+
   fprintf(stderr,
           "Compatible Clang compiler not found. Install clang++-22 or "
-          "provide clang++ version 22 or newer.\n"
-          "clang++-22: %s\nclang++: %s\n",
-          clang22Reason.c_str(), reason.c_str());
+          "provide clang++/clang version 22 or newer.\n"
+          "clang++-22: %s\nclang++: %s\nclang: %s\n",
+          clang22Reason.c_str(), reason.c_str(), reason.c_str());
   return false;
 }
 

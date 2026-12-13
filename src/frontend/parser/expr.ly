@@ -42,6 +42,26 @@ expr:
     | LPAREN expr RPAREN         { $$ = $2; }
 
     | classInit                { $$ = $1; }
+    | NEW IDENTIFIER LPAREN opt_args RPAREN
+      {
+        $$ = newNewExpr($2->var, $4, false, @1 + @5);
+        ast_free($2);
+      }
+    | NEW MUT IDENTIFIER LPAREN opt_args RPAREN
+      {
+        $$ = newNewExpr($3->var, $5, true, @1 + @6);
+        ast_free($3);
+      }
+    | NEW IDENTIFIER LBRACE classInitFields RBRACE
+      {
+        $$ = newNewAggregate($2->var, $4, false, @1 + @5);
+        ast_free($2);
+      }
+    | NEW MUT IDENTIFIER LBRACE classInitFields RBRACE
+      {
+        $$ = newNewAggregate($3->var, $5, true, @1 + @6);
+        ast_free($3);
+      }
     | list_stmt                  { $$ = $1; } 
     | index_stmt                 { $$ = $1; $$->isglobal = $1->isglobal;}
     | standAloneExpr             { $$ = $1; }

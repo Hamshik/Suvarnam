@@ -61,7 +61,7 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
       is_deref = true;
       inner_expression = lhs->binary.left; // The expression right below the top deref
   } 
-  else if (lhs->binary.op == OP_DEREF) {
+  else if (lhs->kind == AST_UNOP && lhs->binary.op == OP_DEREF) {
       is_deref = true;
       inner_expression = lhs->binary.left;
   }

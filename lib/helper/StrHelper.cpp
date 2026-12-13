@@ -5,7 +5,11 @@
 #include <stdio.h>
 #include <stdbool.h>
 
-char* _SA_concat(char* a, char* b) {
+extern "C" void *_SA_malloc(size_t size) {
+    return malloc(size);
+}
+
+extern "C" char* _SA_concat(char* a, char* b) {
     size_t lenA = strlen(a);
     size_t lenB = strlen(b);
 
@@ -18,7 +22,7 @@ char* _SA_concat(char* a, char* b) {
     return res;
 }
 
-char* _SA_mulstr(char* str, int n) {
+extern "C" char* _SA_mulstr(char* str, int n) {
     if (!str) return NULL;
     if (n <= 0) return strdup(""); // Return empty string for 0 or negative reps
 
@@ -39,7 +43,7 @@ char* _SA_mulstr(char* str, int n) {
 
 // Returns the Unicode Code Point at the specified character index (O(N) time,
 // O(1) memory)
-uint32_t _SA_getCharAt(const char *str, size_t target_index) {
+extern "C" uint32_t _SA_getCharAt(const char *str, size_t target_index) {
   size_t current_char_idx = 0;
   const char *ptr = str;
 
@@ -85,7 +89,7 @@ uint32_t _SA_getCharAt(const char *str, size_t target_index) {
 
 // Encode a Unicode code point (uint32_t) as a null-terminated UTF-8
 // sequence. Returns a malloc'd buffer (caller must free).
-char* SA_encode_cp(uint32_t cp) {
+extern "C" char* SA_encode_cp(uint32_t cp) {
   char buf[5] = {0,0,0,0,0};
   int len = 0;
   if (cp <= 0x7F) {

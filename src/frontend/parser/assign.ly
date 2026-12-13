@@ -1,5 +1,20 @@
 assignment:
     /* Explicitly list IDENTIFIER for declarations to prevent shift/reduce ambiguity */
+    VAR recursive_type IDENTIFIER {
+        panic(@1 + @3, SEM_OTHER_ERROR,
+              logfMsg("immutable variable '%s' must be initialized",
+                      $3->var));
+        ast_free($3);
+        $$ = null(ASTNode*);
+    }
+    | VAR IDENTIFIER {
+        panic(@1 + @2, SEM_OTHER_ERROR,
+              logfMsg("immutable variable '%s' must be initialized",
+                      $2->var));
+        ast_free($2);
+        $$ = null(ASTNode*);
+    }
+    |
     VAR recursive_type IDENTIFIER ASSIGN expr {
         if($2->kind == SA::PRIMITIVE && $2->base == ANY)
             panic(@2, PARSE_SYNTAX, "Having 'any' type in immutable variable is illgal, since it never changes its value nor types");

@@ -228,6 +228,9 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_CLASS_INIT:
     return emitStructInit(node);
+
+  case AST_NEW:
+    return emitNew(node);
   default:
     fprintf(stderr, "[HIRGen] Error: Unhandled AST node kind %d at line %zu\n",
             node->kind, (size_t)node->loc.firstLn);

@@ -52,6 +52,8 @@ const char *Semantic::getSafeName(ASTNode *lhs) {
 // 2. RESPONSIBILITY: Handle SA::Type Inference and Symbol Registration
 void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
   ASTNode *rhs = n->assign.rhs;
+  if (rhs && rhs->kind == AST_NEW && rhs->newExpr.isMutable)
+    n->ismut = true;
   const char *var_name = getSafeName(n->assign.lhs);
   const bool declaredAny =
       n->type && n->type->kind == SA::PRIMITIVE && n->type->base == ANY;
@@ -118,13 +120,10 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
   }
 
   if (n->kind == AST_MEMBER) {
-    if (!n->member.is_mutable)
-      return false;
-    if (n->member.target && n->member.target->kind == AST_VAR &&
-        n->member.target->var &&
-        strcmp(n->member.target->var, "self") == 0)
-      return true;
-    return verifyExprPathIsMut(n->member.target);
+    // A mutable field can be changed through an immutable reference. The
+    // reference controls reassignment of the binding; the field controls
+    // writes to the object's contents.
+    return n->member.is_mutable;
   }
 
   if (n->kind == AST_STATIC_MEMBER)

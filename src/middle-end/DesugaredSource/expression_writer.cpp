@@ -49,6 +49,12 @@ bool Writer::writeExpression(const HIRNode *node) {
   case AST_NULL:
     text("null");
     return true;
+  case AST_SIZEOF:
+    text("sizeof(");
+    if (!writeType(out_, node->type))
+      return false;
+    character(')');
+    return true;
   case AST_VAR:
     if (!node->name)
       return false;

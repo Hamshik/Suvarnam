@@ -95,6 +95,12 @@ void ast_free(ASTNode *n) {
             ast_free(n->classInit.fields);
             break;
 
+        case AST_NEW:
+            free(n->newExpr.className);
+            ast_free(n->newExpr.args);
+            ast_free(n->newExpr.fields);
+            break;
+
         case AST_MEMBER:
             ast_free(n->member.target);
             delete n->member.name;

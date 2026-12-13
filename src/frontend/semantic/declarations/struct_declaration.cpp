@@ -1,5 +1,4 @@
 #include "SymbolTable/SymbolTable.hpp"
-#include "ast/ast.h"
 #include "semantic/semantic.hpp"
 #include "shared/enums.h"
 #include "shared/structs.h"

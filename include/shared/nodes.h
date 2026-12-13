@@ -75,6 +75,13 @@ typedef struct ASTNode {
         struct { char *name; struct ASTNode *fields; struct ASTNode *methods; struct ASTNode *staticFields; } classDecl;
         struct { char *name; struct ASTNode *fields; } classInit;
         struct {
+            char *className;
+            struct ASTNode *args;
+            struct ASTNode *fields;
+            bool isMutable;
+            bool isAggregate;
+        } newExpr;
+        struct {
             struct ASTNode *target;
             std::string *name;
             size_t index;

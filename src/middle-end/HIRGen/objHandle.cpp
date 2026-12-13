@@ -4,6 +4,7 @@
 #include "HIRGen/HIRGen.hpp"
 #include "utils/error_handler/error.h"
 #include <cstring>
+#include <string>
 
 std::vector<ASTNode *>
 HIRGenerator::collectStructInitEntries(ASTNode *fields) const {
@@ -104,6 +105,95 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
   }
 
   return result;
+}
+
+HIRNode *HIRGenerator::emitNew(ASTNode *node) {
+  if (!node || !node->newExpr.className || !node->type ||
+      node->type->kind != SA::PRIMITIVE || node->type->base != PTR ||
+      !node->type->inner || node->type->inner->kind != SA::USER_DEFINED ||
+      !node->type->inner->objType)
+    return nullptr;
+
+  const std::string className = node->newExpr.className;
+  const std::string temporary =
+      "\003new.instance." + std::to_string(temVarCounter++);
+  auto *block = new HIRNode(ASTKind::AST_BLOCK);
+  block->blockStmts = new std::vector<HIRNode *>();
+  block->type = node->type;
+  block->loc = node->loc;
+
+  // Lower allocation to an ordinary runtime call. AST_SIZEOF is resolved by
+  // LLVM codegen using the module's DataLayout, so padding and alignment are
+  // included in the byte count.
+  auto *size = new HIRNode(ASTKind::AST_SIZEOF);
+  size->type = node->type->inner;
+  size->loc = node->loc;
+  auto *mallocArgs = new std::vector<HIRNode *>{size};
+  HIRNode *allocation = createCall("_SA_malloc", mallocArgs, node->type);
+  allocation->loc = node->loc;
+
+  auto *target = new HIRNode(ASTKind::AST_VAR);
+  target->name = strdup(temporary.c_str());
+  target->type = node->type;
+  target->loc = node->loc;
+  HIRNode *saveAllocation = createAssign(target, allocation, OP_ASSIGN, true);
+  saveAllocation->type = node->type;
+  saveAllocation->loc = node->loc;
+  block->blockStmts->push_back(saveAllocation);
+
+  const std::string constructorName = className + "::init";
+  if (node->newExpr.isAggregate) {
+    ASTNode initializer{};
+    initializer.kind = AST_CLASS_INIT;
+    initializer.classInit.name = node->newExpr.className;
+    initializer.classInit.fields = node->newExpr.fields;
+    initializer.type = node->type->inner;
+    initializer.loc = node->loc;
+    HIRNode *aggregate = emitStructInit(&initializer);
+    if (!aggregate)
+      return nullptr;
+
+    auto *receiver = new HIRNode(ASTKind::AST_VAR);
+    receiver->name = strdup(temporary.c_str());
+    receiver->type = node->type;
+    receiver->loc = node->loc;
+    auto *deref = new HIRNode(ASTKind::AST_UNOP);
+    deref->binary.op = OP_DEREF;
+    deref->binary.left = receiver;
+    deref->type = node->type->inner;
+    deref->loc = node->loc;
+    HIRNode *initialize = createAssign(deref, aggregate, OP_ASSIGN, false);
+    initialize->type = node->type->inner;
+    initialize->loc = node->loc;
+    block->blockStmts->push_back(initialize);
+  } else if (ctx->sym.fnFind(constructorName.c_str())) {
+    auto *receiver = new HIRNode(ASTKind::AST_VAR);
+    receiver->name = strdup(temporary.c_str());
+    receiver->type = node->type;
+    receiver->loc = node->loc;
+
+    auto *args = new std::vector<HIRNode *>();
+    args->push_back(receiver);
+    for (ASTNode *arg = node->newExpr.args; arg;) {
+      ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
+      HIRNode *lowered = generate(current);
+      if (!lowered)
+        return nullptr;
+      args->push_back(lowered);
+      arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
+    }
+    HIRNode *constructor =
+        createCall(constructorName.c_str(), args, new SA::Type(VOID, nullptr));
+    constructor->loc = node->loc;
+    block->blockStmts->push_back(constructor);
+  }
+
+  auto *result = new HIRNode(ASTKind::AST_VAR);
+  result->name = strdup(temporary.c_str());
+  result->type = node->type;
+  result->loc = node->loc;
+  block->blockStmts->push_back(result);
+  return block;
 }
 
 HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {

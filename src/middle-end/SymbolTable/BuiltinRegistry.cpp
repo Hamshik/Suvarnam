@@ -66,6 +66,13 @@ void BuiltinRegistry::bootstrap() {
     );
 
     register_builtin(
+        "_SA_malloc",
+        new SA::Type(PTR, nullptr),
+        { new SA::Param(new SA::Type(U64, nullptr)) },
+        nullptr
+    );
+
+    register_builtin(
         "printf", 
         void_ty,
         {
