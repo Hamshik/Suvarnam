@@ -43,10 +43,6 @@ class Semantic {
   SA::Type *idxHandle(ASTNode *);
   void idxAssign(ASTNode *&, ASTNode *&, SA::Type *&);
 
-  void typeError(ASTNode *, const char *);
-  bool typesAreEqual(SA::Type *, SA::Type *);
-  bool typesAreCompatible(SA::Type *actual, SA::Type *expected);
-
   SA::Type *unop(ASTNode *, SA::Type *type = nullptr);
   ASTNode* getBaseVar(const char*);
 
@@ -64,6 +60,13 @@ class Semantic {
   SA::Type *fn(ASTNode *);
   SA::Type *ret(ASTNode *);
   SA::Type *call(ASTNode *);
+  bool resolveCallTarget(ASTNode *, std::string &);
+  bool checkCallArguments(ASTNode *, const ResolvedSig &, FnSymbol *, int);
+  bool checkCallArgument(ASTNode *, ASTNode *, SA::Type *);
+  bool checkNonVariadicCallArguments(ASTNode *, const ResolvedSig &, FnSymbol *,
+                                     int);
+  bool checkBuiltinVariadicCallArguments(ASTNode *);
+  bool checkUserVariadicCallArguments(ASTNode *, FnSymbol *, int, size_t);
   bool fnAlwaysReturns(ASTNode *);
   ResolvedSig getCallSig(const char *);
 
@@ -100,6 +103,9 @@ public:
   static bool isSignedNumeric(DataTypes);
   static bool isInt(DataTypes);
   static int numericBits(DataTypes);
+  static void typeError(ASTNode *, const char *);
+  static bool typesAreEqual(SA::Type *a, SA::Type *b);
+  static bool typesAreCompatible(SA::Type *actual, SA::Type *expected);
 
   void main(ASTNode *);
   SA::Type *checkExpr(ASTNode *, SA::Type *&);

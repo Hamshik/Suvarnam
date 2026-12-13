@@ -159,11 +159,24 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
 
   case AST_MEMBER: {
     llvm::Value *target = emitExpr(n->memberAccess.target, locals);
+    HIRNode *memberTarget = n->memberAccess.target;
+    if (memberTarget && memberTarget->type &&
+        memberTarget->type->kind == SA::PRIMITIVE &&
+        memberTarget->type->base == LIST &&
+        n->memberAccess.name == "size") {
+      if (!target || !target->getType()->isStructTy() ||
+          target->getType()->getStructNumElements() < 2) {
+        fprintf(stderr, "Codegen Error: List size requires a list value\n");
+        return nullptr;
+      }
+      return b.CreateTruncOrBitCast(
+          b.CreateExtractValue(target, 1, "list.length"),
+          llvm::Type::getInt32Ty(ctx), "list.size");
+    }
     if (!target || !target->getType()->isStructTy())
       return nullptr;
     auto *structType = llvm::cast<llvm::StructType>(target->getType());
     size_t fieldIndex = n->memberAccess.index;
-    HIRNode *memberTarget = n->memberAccess.target;
     if (semanticSymbols && memberTarget && memberTarget->type &&
         memberTarget->type->kind == SA::USER_DEFINED &&
         memberTarget->type->objType) {

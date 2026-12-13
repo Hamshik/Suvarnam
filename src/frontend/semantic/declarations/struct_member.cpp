@@ -48,6 +48,11 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
   }
   if (!targetType)
     return nullptr;
+  if (targetType->kind == SA::PRIMITIVE && targetType->base == LIST &&
+      *n->member.name == "size") {
+    n->type = new SA::Type(I32, nullptr);
+    return n->type;
+  }
   if (targetType->kind != SA::USER_DEFINED || !targetType->objType) {
     if (n->member.target->kind == AST_UNOP)
       return nullptr; // handled by unop handler

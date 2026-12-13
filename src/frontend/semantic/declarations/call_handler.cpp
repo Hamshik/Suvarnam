@@ -11,9 +11,19 @@
 #include <string>
 #include <vector>
 
-SA::Type* Semantic::call(ASTNode *n) {
-  if (!n || !n->call.name) return nullptr;
+namespace {
 
+ASTNode *callArgument(ASTNode *args) {
+  return args && args->kind == AST_SEQ ? args->seq.a : args;
+}
+
+ASTNode *nextCallArgument(ASTNode *args) {
+  return args && args->kind == AST_SEQ ? args->seq.b : nullptr;
+}
+
+} // namespace
+
+bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
   if (n->call.receiver && n->call.receiver->kind == AST_VAR &&
       n->call.receiver->var) {
     const std::string receiverName = n->call.receiver->var;
@@ -31,7 +41,7 @@ SA::Type* Semantic::call(ASTNode *n) {
         if (!method->node_ptr || !method->node_ptr->fn_def.isStatic) {
           panic(n->loc, SEM_OTHER_ERROR,
                 "Instance methods require an object receiver");
-          return nullptr;
+          return false;
         }
         n->call.staticOwner = strdup(owner.c_str());
         ast_free(n->call.receiver);
@@ -40,7 +50,7 @@ SA::Type* Semantic::call(ASTNode *n) {
     }
   }
 
-  std::string lookupName = n->call.name;
+  lookupName = n->call.name;
   if (n->call.staticOwner) {
     lookupName = std::string(n->call.staticOwner) + "::" + n->call.name;
     if (!n->call.resolvedName)
@@ -60,11 +70,11 @@ SA::Type* Semantic::call(ASTNode *n) {
   if (n->call.receiver) {
     SA::Type *receiverType = checkExpr(n->call.receiver);
     if (!receiverType || receiverType->isPoisonTy())
-      return receiverType;
+      return false;
     if (receiverType->kind != SA::USER_DEFINED || !receiverType->objType) {
       panic(n->loc, SEM_OTHER_ERROR,
             "Method calls require an instance of a class");
-      return nullptr;
+      return false;
     }
     lookupName = *receiverType->objType + "::" + n->call.name;
     FnSymbol *method = ctx->sym.fnFind(lookupName.c_str());
@@ -75,15 +85,227 @@ SA::Type* Semantic::call(ASTNode *n) {
     if (!n->call.resolvedName)
       n->call.resolvedName = strdup(lookupName.c_str());
   }
+  return true;
+}
+
+bool Semantic::checkCallArguments(ASTNode *n, const ResolvedSig &sig,
+                                  FnSymbol *f, int parameterOffset) {
+  BuiltinFunction *b =
+      n->call.receiver ? nullptr
+                       : BuiltinRegistry::instance().lookup(n->call.name);
+  const bool isVariadicBuiltin = [&] {
+    if (!b)
+      return false;
+    for (auto *param : b->param_types) {
+      if (param && param->type->base == UNKNOWN)
+        return true;
+    }
+    return false;
+  }();
+
+  bool hasUserVariadicParam = false;
+  size_t fixedUserParamCount = 0;
+  if (f) {
+    for (int i = parameterOffset; i < f->paramCount; ++i) {
+      if (f->params[i].is_variadic) {
+        hasUserVariadicParam = true;
+        break;
+      }
+      ++fixedUserParamCount;
+    }
+  }
+
+  if (isVariadicBuiltin)
+    return checkBuiltinVariadicCallArguments(n);
+  if (hasUserVariadicParam)
+    return checkUserVariadicCallArguments(n, f, parameterOffset,
+                                          fixedUserParamCount);
+  return checkNonVariadicCallArguments(n, sig, f, parameterOffset);
+}
+
+bool Semantic::checkCallArgument(ASTNode *call, ASTNode *argument,
+                                 SA::Type *expected) {
+  if (expected && expected->base != UNKNOWN && isNumeric(expected->base))
+    forceNumericType(argument, expected->base);
+
+  SA::Type *actual = checkExpr(argument, expected);
+  if (!actual || actual->isPoisonTy())
+    return false;
+  if (expected && expected->base != UNKNOWN &&
+      !typesAreCompatible(actual, expected)) {
+    panic(call->loc, SEM_ARG_TYPE_MISMATCH, call->call.name);
+    return false;
+  }
+  return true;
+}
+
+bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
+                                             const ResolvedSig &sig,
+                                             FnSymbol *f,
+                                             int parameterOffset) {
+  int argc = 0;
+  for (ASTNode *arg = n->call.args; arg; arg = nextCallArgument(arg))
+    ++argc;
+  if (argc != (int)sig.paramCount) {
+    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    return false;
+  }
+
+  BuiltinFunction *b =
+      n->call.receiver ? nullptr
+                       : BuiltinRegistry::instance().lookup(n->call.name);
+  ASTNode *arg = n->call.args;
+  for (int i = 0; i < sig.paramCount; ++i) {
+    ASTNode *current = callArgument(arg);
+    SA::Type *expected = nullptr;
+    if (f && i + parameterOffset < f->paramCount) {
+      expected = f->params[i + parameterOffset].type;
+    } else if (b && i < (int)b->param_types.size()) {
+      expected = b->param_types[i]->type;
+    }
+
+    if (!checkCallArgument(n, current, expected))
+      return false;
+    arg = nextCallArgument(arg);
+  }
+  return true;
+}
+
+bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
+  BuiltinFunction *builtin =
+      BuiltinRegistry::instance().lookup(n->call.name);
+  if (!builtin)
+    return false;
+
+  size_t fixedParamCount = 0;
+  for (auto *param : builtin->param_types) {
+    if (!param || param->type->base == UNKNOWN)
+      break;
+    ++fixedParamCount;
+  }
+
+  ASTNode *arg = n->call.args;
+  for (size_t i = 0; i < fixedParamCount; ++i) {
+    if (!checkCallArgument(n, callArgument(arg),
+                           builtin->param_types[i]->type))
+      return false;
+    arg = nextCallArgument(arg);
+  }
+
+  SA::Type *variadicType = builtin->param_types.empty()
+                               ? nullptr
+                               : builtin->param_types.back()->type;
+  while (arg) {
+    if (!checkCallArgument(n, callArgument(arg), variadicType))
+      return false;
+    arg = nextCallArgument(arg);
+  }
+  return true;
+}
+
+bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
+                                               int parameterOffset,
+                                               size_t fixedParamCount) {
+  std::vector<SA::Type *> variadicTypes;
+  for (int i = fixedParamCount + parameterOffset; i < f->paramCount; ++i) {
+    if (f->params[i].is_variadic) {
+      SA::Type *inner = f->params[i].type ? f->params[i].type->inner : nullptr;
+      variadicTypes.push_back(inner);
+    }
+  }
+
+  int argc = 0;
+  for (ASTNode *arg = n->call.args; arg; arg = nextCallArgument(arg))
+    ++argc;
+  if (argc < (int)fixedParamCount) {
+    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    return false;
+  }
+
+  ASTNode *arg = n->call.args;
+  for (size_t i = 0; i < fixedParamCount; ++i) {
+    if (!checkCallArgument(n, callArgument(arg),
+                           f->params[i + parameterOffset].type))
+      return false;
+    arg = nextCallArgument(arg);
+  }
+
+  size_t currentGroup = 0;
+  std::vector<bool> groupHasArgument(variadicTypes.size(), false);
+  while (arg) {
+    ASTNode *currentArgument = callArgument(arg);
+    SA::Type *noHint = nullptr;
+    SA::Type *actual = checkExpr(currentArgument, noHint);
+    if (!actual || actual->isPoisonTy())
+      return false;
+
+    size_t group = currentGroup;
+    for (; group < variadicTypes.size(); ++group) {
+      SA::Type *expected = variadicTypes[group];
+      if (!expected || expected->base == UNKNOWN || expected->base == ANY ||
+          typesAreCompatible(actual, expected))
+        break;
+    }
+    if (variadicTypes.empty()) {
+      panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+      return false;
+    }
+    if (group >= variadicTypes.size())
+      group = variadicTypes.size() - 1;
+
+    SA::Type *expected = variadicTypes[group];
+    if (expected && expected->base == LIST) {
+      if (!typesAreCompatible(actual, expected)) {
+        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
+        return false;
+      }
+    } else {
+      if (expected && expected->base != UNKNOWN && isNumeric(expected->base))
+        forceNumericType(currentArgument, expected->base);
+
+      SA::Type *checked = checkExpr(currentArgument, expected);
+      if (!checked || checked->isPoisonTy())
+        return false;
+      if (expected && expected->base != UNKNOWN && expected->base != ANY &&
+          !typesAreCompatible(checked, expected)) {
+        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
+        return false;
+      }
+    }
+
+    groupHasArgument[group] = true;
+    arg = nextCallArgument(arg);
+    currentGroup = group;
+  }
+
+  if (variadicTypes.size() > 1) {
+    for (bool hasArgument : groupHasArgument) {
+      if (!hasArgument) {
+        panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+SA::Type *Semantic::call(ASTNode *n) {
+  if (!n || !n->call.name)
+    return nullptr;
+
+  std::string lookupName;
+  if (!resolveCallTarget(n, lookupName))
+    return nullptr;
 
   // Special handling for built-in 'len' property
   if (!n->call.receiver && strcmp(n->call.name, "len") == 0) {
-    SA::Type* arg_type = checkExpr(n->call.args);
-    if (!arg_type || arg_type->base != LIST) {
-      panic( n->loc, SEM_INDEX_NOT_ARRAY, "len() expects a list argument");
+    SA::Type *argType = checkExpr(n->call.args);
+    if (!argType || argType->isPoisonTy())
+      return argType;
+    if (argType->base != LIST) {
+      panic(n->loc, SEM_INDEX_NOT_ARRAY, "len() expects a list argument");
       return nullptr;
     }
-    // Return I32 for the length
     n->type = new SA::Type(I32, nullptr);
     return n->type;
   }
@@ -107,231 +329,17 @@ SA::Type* Semantic::call(ASTNode *n) {
               !f->node_ptr->fn_def.isStatic
           ? 1 : 0;
   sig.paramCount -= parameterOffset;
-  
+
   if (!sig.exists) {
-    panic( n->loc, SEM_CALL_UNDEF_FN, n->call.name);
-    return nullptr; // Return early to avoid redundant errors like ARGC_MISMATCH
+    panic(n->loc, SEM_CALL_UNDEF_FN, n->call.name);
+    return nullptr;
   }
 
-  // count args and check types (args are stored as a left-associated AST_SEQ list)
-  int argc = 0;
-  for (ASTNode *it = n->call.args; it != NULL;) {
-    argc++;
-    if (it->kind == AST_SEQ)
-      it = it->seq.b;
-    else
-      it = NULL;
-  }
-
-  BuiltinFunction* b = n->call.receiver
-                           ? nullptr
-                           : BuiltinRegistry::instance().lookup(n->call.name);
-
-  bool isVariadicBuiltin = false;
-  bool has_variadic_user_param = false;
-  size_t fixed_user_param_count = 0;
-  if (b) {
-    for (auto *param : b->param_types) {
-      if (param && param->type->base == UNKNOWN) {
-        isVariadicBuiltin = true;
-        break;
-      }
-    }
-  }
-  if (f) {
-    for (int i = parameterOffset; i < f->paramCount; ++i) {
-      if (f->params[i].is_variadic) {
-        has_variadic_user_param = true;
-        break;
-      }
-      ++fixed_user_param_count;
-    }
-  }
-
-  if (!isVariadicBuiltin && !has_variadic_user_param) {
-    // Non-variadic: exact arg count must match signature
-    if (argc != (int)sig.paramCount) {
-      panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
-      return nullptr;
-    }
-
-    // Simple one-to-one checking
-    ASTNode *arg = n->call.args;
-    for (int i = 0; i < sig.paramCount; ++i) {
-      ASTNode *cur = arg ? (arg->kind == AST_SEQ ? arg->seq.a : arg) : NULL;
-      SA::Type *want = nullptr;
-      if (f && i + parameterOffset < f->paramCount) {
-        want = f->params[i + parameterOffset].type;
-      } else if (b && i < (int)b->param_types.size()) {
-        want = b->param_types[i]->type;
-      }
-
-      if (want && want->base != UNKNOWN && isNumeric(want->base))
-        forceNumericType(cur, want->base);
-
-      SA::Type *at = checkExpr(cur, want);
-      if (!at) return nullptr;
-      if (at && want && want->base != UNKNOWN &&
-          !typesAreCompatible(at, want)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
-        return nullptr;
-      }
-
-      if (arg && arg->kind == AST_SEQ)
-        arg = arg->seq.b;
-      else
-        arg = NULL;
-    }
-  } else if (isVariadicBuiltin) {
-    // builtin variadic: compute fixed param count (parameters before UNKNOWN)
-    int fixed_param_count = 0;
-    if (b) {
-      for (auto *pt : b->param_types) {
-        if (!pt || pt->type->base == UNKNOWN) break;
-        ++fixed_param_count;
-      }
-    }
-
-    // check up to fixed params
-    ASTNode *arg = n->call.args;
-    for (int i = 0; i < fixed_param_count; ++i) {
-      ASTNode *cur = arg ? (arg->kind == AST_SEQ ? arg->seq.a : arg) : NULL;
-      SA::Type *want = (b && i < (int)b->param_types.size()) ? b->param_types[i]->type : nullptr;
-      if (want && want->base != UNKNOWN && isNumeric(want->base))
-        forceNumericType(cur, want->base);
-      SA::Type *at = nullptr;
-      SA::Type *want_ref = want;
-      at = checkExpr(cur, want_ref);
-      if (!at) return nullptr;
-      if (at && want && want->base != UNKNOWN &&
-          !typesAreCompatible(at, want)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
-        return nullptr;
-      }
-      if (arg && arg->kind == AST_SEQ)
-        arg = arg->seq.b;
-      else
-        arg = NULL;
-    }
-
-    // Remaining args: check against last builtin param type if present
-    SA::Type *last_want = b && !b->param_types.empty() ? b->param_types.back()->type : nullptr;
-    while (arg) {
-      ASTNode *cur = (arg->kind == AST_SEQ ? arg->seq.a : arg);
-      if (last_want && last_want->base != UNKNOWN && isNumeric(last_want->base))
-        forceNumericType(cur, last_want->base);
-      SA::Type *at = nullptr;
-      SA::Type *want_ref = last_want;
-      at = checkExpr(cur, want_ref);
-      if (!at) return nullptr;
-      if (at && last_want && last_want->base != UNKNOWN &&
-          !typesAreCompatible(at, last_want)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
-        return nullptr;
-      }
-      if (arg->kind == AST_SEQ)
-        arg = arg->seq.b;
-      else
-        arg = NULL;
-    }
-  } else /* has_variadic_user_param */ {
-    // Build variadic inner type list
-    std::vector<SA::Type *> variadic_inner_types;
-    for (int i = fixed_user_param_count + parameterOffset;
-         i < f->paramCount; ++i) {
-      if (f->params[i].is_variadic) {
-        SA::Type *inner = f->params[i].type ? f->params[i].type->inner : nullptr;
-        variadic_inner_types.push_back(inner);
-      }
-    }
-
-    if (argc < (int)fixed_user_param_count) {
-      panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
-      return nullptr;
-    }
-
-    ASTNode *arg = n->call.args;
-    int idx = 0; // argument index
-    // First, check fixed parameters
-    for (int i = 0; i < (int)fixed_user_param_count; ++i, ++idx) {
-      ASTNode *cur = arg ? (arg->kind == AST_SEQ ? arg->seq.a : arg) : NULL;
-      SA::Type *want = f && i + parameterOffset < f->paramCount
-                           ? f->params[i + parameterOffset].type
-                           : nullptr;
-      if (want && want->base != UNKNOWN && isNumeric(want->base))
-        forceNumericType(cur, want->base);
-      SA::Type *at = checkExpr(cur, want);
-      if (!at) return nullptr;
-      if (at && want && want->base != UNKNOWN &&
-          !typesAreCompatible(at, want)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
-        return nullptr;
-      }
-      if (arg && arg->kind == AST_SEQ)
-        arg = arg->seq.b;
-      else
-        arg = NULL;
-    }
-
-    // Now distribute remaining args into variadic groups
-    size_t current_group = 0;
-    std::vector<bool> group_has_arg(variadic_inner_types.size(), false);
-    auto type_matches = [](SA::Type *expected, SA::Type *actual) {
-      if (!expected) return true;
-      if (!actual) return false;
-      return expected->base == ANY || expected->base == actual->base;
-    };
-
-    while (arg) {
-      ASTNode *cur = (arg->kind == AST_SEQ ? arg->seq.a : arg);
-      SA::Type *actual_hint = nullptr;
-      // Try to infer actual type by checking without hint first
-      SA::Type *at = nullptr;
-      SA::Type *tmp_want = nullptr;
-      at = checkExpr(cur, tmp_want);
-      if (!at) return nullptr;
-      // Find matching variadic group starting from current_group
-      size_t g = current_group;
-      for (; g < variadic_inner_types.size(); ++g) {
-        if (type_matches(variadic_inner_types[g], at)) break;
-      }
-      if (g >= variadic_inner_types.size()) g = variadic_inner_types.size() - 1; // default last
-
-      // Now validate the argument against the chosen group's inner type
-      SA::Type *want = variadic_inner_types[g];
-      if (want && want->base != UNKNOWN && isNumeric(want->base))
-        forceNumericType(cur, want->base);
-      SA::Type *at2 = checkExpr(cur, want);
-      if (!at2) return nullptr;
-      if (at2 && want && want->base != UNKNOWN && want->base != ANY &&
-          !typesAreCompatible(at2, want)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
-        return nullptr;
-      }
-
-      group_has_arg[g] = true;
-
-      // advance
-      if (arg->kind == AST_SEQ)
-        arg = arg->seq.b;
-      else
-        arg = NULL;
-      ++idx;
-      current_group = g; // Continue from this group
-    }
-
-    if (variadic_inner_types.size() > 1) {
-      for (size_t i = 0; i < group_has_arg.size(); ++i) {
-        if (!group_has_arg[i]) {
-          panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
-          return nullptr;
-        }
-      }
-    }
-  }
+  if (!checkCallArguments(n, sig, f, parameterOffset))
+    return nullptr;
 
   if (!sig.ret) {
-      sig.ret = new SA::Type(UNKNOWN, NULL);
+    sig.ret = new SA::Type(UNKNOWN, nullptr);
   }
   n->type = sig.ret;
   return sig.ret;

@@ -3,7 +3,6 @@
 #include "SymbolTable/BuiltinRegistry.hpp"
 #include "shared/enums.h"
 #include "shared/structs.h"
-#include "frontend/ast/ast.h"
 #include <float.h>
 #include <limits.h>
 #include <stdio.h>
@@ -11,8 +10,6 @@
 #include "utils/error_handler/error.h"
 #include "SymbolTable/SymbolTableInternal.hpp"
 
-
-char* fn_name = nullptr;
 
 /**
  * Unified structure to hold function signature information
@@ -42,7 +39,6 @@ ResolvedSig Semantic::getCallSig(const char* name) {
 }
 
 SA::Type* Semantic::fn(ASTNode *n) {
-  fn_name = n->fn_def.symbolName ? n->fn_def.symbolName : n->fn_def.name;
 
   const std::string savedClass = currClass;
   const bool savedStatic = currFnStatic;
@@ -143,6 +139,5 @@ SA::Type* Semantic::ret(ASTNode *n) {
     return nullptr;
   }
   
-  fn_name = nullptr;
   return rt;
 }

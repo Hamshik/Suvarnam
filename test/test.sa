@@ -1,12 +1,24 @@
+class Acc {
+    var i32 name;
+    var Acc2 names;
+}
+
+class Acc2 {
+    var i64 name;
+    var Acc names;
+}
+
 fn i32 main(){
-    var mut i32 i = null;
-    i = 0;
-    i == 0 ? call1() : call2();
+    calls(["Hamshik", "Shrinith", "Yajath"], [15, 14, 15]);
+    printf("sizeof Acc: %d\n", len());
     ret 0;
 }
 
-fn call1()
-    printf("hello");
-
-fn call2()
-    printf("hola");
+fn calls(var str[]... names, var i32[]... ages){
+    for i in names:
+        for j in i:
+            printf("%s\n", j);
+    for i in ages:
+        for j in i:
+        printf("%d\n", j);
+}

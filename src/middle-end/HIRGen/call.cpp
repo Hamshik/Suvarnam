@@ -1,3 +1,4 @@
+#include "semantic/semantic.hpp"
 #include "shared/HIRNode.hpp"
 #include "shared/nodes.h"
 #include "SymbolTable/SymbolTable.hpp"
@@ -112,7 +113,8 @@ void distributeArg(HIRNode *loweredArg, VarargCallState &state) {
     while (group < state.varargTypes.size() &&
            !(state.varargTypes[group] == nullptr ||
              (loweredArg->type &&
-              state.varargTypes[group]->base == loweredArg->type->base))) {
+              Semantic::typesAreCompatible(loweredArg->type,
+                                           state.varargTypes[group])))) {
       ++group;
     }
     if (group >= state.varargGroups.size()) {

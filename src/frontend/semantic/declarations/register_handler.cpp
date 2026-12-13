@@ -40,9 +40,9 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     bool is_illegal = false;
     for (int i = 0; i < n->fn_def.paramCount; ++i) {
       if (n->fn_def.params[i].is_variadic) {
-        bool ok = !(i+1 < n->fn_def.paramCount &&
-            n->fn_def.params[i].type->inner->base == n->fn_def.params[i+1].type->inner->base);
-        if(!ok)
+        bool paramTyAreEq = i+1 < n->fn_def.paramCount &&
+            typesAreEqual(n->fn_def.params[i].type->inner, n->fn_def.params[i+1].type->inner);
+        if(paramTyAreEq)
           panic(n->loc, SEM_OTHER_ERROR, "both datatype of same kind is ambigous for varg param");
         
         is_illegal = true;
