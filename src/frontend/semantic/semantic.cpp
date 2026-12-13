@@ -20,6 +20,7 @@ void Semantic::main(ASTNode *root) {
 
   BuiltinRegistry::instance().bootstrap();
   regGlobalVarAndFn(root);
+  validateStructLayouts(root);
   registerGlobalVariables(root);
   ctx->sym.push();
 

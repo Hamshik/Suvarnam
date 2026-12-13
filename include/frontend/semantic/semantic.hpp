@@ -35,6 +35,7 @@ class Semantic {
 
   void regGlobalVarAndFn(ASTNode*);
   void registerGlobalVariables(ASTNode*);
+  void validateStructLayouts(ASTNode *);
   SA::Type* handleNum(ASTNode*, SA::Type*&);
   SA::Type *checkExprImpl(ASTNode *, SA::Type *&);
 

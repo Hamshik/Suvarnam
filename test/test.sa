@@ -1,24 +1,16 @@
 class Acc {
-    var i32 name;
-    var Acc2 names;
+    public var mut i32 name;
+    public var mut Acc2 names;
 }
 
 class Acc2 {
-    var i64 name;
-    var Acc names;
+    public var mut  i64 name;
+    public var mut Acc names;
 }
 
 fn i32 main(){
-    calls(["Hamshik", "Shrinith", "Yajath"], [15, 14, 15]);
-    printf("sizeof Acc: %d\n", len());
+    var mut acc = Acc{1, Acc2{1, nil}};
+    acc.names.name = 1;
+    acc.names.names = acc;
     ret 0;
-}
-
-fn calls(var str[]... names, var i32[]... ages){
-    for i in names:
-        for j in i:
-            printf("%s\n", j);
-    for i in ages:
-        for j in i:
-        printf("%d\n", j);
 }

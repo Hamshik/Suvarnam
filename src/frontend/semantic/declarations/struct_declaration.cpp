@@ -5,8 +5,10 @@
 #include "shared/structs.h"
 #include "utils/error_handler/error.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
+#include <unordered_map>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -28,6 +30,98 @@ std::vector<ASTNode *> &collectStructInitEntries(ASTNode *fields) {
 }
 
 } // namespace
+
+void Semantic::validateStructLayouts(ASTNode *root) {
+  enum class VisitState { VISITING, DONE };
+  std::unordered_map<std::string, VisitState> states;
+  std::vector<std::string> path;
+
+  std::function<ASTNode *(ASTNode *, const std::string &)> findFieldNode =
+      [&](ASTNode *node, const std::string &fieldName) -> ASTNode * {
+    if (!node)
+      return nullptr;
+    if (node->kind == AST_SEQ) {
+      if (ASTNode *found = findFieldNode(node->seq.a, fieldName))
+        return found;
+      return findFieldNode(node->seq.b, fieldName);
+    }
+    if (node->kind == AST_FIELD && node->field.name &&
+        *node->field.name == fieldName)
+      return node;
+    return nullptr;
+  };
+
+  std::function<void(const std::string &)> visit = [&](const std::string &name) {
+    states[name] = VisitState::VISITING;
+    path.push_back(name);
+
+    const size_t fieldCount = ctx->sym.structFieldCount(name);
+    for (size_t index = 0; index < fieldCount; ++index) {
+      const Fields *field = ctx->sym.structFieldAt(name, index);
+      if (!field || !field->type)
+        continue;
+
+      // Pointers and lists are represented indirectly, so they do not embed
+      // the referenced struct's storage in this struct's layout.
+      SA::Type *fieldType = field->type;
+      bool indirect = false;
+      while (fieldType && fieldType->kind == SA::PRIMITIVE &&
+             (fieldType->base == PTR || fieldType->base == LIST)) {
+        indirect = true;
+        fieldType = fieldType->inner;
+      }
+      if (indirect || !fieldType || fieldType->kind != SA::USER_DEFINED ||
+          !fieldType->objType)
+        continue;
+
+      const std::string &target = *fieldType->objType;
+      if (ctx->sym.structExists(target) != SUCCESS)
+        continue;
+
+      auto state = states.find(target);
+      if (state != states.end() && state->second == VisitState::VISITING) {
+        std::string cycle;
+        auto cycleStart = std::find(path.begin(), path.end(), target);
+        for (auto it = cycleStart; it != path.end(); ++it) {
+          if (!cycle.empty())
+            cycle += " -> ";
+          cycle += *it;
+        }
+        cycle += " -> " + target;
+
+        ASTNode *definition = ctx->sym.structDefinition(name);
+        ASTNode *fieldNode = definition
+                                 ? findFieldNode(definition->classDecl.fields,
+                                                 field->name)
+                                 : nullptr;
+        const SA::Location location = fieldNode ? fieldNode->loc : root->loc;
+        panic(location, SEM_OTHER_ERROR,
+              logfMsg("field '%s' creates an infinitely sized recursive "
+                      "struct (%s)",
+                      field->name.c_str(), cycle.c_str()));
+      } else if (state == states.end()) {
+        visit(target);
+      }
+    }
+
+    path.pop_back();
+    states[name] = VisitState::DONE;
+  };
+
+  std::function<void(ASTNode *)> visitDeclarations = [&](ASTNode *node) {
+    if (!node)
+      return;
+    if (node->kind == AST_SEQ) {
+      visitDeclarations(node->seq.a);
+      visitDeclarations(node->seq.b);
+    } else if (node->kind == AST_CLASS && node->classDecl.name) {
+      const std::string name = node->classDecl.name;
+      if (states.find(name) == states.end())
+        visit(name);
+    }
+  };
+  visitDeclarations(root);
+}
 
 SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   if (!n)
