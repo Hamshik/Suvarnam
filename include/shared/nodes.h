@@ -78,8 +78,10 @@ typedef struct ASTNode {
             char *className;
             struct ASTNode *args;
             struct ASTNode *fields;
+            struct ASTNode *arraySize;
             bool isMutable;
             bool isAggregate;
+            bool isArray;
         } newExpr;
         struct {
             struct ASTNode *operand;

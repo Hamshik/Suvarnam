@@ -47,6 +47,16 @@ expr:
         $$ = newNewExpr($2->var, $4, false, @1 + @5);
         ast_free($2);
       }
+    | NEW LSQUARE expr RSQUARE IDENTIFIER LPAREN opt_args RPAREN
+      {
+        $$ = newNewArrayExpr($5->var, $7, false, $3, @1 + @8);
+        ast_free($5);
+      }
+    | NEW MUT LSQUARE expr RSQUARE IDENTIFIER LPAREN opt_args RPAREN
+      {
+        $$ = newNewArrayExpr($6->var, $8, true, $4, @1 + @9);
+        ast_free($6);
+      }
     | NEW MUT IDENTIFIER LPAREN opt_args RPAREN
       {
         $$ = newNewExpr($3->var, $5, true, @1 + @6);

@@ -149,10 +149,20 @@ ASTNode *newNewExpr(const char *className, ASTNode *args, bool isMutable,
     node->newExpr.className = strdup(className);
     node->newExpr.args = args;
     node->newExpr.fields = nullptr;
+    node->newExpr.arraySize = nullptr;
     node->newExpr.isMutable = isMutable;
     node->newExpr.isAggregate = false;
+    node->newExpr.isArray = false;
     node->type = new SA::Type(UNKNOWN, nullptr);
     node->loc = loc;
+    return node;
+}
+
+ASTNode *newNewArrayExpr(const char *className, ASTNode *args, bool isMutable,
+                         ASTNode *arraySize, SA::Location loc) {
+    ASTNode *node = newNewExpr(className, args, isMutable, loc);
+    node->newExpr.isArray = true;
+    node->newExpr.arraySize = arraySize;
     return node;
 }
 

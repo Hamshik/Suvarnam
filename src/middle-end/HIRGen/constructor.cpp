@@ -188,6 +188,9 @@ HIRNode *HIRGenerator::createCall(const char *fn_name, std::vector<HIRNode *> *a
   HIRNode *node = new HIRNode(ASTKind::AST_CALL);
   node->call.targetFb = strdup(fn_name);
   node->call.args = args;
+  node->call.initFunction = nullptr;
+  node->call.initElementType = nullptr;
+  node->call.initAggregate = false;
   node->type = ret_type;
   return node;
 }

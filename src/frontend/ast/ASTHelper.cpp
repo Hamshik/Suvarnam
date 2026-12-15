@@ -100,6 +100,7 @@ void ast_free(ASTNode *n) {
             free(n->newExpr.className);
             ast_free(n->newExpr.args);
             ast_free(n->newExpr.fields);
+            ast_free(n->newExpr.arraySize);
             break;
 
         case AST_DELETE:

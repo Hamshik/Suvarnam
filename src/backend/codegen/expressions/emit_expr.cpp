@@ -239,6 +239,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   }
 
   case AST_INDEX:
+  case AST_PTR_INDEX:
     return generateListAccess(n, locals);
 
   default:

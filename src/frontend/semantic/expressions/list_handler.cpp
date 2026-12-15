@@ -110,9 +110,16 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
   if (!target_base)
     return nullptr;
 
-  if (target_base->base == PTR) target_base = target_base->inner;
-  
-  if (target_base->base != LIST && target_base->base != STRINGS) {
+  const bool classPointerArray =
+      target_base->kind == SA::PRIMITIVE && target_base->base == PTR &&
+      target_base->inner && target_base->inner->kind == SA::USER_DEFINED;
+  if (target_base->kind == SA::PRIMITIVE && target_base->base == PTR)
+    target_base = target_base->inner;
+
+  if (!target_base ||
+      (!classPointerArray && target_base->kind != SA::PRIMITIVE) ||
+      (!classPointerArray && target_base->kind == SA::PRIMITIVE &&
+       target_base->base != LIST && target_base->base != STRINGS)) {
     panic(n->index.target->loc, SEM_INDEX_NOT_ARRAY, NULL);
     return nullptr;
   }
@@ -143,6 +150,15 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
     
 
     // 3. Move to the next dimension in the linked list
+    if (classPointerArray) {
+      if (current_idx->next) {
+        panic(n->loc, SEM_INDEX_NOT_ARRAY,
+              "Class pointers support one index per expression");
+        return nullptr;
+      }
+      current_idx = nullptr;
+      break;
+    }
     current_idx = current_idx->next;
     target_base = target_base->inner ? target_base->inner : new SA::Type(CHARACTER, nullptr);
   }

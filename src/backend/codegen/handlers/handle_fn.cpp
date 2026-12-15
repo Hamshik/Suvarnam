@@ -163,6 +163,73 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     syserr("ERROR: function call with empty name\n");
   }
 
+  // Build a small per-allocation callback, then let the runtime helper walk
+  // the array and invoke it once for every element.
+  if (strcmp(fname, "init_all_elems") == 0 && n->call.initElementType &&
+      args.size() >= 2) {
+    llvm::Type *elementType = irGen.irType(n->call.initElementType);
+    llvm::Value *count = args[1];
+    if (!count->getType()->isIntegerTy(64))
+      count = b.CreateIntCast(count, b.getInt64Ty(), false, "array.count");
+    std::vector<llvm::Type *> capturedTypes;
+    for (size_t i = 2; i < args.size(); ++i)
+      capturedTypes.push_back(args[i]->getType());
+    llvm::StructType *contextType = llvm::StructType::get(ctx, capturedTypes);
+    llvm::AllocaInst *context = entryBuilder.CreateAlloca(contextType, nullptr,
+                                                          "init_all_elems.context");
+    for (size_t i = 2; i < args.size(); ++i) {
+      llvm::Value *slot = b.CreateStructGEP(contextType, context, i - 2);
+      b.CreateStore(args[i], slot);
+    }
+
+    std::string callbackName = "__init_all_elems_callback." +
+                               std::to_string(reinterpret_cast<uintptr_t>(n));
+    auto *callbackType = llvm::FunctionType::get(
+        b.getVoidTy(), {llvm::PointerType::getUnqual(ctx),
+                        llvm::PointerType::getUnqual(ctx)}, false);
+    Function *callback = Function::Create(callbackType, Function::InternalLinkage,
+                                           callbackName, mod);
+    auto *callbackEntry = llvm::BasicBlock::Create(ctx, "entry", callback);
+    llvm::IRBuilder<> callbackBuilder(callbackEntry);
+    auto callbackArg = callback->arg_begin();
+    llvm::Value *element = &*callbackArg++;
+    llvm::Value *callbackContext = &*callbackArg;
+    if (n->call.initAggregate) {
+      llvm::Value *valuePtr = callbackBuilder.CreateStructGEP(contextType,
+                                                               callbackContext, 0);
+      callbackBuilder.CreateStore(callbackBuilder.CreateLoad(elementType, valuePtr),
+                                  element);
+    } else if (n->call.initFunction) {
+      Function *constructor = mod.getFunction(n->call.initFunction);
+      if (!constructor)
+        constructor = getOrAddSymPrototype(n->call.initFunction);
+      if (!constructor)
+        return nullptr;
+      argvec constructorArgs{element};
+      for (size_t i = 0; i < capturedTypes.size(); ++i) {
+        llvm::Value *slot = callbackBuilder.CreateStructGEP(contextType,
+                                                             callbackContext, i);
+        constructorArgs.push_back(callbackBuilder.CreateLoad(capturedTypes[i], slot));
+      }
+      FunctionType *constructorType = constructor->getFunctionType();
+      for (size_t i = 0; i < constructorArgs.size() &&
+                          i < constructorType->getNumParams(); ++i) {
+        llvm::Type *expected = constructorType->getParamType(i);
+        if (constructorArgs[i]->getType() != expected &&
+            expected->isIntegerTy() && constructorArgs[i]->getType()->isIntegerTy())
+          constructorArgs[i] = callbackBuilder.CreateIntCast(constructorArgs[i], expected, true);
+      }
+      callbackBuilder.CreateCall(constructor, constructorArgs);
+    }
+    callbackBuilder.CreateRetVoid();
+
+    const uint64_t elementSize = mod.getDataLayout().getTypeAllocSize(elementType).getFixedValue();
+    FunctionCallee initializer = getBuiltinFn("init_all_elems");
+    b.CreateCall(initializer, {args[0], count, b.getInt64(elementSize), callback,
+                               context});
+    return nullptr;
+  }
+
   // 🔹 Directly inject the list size as a constant for the 'len' built-in
   if (fname && strcmp(fname, "len") == 0) {
     if (n->call.args && !n->call.args->empty()) {

@@ -37,6 +37,8 @@ ASTNode* newClass(const char* name, ASTNode* members, SA::Location loc);
 ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc);
 ASTNode* newNewExpr(const char* className, ASTNode* args, bool isMutable,
                     SA::Location loc);
+ASTNode* newNewArrayExpr(const char* className, ASTNode* args, bool isMutable,
+                         ASTNode *arraySize, SA::Location loc);
 ASTNode *newNewAggregate(const char *className, ASTNode *fields,
                          bool isMutable, SA::Location loc);
 ASTNode *newDelete(ASTNode *operand, bool isArray, SA::Location loc);

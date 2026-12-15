@@ -10,6 +10,22 @@ extern "C" void *_SA_malloc(size_t size) {
     return malloc(size);
 }
 
+extern "C" void *_SA_array_malloc(size_t size, size_t count){
+  return malloc(size*count);
+}
+
+using SAElementInitializer = void (*)(void *, void *);
+
+extern "C" void init_all_elems(void *data, size_t count, size_t elementSize,
+                                SAElementInitializer initialize,
+                                void *context) {
+    if (!data || !initialize || elementSize == 0)
+        return;
+    auto *element = static_cast<unsigned char *>(data);
+    for (size_t i = 0; i < count; ++i)
+        initialize(element + i * elementSize, context);
+}
+
 extern "C" void _SA_free(void *ptr) {
     free(ptr);
 }

@@ -1,10 +1,17 @@
+class Item {
+    public var mut i32 value;
 
-class Class{
-    public var i32 age;
+    new init(var i32 start) {
+        self.value = start;
+    }
 }
 
-fn i32 main(){
-    var c = new Class{age: 10};
-    printf("Age: %p\n", c);
+fn i32 main() {
+    var items = new[3] Item(42);
+
+    printf("%d %d %d\n",
+           items[0].value,
+           items[1].value,
+           items[2].value);
     ret 0;
 }

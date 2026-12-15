@@ -82,6 +82,9 @@ class HIRNode {
         struct {
             const char *targetFb;
             std::vector<HIRNode*> *args;
+            const char *initFunction = nullptr;
+            SA::Type *initElementType = nullptr;
+            bool initAggregate = false;
         } call;
 
         struct {

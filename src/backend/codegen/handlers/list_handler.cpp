@@ -148,11 +148,27 @@ llvm::Value *IRGen::generateListElementPtr(HIRNode *n, Codegen::Scope &locals) {
     return nullptr;
   std::vector<HIRNode *> &indices = *n->index.idx;
 
-  if (current_type_data && current_type_data->kind == SA::PRIMITIVE &&
+  if (n->kind == AST_PTR_INDEX && current_type_data &&
+      current_type_data->kind == SA::PRIMITIVE &&
       current_type_data->base == PTR) {
+    current_type_data = current_type_data->inner;
+  } else if (current_type_data &&
+             current_type_data->kind == SA::PRIMITIVE &&
+             current_type_data->base == PTR) {
     currentValue = b.CreateLoad(PointerType::getUnqual(ctx), currentValue,
                                 "implicit_load");
     current_type_data = current_type_data->inner;
+  }
+
+  if (current_type_data && current_type_data->kind == SA::USER_DEFINED) {
+    if (indices.size() != 1) {
+      std::cerr << "Codegen Error: Class pointers support one index.\n";
+      return nullptr;
+    }
+    llvm::Value *index = emitExpr(indices.front(), locals);
+    index = b.CreateSExtOrTrunc(index, b.getInt64Ty(), "index.i64");
+    return b.CreateInBoundsGEP(irType(current_type_data), currentValue, index,
+                               "class.array.element");
   }
 
   for (size_t i = 0; i < indices.size(); ++i) {

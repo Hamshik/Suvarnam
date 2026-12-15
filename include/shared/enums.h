@@ -36,7 +36,8 @@ enum ASTKind {
     AST_MEMBER,
     AST_STATIC_MEMBER,
     AST_ACCESS_LABEL,
-    AST_TERNARY
+    AST_TERNARY,
+    AST_PTR_INDEX
 };
 
 enum AccessLevel {

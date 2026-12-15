@@ -218,8 +218,19 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   auto *size = new HIRNode(ASTKind::AST_SIZEOF);
   size->type = node->type->inner;
   size->loc = node->loc;
-  auto *mallocArgs = new std::vector<HIRNode *>{size};
-  HIRNode *allocation = createCall("_SA_malloc", mallocArgs, node->type);
+  auto *mallocArgs = new std::vector<HIRNode *>();
+  const char *allocator = "_SA_malloc";
+  if (node->newExpr.isArray) {
+    HIRNode *count = generate(node->newExpr.arraySize);
+    if (!count)
+      return nullptr;
+    allocator = "_SA_array_malloc";
+    mallocArgs->push_back(count);
+    mallocArgs->push_back(size);
+  } else {
+    mallocArgs->push_back(size);
+  }
+  HIRNode *allocation = createCall(allocator, mallocArgs, node->type);
   allocation->loc = node->loc;
 
   auto *target = new HIRNode(ASTKind::AST_VAR);
@@ -232,6 +243,43 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   block->blockStmts->push_back(saveAllocation);
 
   const std::string constructorName = className + "::init";
+  if (node->newExpr.isArray) {
+    auto *initArgs = new std::vector<HIRNode *>();
+    auto *array = new HIRNode(ASTKind::AST_VAR);
+    array->name = strdup(temporary.c_str());
+    array->type = node->type;
+    array->loc = node->loc;
+    initArgs->push_back(array);
+    initArgs->push_back(generate(node->newExpr.arraySize));
+    HIRNode *initialize = createCall("init_all_elems", initArgs,
+                                     new SA::Type(VOID, nullptr));
+    initialize->loc = node->loc;
+    initialize->call.initElementType = node->type->inner;
+    if (node->newExpr.isAggregate) {
+      ASTNode initializer{};
+      initializer.kind = AST_CLASS_INIT;
+      initializer.classInit.name = node->newExpr.className;
+      initializer.classInit.fields = node->newExpr.fields;
+      initializer.type = node->type->inner;
+      initializer.loc = node->loc;
+      HIRNode *aggregate = emitStructInit(&initializer);
+      if (!aggregate)
+        return nullptr;
+      initArgs->push_back(aggregate);
+      initialize->call.initAggregate = true;
+    } else if (ctx->sym.fnFind(constructorName.c_str())) {
+      initialize->call.initFunction = strdup(constructorName.c_str());
+      for (ASTNode *arg = node->newExpr.args; arg;) {
+        ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
+        HIRNode *lowered = generate(current);
+        if (!lowered)
+          return nullptr;
+        initArgs->push_back(lowered);
+        arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
+      }
+    }
+    block->blockStmts->push_back(initialize);
+  } else
   if (node->newExpr.isAggregate) {
     ASTNode initializer{};
     initializer.kind = AST_CLASS_INIT;

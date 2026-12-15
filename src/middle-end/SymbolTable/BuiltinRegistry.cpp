@@ -73,6 +73,25 @@ void BuiltinRegistry::bootstrap() {
     );
 
     register_builtin(
+        "_SA_array_malloc",
+        new SA::Type(PTR, nullptr),
+        { new SA::Param(new SA::Type(U64, nullptr)),
+          new SA::Param(new SA::Type(U64, nullptr)) },
+        nullptr
+    );
+
+    register_builtin(
+        "init_all_elems",
+        new SA::Type(VOID, nullptr),
+        { new SA::Param(new SA::Type(PTR, nullptr)),
+          new SA::Param(new SA::Type(U64, nullptr)),
+          new SA::Param(new SA::Type(U64, nullptr)),
+          new SA::Param(new SA::Type(PTR, nullptr)),
+          new SA::Param(new SA::Type(PTR, nullptr)) },
+        nullptr
+    );
+
+    register_builtin(
         "_SA_free",
         new SA::Type(VOID, nullptr),
         { new SA::Param(new SA::Type(PTR, nullptr)) },

@@ -408,6 +408,21 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     return nullptr;
 
   const std::string className = n->newExpr.className;
+  if (n->newExpr.isArray) {
+    if (!n->newExpr.arraySize) {
+      panic(n->loc, SEM_OTHER_ERROR, "Array allocation requires a size");
+      return nullptr;
+    }
+    SA::Type *sizeType = checkExpr(n->newExpr.arraySize);
+    if (!sizeType || sizeType->kind != SA::PRIMITIVE ||
+        (sizeType->base != I8 && sizeType->base != I16 &&
+         sizeType->base != I32 && sizeType->base != I64 &&
+         sizeType->base != U8 && sizeType->base != U16 &&
+         sizeType->base != U32 && sizeType->base != U64)) {
+      panic(n->loc, SEM_OTHER_ERROR, "Array size must be an integer");
+      return nullptr;
+    }
+  }
   if (ctx->sym.structExists(className) != SUCCESS) {
     panic(n->loc, SEM_VAR_UNDECL, className.c_str());
     return nullptr;
