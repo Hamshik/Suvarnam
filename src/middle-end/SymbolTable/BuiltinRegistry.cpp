@@ -73,6 +73,23 @@ void BuiltinRegistry::bootstrap() {
     );
 
     register_builtin(
+        "_SA_free",
+        new SA::Type(VOID, nullptr),
+        { new SA::Param(new SA::Type(PTR, nullptr)) },
+        nullptr
+    );
+
+    register_builtin(
+        "_SA_free_ls",
+        new SA::Type(VOID, nullptr),
+        {
+            new SA::Param(new SA::Type(PTR, nullptr)),
+            new SA::Param(new SA::Type(U64, nullptr))
+        },
+        nullptr
+    );
+
+    register_builtin(
         "printf", 
         void_ty,
         {

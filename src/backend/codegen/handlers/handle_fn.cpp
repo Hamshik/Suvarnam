@@ -203,6 +203,8 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
         args[i] = b.CreateFPCast(args[i], expected);
       } else if (expected->isPointerTy() && args[i]->getType()->isPointerTy()) {
         args[i] = b.CreatePointerCast(args[i], expected);
+      } else if (expected->isPointerTy() && args[i]->getType()->isStructTy()) {
+        args[i] = b.CreateExtractValue(args[i], 0, "list.data");
       }
     }
   }

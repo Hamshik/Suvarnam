@@ -52,7 +52,7 @@ typedef struct ASTNode {
         } fornode;
         
         // function definition and call
-        struct { char *name; char *owner; char *symbolName; SA::Param *params; int paramCount; struct ASTNode *body; bool isStatic; AccessLevel access; bool hasExplicitAccess; } fn_def;
+        struct { char *name; char *owner; char *symbolName; char *declaredClassName; SA::Param *params; int paramCount; struct ASTNode *body; bool isStatic; AccessLevel access; bool hasExplicitAccess; } fn_def;
         struct { char *name; char *resolvedName; char *staticOwner; struct ASTNode *args; struct ASTNode *receiver; } call;
         struct { struct ASTNode *value; } ret;
         //Import Nodes
@@ -81,6 +81,10 @@ typedef struct ASTNode {
             bool isMutable;
             bool isAggregate;
         } newExpr;
+        struct {
+            struct ASTNode *operand;
+            bool isArray;
+        } deleteExpr;
         struct {
             struct ASTNode *target;
             std::string *name;

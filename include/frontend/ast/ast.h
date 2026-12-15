@@ -39,11 +39,13 @@ ASTNode* newNewExpr(const char* className, ASTNode* args, bool isMutable,
                     SA::Location loc);
 ASTNode *newNewAggregate(const char *className, ASTNode *fields,
                          bool isMutable, SA::Location loc);
+ASTNode *newDelete(ASTNode *operand, bool isArray, SA::Location loc);
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc);
 ASTNode* newStaticMember(const char *className, const char *name, SA::Location loc);
 ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);
 void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
                     bool hasExplicitAccess);
+void markClassMethod(ASTNode *fn, const char *className);
 
 void ast_free(ASTNode *n);
 ASTNode *ast_alloc(void);

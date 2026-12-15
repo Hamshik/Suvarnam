@@ -29,6 +29,7 @@ class HIRGenerator {
   Fields *emitStructInitField(const Fields &declaration, ASTNode *value,
                               size_t index);
   HIRNode *emitNew(ASTNode *node);
+  HIRNode *emitDelete(ASTNode *node);
 
 public:
   explicit HIRGenerator(SA::CompilerContext *ctx) : ctx(ctx) {}

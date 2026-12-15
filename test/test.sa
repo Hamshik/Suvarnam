@@ -5,6 +5,6 @@ class Class{
 
 fn i32 main(){
     var c = new Class{age: 10};
-    printf("Age: %zu\n", c);
+    printf("Age: %p\n", c);
     ret 0;
 }

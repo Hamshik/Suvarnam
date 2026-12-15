@@ -15,6 +15,20 @@ classMembers:
 classMember:
     field { $$ = $1; }
     | fn_def { $$ = $1; }
+    | NEW IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+      {
+          $$ = newFn("init", $4.params, $4.count,
+                     new SA::Type(VOID, nullptr), $6, @1 + @6);
+          markClassMethod($$, $2->var);
+          ast_free($2);
+      }
+    | DEL IDENTIFIER LPAREN RPAREN fn_block_t
+      {
+          $$ = newFn("del", nullptr, 0, new SA::Type(VOID, nullptr),
+                     $5, @1 + @5);
+          markClassMethod($$, $2->var);
+          ast_free($2);
+      }
     | PUBLIC COLON { $$ = newAccessLabel(ACCESS_PUBLIC, @1 + @2); }
     | PRIVATE COLON { $$ = newAccessLabel(ACCESS_PRIVATE, @1 + @2); }
     | PROTECTED COLON { $$ = newAccessLabel(ACCESS_PROTECTED, @1 + @2); }

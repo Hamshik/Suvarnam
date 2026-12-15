@@ -70,6 +70,14 @@ expr:
 standAloneExpr:
       IDENTIFIER INC %prec INC  { $$ = newUnop($1, @1, OP_INC); $$->isglobal = $1->isglobal;}
     | IDENTIFIER DEC %prec INC  { $$ = newUnop($1, @1, OP_DEC); $$->isglobal = $1->isglobal; }
+    | DEL expr
+      {
+        $$ = newDelete($2, false, @1 + @2);
+      }
+    | DEL LSQUARE RSQUARE expr
+      {
+        $$ = newDelete($4, true, @1 + @4);
+      }
     | expr DOT IDENTIFIER %prec DOT
     {
       $$ = newMember($1, $3->var, @1 + @3);

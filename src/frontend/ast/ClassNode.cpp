@@ -1,6 +1,7 @@
 #include "shared/enums.h"
 #include "shared/structs.h"
 #include "ast/ast.h"
+#include "utils/error_handler/error.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,12 @@ void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
     fn->fn_def.isStatic = isStatic;
     fn->fn_def.access = access;
     fn->fn_def.hasExplicitAccess = hasExplicitAccess;
+}
+
+void markClassMethod(ASTNode *fn, const char *className) {
+    if (!fn || fn->kind != AST_FN || !className)
+        return;
+    fn->fn_def.declaredClassName = strdup(className);
 }
 
 ASTNode *newAccessLabel(AccessLevel access, SA::Location loc) {
@@ -76,6 +83,14 @@ void partitionClassMembers(ASTNode *member, ClassMemberLists &lists,
     }
     if (member->kind != AST_FN)
         return;
+
+    if (member->fn_def.declaredClassName) {
+        if (strcmp(member->fn_def.declaredClassName, className) != 0)
+            panic(member->loc, PARSE_SYNTAX,
+                  "Constructor or destructor name must match its class");
+        free(member->fn_def.declaredClassName);
+        member->fn_def.declaredClassName = nullptr;
+    }
 
     if (!member->fn_def.hasExplicitAccess)
         member->fn_def.access = lists.methodAccess;
@@ -146,6 +161,16 @@ ASTNode *newNewAggregate(const char *className, ASTNode *fields,
     ASTNode *node = newNewExpr(className, nullptr, isMutable, loc);
     node->newExpr.fields = fields;
     node->newExpr.isAggregate = true;
+    return node;
+}
+
+ASTNode *newDelete(ASTNode *operand, bool isArray, SA::Location loc) {
+    ASTNode *node = new ASTNode;
+    node->kind = AST_DELETE;
+    node->deleteExpr.operand = operand;
+    node->deleteExpr.isArray = isArray;
+    node->type = new SA::Type(VOID, nullptr);
+    node->loc = loc;
     return node;
 }
 

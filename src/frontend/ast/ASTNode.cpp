@@ -160,6 +160,7 @@ ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *re
     node->fn_def.name = strdup(name);
     node->fn_def.owner = nullptr;
     node->fn_def.symbolName = strdup(name);
+    node->fn_def.declaredClassName = nullptr;
     node->fn_def.isStatic = false;
     node->fn_def.access = ACCESS_PUBLIC;
     node->fn_def.hasExplicitAccess = false;

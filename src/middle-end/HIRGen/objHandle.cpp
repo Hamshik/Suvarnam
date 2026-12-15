@@ -107,6 +107,96 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
   return result;
 }
 
+HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
+  if (!node || !node->deleteExpr.operand)
+    return nullptr;
+
+  HIRNode *operand = generate(node->deleteExpr.operand);
+  if (!operand)
+    return nullptr;
+
+  const std::string temporary =
+      "\003delete.instance." + std::to_string(temVarCounter++);
+  auto *block = new HIRNode(ASTKind::AST_BLOCK);
+  block->blockStmts = new std::vector<HIRNode *>();
+  block->type = new SA::Type(VOID, nullptr);
+  block->loc = node->loc;
+
+  auto makeTemporary = [&]() {
+    auto *variable = new HIRNode(ASTKind::AST_VAR);
+    variable->name = strdup(temporary.c_str());
+    variable->type = operand->type;
+    variable->loc = node->loc;
+    return variable;
+  };
+  HIRNode *saveOperand =
+      createAssign(makeTemporary(), operand, OP_ASSIGN, true);
+  saveOperand->type = operand->type;
+  saveOperand->loc = node->loc;
+  block->blockStmts->push_back(saveOperand);
+
+  if (node->deleteExpr.isArray) {
+    HIRNode *length = nullptr;
+    if (operand->type && operand->type->kind == SA::PRIMITIVE &&
+        operand->type->base == LIST) {
+      auto *lengthArgs = new std::vector<HIRNode *>{makeTemporary()};
+      length = createCall("len", lengthArgs, new SA::Type(I64, nullptr));
+    } else {
+      length = createLiteral((SA::Value){.u64 = 0},
+                             new SA::Type(U64, nullptr), ASTKind::AST_NUM);
+    }
+
+    auto *args = new std::vector<HIRNode *>{makeTemporary(), length};
+    HIRNode *freeList =
+        createCall("_SA_free_ls", args, new SA::Type(VOID, nullptr));
+    freeList->loc = node->loc;
+    block->blockStmts->push_back(freeList);
+    return block;
+  }
+
+  HIRNode *destructor = nullptr;
+  if (operand->type && operand->type->kind == SA::PRIMITIVE &&
+      operand->type->base == PTR && operand->type->inner &&
+      operand->type->inner->kind == SA::USER_DEFINED &&
+      operand->type->inner->objType) {
+    const std::string destructorName =
+        *operand->type->inner->objType + "::del";
+    if (ctx->sym.fnFind(destructorName.c_str())) {
+      auto *destructorArgs = new std::vector<HIRNode *>{makeTemporary()};
+      destructor = createCall(
+          destructorName.c_str(), destructorArgs, new SA::Type(VOID, nullptr));
+      destructor->loc = node->loc;
+    }
+  }
+
+  auto *freeArgs = new std::vector<HIRNode *>{makeTemporary()};
+  HIRNode *freeCall =
+      createCall("_SA_free", freeArgs, new SA::Type(VOID, nullptr));
+  freeCall->loc = node->loc;
+  if (destructor) {
+    auto *condition = createBinOp(
+        OP_NEQ, makeTemporary(),
+        new HIRNode(ASTKind::AST_NULL), new SA::Type(BOOL, nullptr));
+    condition->binary.right->type = operand->type;
+    condition->loc = node->loc;
+
+    auto *thenBlock = new HIRNode(ASTKind::AST_BLOCK);
+    thenBlock->blockStmts = new std::vector<HIRNode *>{destructor, freeCall};
+    thenBlock->loc = node->loc;
+
+    auto *guard = new HIRNode(ASTKind::AST_IF);
+    guard->ifStmt.cond = condition;
+    guard->ifStmt.thenBranch = thenBlock;
+    guard->ifStmt.elseBranch = nullptr;
+    guard->type = new SA::Type(VOID, nullptr);
+    guard->loc = node->loc;
+    block->blockStmts->push_back(guard);
+  } else {
+    block->blockStmts->push_back(freeCall);
+  }
+  return block;
+}
+
 HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   if (!node || !node->newExpr.className || !node->type ||
       node->type->kind != SA::PRIMITIVE || node->type->base != PTR ||

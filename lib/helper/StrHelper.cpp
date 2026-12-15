@@ -1,4 +1,5 @@
 // runtime.c
+#include "../../include/utils/utf-8_lib/utf8/unchecked.hpp"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +8,17 @@
 
 extern "C" void *_SA_malloc(size_t size) {
     return malloc(size);
+}
+
+extern "C" void _SA_free(void *ptr) {
+    free(ptr);
+}
+
+void _SA_free_ls(void *data, size_t len) {
+    void **items = static_cast<void **>(data);
+    for (size_t i = 0; i < len; ++i)
+        free(items[i]);
+    free(data);
 }
 
 extern "C" char* _SA_concat(char* a, char* b) {
@@ -44,76 +56,39 @@ extern "C" char* _SA_mulstr(char* str, int n) {
 // Returns the Unicode Code Point at the specified character index (O(N) time,
 // O(1) memory)
 extern "C" uint32_t _SA_getCharAt(const char *str, size_t target_index) {
+  if (!str)
+    return 0;
+
+  const char *it = str;
+  const char *end = str + strlen(str);
+  if (utf8::find_invalid(it, end) != end)
+    return 0xFFFD;
+
   size_t current_char_idx = 0;
-  const char *ptr = str;
-
-  while (*ptr != '\0') {
-    unsigned char first = (unsigned char)*ptr;
-    size_t len = 0;
-    uint32_t code_point = 0;
-
-    // Determine byte length of the current UTF-8 character
-    if ((first & 0x80) == 0) {
-      len = 1;
-      code_point = first;
-    } else if ((first & 0xE0) == 0xC0) {
-      len = 2;
-      code_point = first & 0x1F;
-    } else if ((first & 0xF0) == 0xE0) {
-      len = 3;
-      code_point = first & 0x0F;
-    } else if ((first & 0xF8) == 0xF0) {
-      len = 4;
-      code_point = first & 0x07;
-    } else {
-      ptr++; // Skip malformed byte
-      continue;
-    }
-
-    // If this is our target index, build the full code point and return it
-    if (current_char_idx == target_index) {
-      for (size_t i = 1; i < len; ++i) {
-        if (ptr[i] == '\0')
-          return 0xFFFD; // Premature end of string
-        code_point = (code_point << 6) | ((unsigned char)ptr[i] & 0x3F);
-      }
+  while (it < end) {
+    uint32_t code_point = utf8::unchecked::next(it);
+    if (current_char_idx == target_index)
       return code_point;
-    }
-
-    ptr += len;         // Skip past this character's bytes
-    current_char_idx++; // Move to next character index
+    ++current_char_idx;
   }
 
-  return 0; // Index out of bounds (reached end of string)
+  return 0;
 }
 
 // Encode a Unicode code point (uint32_t) as a null-terminated UTF-8
 // sequence. Returns a malloc'd buffer (caller must free).
 extern "C" char* SA_encode_cp(uint32_t cp) {
-  char buf[5] = {0,0,0,0,0};
-  int len = 0;
-  if (cp <= 0x7F) {
-    buf[0] = (char)cp;
-    len = 1;
-  } else if (cp <= 0x7FF) {
-    buf[0] = (char)(0xC0 | (cp >> 6));
-    buf[1] = (char)(0x80 | (cp & 0x3F));
-    len = 2;
-  } else if (cp <= 0xFFFF) {
-    buf[0] = (char)(0xE0 | (cp >> 12));
-    buf[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    buf[2] = (char)(0x80 | (cp & 0x3F));
-    len = 3;
-  } else {
-    buf[0] = (char)(0xF0 | (cp >> 18));
-    buf[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
-    buf[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    buf[3] = (char)(0x80 | (cp & 0x3F));
-    len = 4;
-  }
+  if (cp > 0x10FFFF ||
+      (cp >= 0xD800 && cp <= 0xDFFF))
+    cp = 0xFFFD;
 
-  char *out = new char(len + 1);
-  if (!out) return NULL;
+  char buf[5] = {0, 0, 0, 0, 0};
+  char *end = utf8::unchecked::append(cp, buf);
+  size_t len = static_cast<size_t>(end - buf);
+
+  char *out = (char *)malloc(len + 1);
+  if (!out)
+    return NULL;
   memcpy(out, buf, len);
   out[len] = '\0';
   return out;

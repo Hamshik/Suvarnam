@@ -59,6 +59,7 @@ void ast_free(ASTNode *n) {
             free(n->fn_def.name);
             free(n->fn_def.owner);
             free(n->fn_def.symbolName);
+            free(n->fn_def.declaredClassName);
             for (int i = 0; i < n->fn_def.paramCount; i++) {
                 free(n->fn_def.params[i].name);
             }
@@ -99,6 +100,10 @@ void ast_free(ASTNode *n) {
             free(n->newExpr.className);
             ast_free(n->newExpr.args);
             ast_free(n->newExpr.fields);
+            break;
+
+        case AST_DELETE:
+            ast_free(n->deleteExpr.operand);
             break;
 
         case AST_MEMBER:

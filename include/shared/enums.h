@@ -31,6 +31,7 @@ enum ASTKind {
     AST_CLASS,
     AST_CLASS_INIT,
     AST_NEW,
+    AST_DELETE,
     AST_SIZEOF,
     AST_MEMBER,
     AST_STATIC_MEMBER,

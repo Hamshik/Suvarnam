@@ -345,6 +345,64 @@ SA::Type *Semantic::call(ASTNode *n) {
   return sig.ret;
 }
 
+SA::Type *Semantic::checkDelete(ASTNode *n) {
+  if (!n || !n->deleteExpr.operand)
+    return nullptr;
+
+  SA::Type *operandType = checkExpr(n->deleteExpr.operand);
+  if (!operandType)
+    return nullptr;
+
+  if (n->deleteExpr.isArray) {
+    if (operandType->kind != SA::PRIMITIVE ||
+        (operandType->base != PTR && operandType->base != LIST)) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "del[] requires a pointer or list value");
+      return nullptr;
+    }
+  } else if (operandType->kind != SA::PRIMITIVE ||
+             operandType->base != PTR) {
+    panic(n->loc, SEM_OTHER_ERROR, "del requires a pointer value");
+    return nullptr;
+  } else if (operandType->inner &&
+             operandType->inner->kind == SA::USER_DEFINED &&
+             operandType->inner->objType) {
+    const std::string className = *operandType->inner->objType;
+    const std::string destructorName = className + "::del";
+    FnSymbol *destructor = ctx->sym.fnFind(destructorName.c_str());
+    if (destructor) {
+      if (!destructor->node_ptr ||
+          destructor->node_ptr->kind != AST_FN ||
+          destructor->node_ptr->fn_def.isStatic) {
+        panic(n->loc, SEM_OTHER_ERROR,
+              "A class destructor must be an instance method");
+        return nullptr;
+      }
+
+      const ASTNode *method = destructor->node_ptr;
+      if (method->fn_def.access != ACCESS_PUBLIC && currClass != className) {
+        panic(n->loc, SEM_OTHER_ERROR,
+              "Class destructor is not accessible here");
+        return nullptr;
+      }
+      if (destructor->paramCount != 1) {
+        panic(n->loc, SEM_OTHER_ERROR,
+              "A class destructor cannot declare parameters");
+        return nullptr;
+      }
+      if (!destructor->ret || destructor->ret->kind != SA::PRIMITIVE ||
+          destructor->ret->base != VOID) {
+        panic(n->loc, SEM_OTHER_ERROR,
+              "A class destructor must return void");
+        return nullptr;
+      }
+    }
+  }
+
+  n->type = new SA::Type(VOID, nullptr);
+  return n->type;
+}
+
 SA::Type *Semantic::checkNew(ASTNode *n) {
   if (!n || !n->newExpr.className)
     return nullptr;
