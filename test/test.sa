@@ -1,20 +1,23 @@
 class Item {
     public var mut i32 value;
 
-    new Item(var i32 start) {
+    private new Item(var i32 start) {
         self.value = start;
     }
 }
 
-fn i32 main() {
+fn i32 main(){
     var items = new Item[3](42);
+    items[0].value = 100;
+
     printf("%p %p %p\n",
            items[0],
            items[1],
            items[2]);
-    if items[2] != items[1] {
-        printf("elements are distinct\n");
+    if items[0] == items[1] == items[2] {
+        printf("all elements are equal\n");
+    } else {
+        printf("not all elements are equal\n");
     }
-    printf("value: %d\n", items[2].value);
     ret 0;
 }

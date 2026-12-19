@@ -27,9 +27,10 @@
 %type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
 %type <node>  fn_def param param_tail return_stmt opt_args args list_stmt expr_stmt top_level_stmt index_stmt fn_block_t
 %type <node>  assign_expr import_list expr assignment program range structs field opt_field_default
-%type <node>  classInit classInitFields classInitField standAloneExpr classMembers classMember
+%type <node>  classInit classInitFields classInitField standAloneExpr classMembers classMember opt_ident
 %type <fnmods> fn_prefix modifiers
 %type <fnmods> optional_modifiers
+%type <fnmods> class_ctor_prefix class_dtor_prefix
 %type <paramlist> opt_params params
 %type <type>  recursive_type
 %type <size>  opt_list_size

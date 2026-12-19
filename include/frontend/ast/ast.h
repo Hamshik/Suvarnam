@@ -13,6 +13,7 @@ ASTNode *newStr(char *, SA::Location);
 ASTNode *newChar(const char *, size_t, SA::Location);
 ASTNode *newVar(const char *, DataTypes, SA::Location);
 ASTNode *newBinop(ASTNode *, ASTNode *, SA::Location, OP_kind_t);
+ASTNode *newComparisonExpr(ASTNode *, ASTNode *, SA::Location, OP_kind_t);
 ASTNode *newUnop(ASTNode *, SA::Location, OP_kind_t);
 ASTNode *newAssign(ASTNode *, ASTNode *, SA::Type *, bool, SA::Location, OP_kind_t);
 ASTNode *newIf(ASTNode *, ASTNode *, ASTNode *, SA::Location);

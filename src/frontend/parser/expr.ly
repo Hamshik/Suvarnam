@@ -23,12 +23,12 @@ expr:
     | expr AND expr             { $$ = newBinop($1, $3, @1 + @3, OP_AND); }
     | expr OR expr              { $$ = newBinop($1, $3, @1 + @3, OP_OR); }
 
-    | expr EQ expr              { $$ = newBinop($1, $3, @1 + @3, OP_EQ); }
-    | expr NEQ expr             { $$ = newBinop($1, $3, @1 + @3, OP_NEQ); }
-    | expr LT expr              { $$ = newBinop($1, $3, @1 + @3, OP_LT); }
-    | expr LE expr              { $$ = newBinop($1, $3, @1 + @3, OP_LE); }
-    | expr GT expr              { $$ = newBinop($1, $3, @1 + @3, OP_GT); }
-    | expr GE expr              { $$ = newBinop($1, $3, @1 + @3, OP_GE); }
+    | expr EQ expr              { $$ = newComparisonExpr($1, $3, @1 + @3, OP_EQ); }
+    | expr NEQ expr             { $$ = newComparisonExpr($1, $3, @1 + @3, OP_NEQ); }
+    | expr LT expr              { $$ = newComparisonExpr($1, $3, @1 + @3, OP_LT); }
+    | expr LE expr              { $$ = newComparisonExpr($1, $3, @1 + @3, OP_LE); }
+    | expr GT expr              { $$ = newComparisonExpr($1, $3, @1 + @3, OP_GT); }
+    | expr GE expr              { $$ = newComparisonExpr($1, $3, @1 + @3, OP_GE); }
 
     | AMP expr %prec AMP        { $$ = newUnop($2, @1 + @2, OP_ADDR); }
 

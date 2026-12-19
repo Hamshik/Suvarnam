@@ -15,23 +15,61 @@ classMembers:
 classMember:
     field { $$ = $1; }
     | fn_def { $$ = $1; }
-    | NEW IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+    | class_ctor_prefix opt_ident LPAREN opt_params RPAREN fn_block_t
       {
           $$ = newFn("init", $4.params, $4.count,
                      new SA::Type(VOID, nullptr), $6, @1 + @6);
-          markClassMethod($$, $2->var);
+          setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
+          markClassMethod($$, $2 ? $2->var : nullptr);
           ast_free($2);
       }
-    | DEL IDENTIFIER LPAREN RPAREN fn_block_t
+    | class_dtor_prefix opt_ident LPAREN RPAREN fn_block_t
       {
           $$ = newFn("del", nullptr, 0, new SA::Type(VOID, nullptr),
                      $5, @1 + @5);
-          markClassMethod($$, $2->var);
+          setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
+          markClassMethod($$, $2 ? $2->var : nullptr);
           ast_free($2);
       }
     | PUBLIC COLON { $$ = newAccessLabel(ACCESS_PUBLIC, @1 + @2); }
     | PRIVATE COLON { $$ = newAccessLabel(ACCESS_PRIVATE, @1 + @2); }
     | PROTECTED COLON { $$ = newAccessLabel(ACCESS_PROTECTED, @1 + @2); }
+;
+
+class_ctor_prefix:
+    optional_modifiers NEW optional_modifiers
+    {
+        if ($1.isStatic || $3.isStatic)
+            panic(@1 + @3, PARSE_SYNTAX,
+                  "A constructor cannot be static");
+        if ($1.hasAccess && $3.hasAccess)
+            panic(@1 + @3, PARSE_SYNTAX,
+                  "A constructor can only have one access modifier");
+        $$ = $1;
+        if ($3.hasAccess) {
+            $$.access = $3.access;
+            $$.hasAccess = true;
+        }
+        $$.isStatic = false;
+    }
+;
+
+class_dtor_prefix:
+    optional_modifiers DEL optional_modifiers
+    {
+        if ($1.isStatic || $3.isStatic)
+            panic(@1 + @3, PARSE_SYNTAX,
+                  "A destructor cannot be static");
+        if ($1.hasAccess && $3.hasAccess)
+            panic(@1 + @3, PARSE_SYNTAX,
+                  "A destructor can only have one access modifier");
+        $$ = $1;
+        if ($3.hasAccess) {
+            $$.access = $3.access;
+            $$.hasAccess = true;
+        }
+        $$.isStatic = false;
+    }
 ;
 
 classInit:
@@ -89,3 +127,7 @@ opt_field_default:
     | ASSIGN expr                       { $$ = $2; }
 ;
 
+opt_ident:
+    /* empty */ { $$ = null(ASTNode *); }
+    | IDENTIFIER { $$ = $1; }
+;

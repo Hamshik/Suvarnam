@@ -61,6 +61,12 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
   case OP_BITXOR:
     return b.CreateXor(L, R);
 
+  case OP_AND:
+    return b.CreateAnd(L, R, "logical.and");
+
+  case OP_OR:
+    return b.CreateOr(L, R, "logical.or");
+
   case OP_EQ:
     return is_float ? b.CreateFCmpOEQ(L, R) : b.CreateICmpEQ(L, R);
 

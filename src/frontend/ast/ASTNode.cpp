@@ -97,6 +97,127 @@ ASTNode* newBinop(ASTNode *left, ASTNode *right, SA::Location loc, OP_kind_t op)
     return node;
 }
 
+static ASTNode *cloneComparisonOperand(const ASTNode *source) {
+    if (!source)
+        return nullptr;
+    ASTNode *copy = new ASTNode;
+    *copy = *source;
+    switch (source->kind) {
+    case AST_VAR:
+        copy->var = strdup(source->var);
+        break;
+    case AST_NUM:
+    case AST_STR:
+    case AST_CHAR:
+    case AST_BOOL:
+        copy->literal.raw = source->literal.raw
+                                ? strdup(source->literal.raw)
+                                : nullptr;
+        break;
+    case AST_NULL:
+        break;
+    case AST_BINOP:
+        copy->bin.left = cloneComparisonOperand(source->bin.left);
+        copy->bin.right = cloneComparisonOperand(source->bin.right);
+        break;
+    case AST_UNOP:
+        copy->unop.operand = cloneComparisonOperand(source->unop.operand);
+        break;
+    case AST_SEQ:
+        copy->seq.a = cloneComparisonOperand(source->seq.a);
+        copy->seq.b = cloneComparisonOperand(source->seq.b);
+        break;
+    case AST_MEMBER:
+        copy->member.target = cloneComparisonOperand(source->member.target);
+        copy->member.name = source->member.name
+                                ? new std::string(*source->member.name)
+                                : nullptr;
+        break;
+    case AST_INDEX: {
+        copy->index.target = cloneComparisonOperand(source->index.target);
+        copy->index.idx = nullptr;
+        SA::idxExpr **tail = &copy->index.idx;
+        for (const SA::idxExpr *idx = source->index.idx; idx;
+             idx = idx->next) {
+            auto *clonedIndex = new SA::idxExpr;
+            clonedIndex->exprNode = cloneComparisonOperand(idx->exprNode);
+            clonedIndex->depth = idx->depth;
+            clonedIndex->isglobal = idx->isglobal;
+            clonedIndex->next = nullptr;
+            *tail = clonedIndex;
+            tail = &clonedIndex->next;
+        }
+        break;
+    }
+    case AST_CALL:
+        copy->call.name = source->call.name ? strdup(source->call.name) : nullptr;
+        copy->call.resolvedName = source->call.resolvedName
+                                      ? strdup(source->call.resolvedName)
+                                      : nullptr;
+        copy->call.staticOwner = source->call.staticOwner
+                                     ? strdup(source->call.staticOwner)
+                                     : nullptr;
+        copy->call.args = cloneComparisonOperand(source->call.args);
+        copy->call.receiver = cloneComparisonOperand(source->call.receiver);
+        break;
+    case AST_NEW:
+        copy->newExpr.className = source->newExpr.className
+                                      ? strdup(source->newExpr.className)
+                                      : nullptr;
+        copy->newExpr.args = cloneComparisonOperand(source->newExpr.args);
+        copy->newExpr.fields = cloneComparisonOperand(source->newExpr.fields);
+        copy->newExpr.arraySize = cloneComparisonOperand(source->newExpr.arraySize);
+        break;
+    case AST_CLASS_INIT:
+        copy->classInit.name = source->classInit.name
+                                   ? strdup(source->classInit.name)
+                                   : nullptr;
+        copy->classInit.fields = cloneComparisonOperand(source->classInit.fields);
+        break;
+    case AST_LIST:
+        copy->list.elements = cloneComparisonOperand(source->list.elements);
+        break;
+    case AST_TERNARY:
+        copy->ternary.cond = cloneComparisonOperand(source->ternary.cond);
+        copy->ternary.thenExpr = cloneComparisonOperand(source->ternary.thenExpr);
+        copy->ternary.elseExpr = cloneComparisonOperand(source->ternary.elseExpr);
+        break;
+    default:
+        delete copy;
+        return nullptr;
+    }
+    return copy;
+}
+
+static ASTNode *rightmostComparison(ASTNode *node) {
+    while (node && node->isComparisonChain && node->kind == AST_BINOP &&
+           node->bin.op == OP_AND)
+        node = node->bin.right;
+    return node;
+}
+
+ASTNode *newComparisonExpr(ASTNode *left, ASTNode *right, SA::Location loc,
+                           OP_kind_t op) {
+    if (!left || !right)
+        return nullptr;
+    if (left->isComparisonChain) {
+        ASTNode *previous = rightmostComparison(left);
+        ASTNode *middle = previous && previous->kind == AST_BINOP
+                              ? cloneComparisonOperand(previous->bin.right)
+                              : nullptr;
+        if (middle) {
+            ASTNode *nextComparison = newBinop(middle, right, loc, op);
+            nextComparison->isComparisonChain = true;
+            ASTNode *chain = newBinop(left, nextComparison, loc, OP_AND);
+            chain->isComparisonChain = true;
+            return chain;
+        }
+    }
+    ASTNode *comparison = newBinop(left, right, loc, op);
+    comparison->isComparisonChain = true;
+    return comparison;
+}
+
 ASTNode* newAssign(ASTNode *lhs, ASTNode *rhs, SA::Type* datatype, bool is_mutable, SA::Location loc, OP_kind_t op) {
     ASTNode *node = new ASTNode;
     node->kind = AST_ASSIGN;
