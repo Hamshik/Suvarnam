@@ -410,6 +410,15 @@ HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
 
   auto *member = new HIRNode(ASTKind::AST_MEMBER);
   member->memberAccess.target = generate(node->member.target);
+  if (member->memberAccess.target &&
+      member->memberAccess.target->kind == AST_PTR_INDEX) {
+    auto *dereference = new HIRNode(ASTKind::AST_UNOP);
+    dereference->binary.op = OP_DEREF;
+    dereference->binary.left = member->memberAccess.target;
+    dereference->type = node->member.target->type;
+    dereference->loc = node->member.target->loc;
+    member->memberAccess.target = dereference;
+  }
   if (!currSelfClass.empty() && node->member.target->kind == AST_VAR &&
       node->member.target->var &&
       strcmp(node->member.target->var, "self") == 0) {

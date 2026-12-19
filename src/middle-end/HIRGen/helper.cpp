@@ -92,7 +92,9 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
                                         ? ASTKind::AST_PTR_INDEX
                                         : ASTKind::AST_INDEX);
   index_node->index.target = target_node;
-  index_node->type = node->type;
+  index_node->type = isClassPointerIndex
+                         ? new SA::Type(PTR, node->type)
+                         : node->type;
   index_node->loc = node->loc;
 
   // Instantiate the vector allocation heap pointer

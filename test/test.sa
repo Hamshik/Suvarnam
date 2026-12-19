@@ -1,17 +1,20 @@
 class Item {
     public var mut i32 value;
 
-    new init(var i32 start) {
+    new Item(var i32 start) {
         self.value = start;
     }
 }
 
 fn i32 main() {
-    var items = new[3] Item(42);
-
-    printf("%d %d %d\n",
-           items[0].value,
-           items[1].value,
-           items[2].value);
+    var items = new Item[3](42);
+    printf("%p %p %p\n",
+           items[0],
+           items[1],
+           items[2]);
+    if items[2] != items[1] {
+        printf("elements are distinct\n");
+    }
+    printf("value: %d\n", items[2].value);
     ret 0;
 }

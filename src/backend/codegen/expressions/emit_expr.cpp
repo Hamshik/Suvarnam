@@ -239,8 +239,9 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   }
 
   case AST_INDEX:
-  case AST_PTR_INDEX:
     return generateListAccess(n, locals);
+  case AST_PTR_INDEX:
+    return generateListElementPtr(n, locals);
 
   default:
     printf("Warning: Unhandled MAST node kind %d in codegen\n", n->kind);
