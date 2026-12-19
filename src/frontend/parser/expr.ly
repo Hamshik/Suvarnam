@@ -52,6 +52,11 @@ expr:
         $$ = newNewArrayExpr($2->var, $7, false, $4, @1 + @8);
         ast_free($2);
       }
+    | NEW IDENTIFIER STAR LSQUARE expr RSQUARE
+      {
+        $$ = newNewPointerArrayExpr($2->var, $5, @1 + @6);
+        ast_free($2);
+      }
     | NEW MUT IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
       {
         $$ = newNewArrayExpr($3->var, $8, true, $5, @1 + @9);
@@ -82,11 +87,15 @@ standAloneExpr:
     | IDENTIFIER DEC %prec INC  { $$ = newUnop($1, @1, OP_DEC); $$->isglobal = $1->isglobal; }
     | DEL expr
       {
-        $$ = newDelete($2, false, @1 + @2);
+        $$ = newDelete($2, false, false, @1 + @2);
+      }
+    | DEL STAR LSQUARE RSQUARE expr
+      {
+        $$ = newDelete($5, true, true, @1 + @5);
       }
     | DEL LSQUARE RSQUARE expr
       {
-        $$ = newDelete($4, true, @1 + @4);
+        $$ = newDelete($4, true, false, @1 + @4);
       }
     | expr DOT IDENTIFIER %prec DOT
     {

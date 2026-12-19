@@ -45,6 +45,7 @@ HIRNode *HIRGenerator::cloneNode(const HIRNode *src) {
 
     switch (src->kind) {
         case AST_VAR:
+        case AST_FUNCTION_REF:
             dst->name = strdup(src->name);
             break;
 

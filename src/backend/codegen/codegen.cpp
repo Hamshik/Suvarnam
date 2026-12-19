@@ -89,6 +89,18 @@ bool IRGen::emitIR(const std::string &path, std::string &out) {
 
   if (!path.empty()) {
     std::error_code ec;
+    const std::filesystem::path outputDirectory =
+        std::filesystem::path(path).parent_path();
+    if (!outputDirectory.empty()) {
+      std::filesystem::create_directories(outputDirectory, ec);
+      if (ec) {
+        std::cerr << "Failed to create output directory '"
+                  << outputDirectory.string() << "': " << ec.message() << "\n";
+        return false;
+      }
+    }
+
+    ec.clear();
     raw_fd_ostream file(path, ec, sys::fs::OF_Text);
     if (ec) {
       std::cerr << "Failed to open " << path << ": " << ec.message() << "\n";

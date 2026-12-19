@@ -148,6 +148,21 @@ llvm::Value *IRGen::generateListElementPtr(HIRNode *n, Codegen::Scope &locals) {
     return nullptr;
   std::vector<HIRNode *> &indices = *n->index.idx;
 
+  if (n->kind == AST_PTR_SLOT_INDEX && current_type_data &&
+      current_type_data->kind == SA::PRIMITIVE &&
+      current_type_data->base == PTR && current_type_data->inner) {
+    if (indices.size() != 1)
+      return nullptr;
+    llvm::Value *index = emitExpr(indices.front(), locals);
+    index = b.CreateSExtOrTrunc(index, b.getInt64Ty(), "index.i64");
+    llvm::Type *elementType = irType(current_type_data->inner);
+    llvm::Value *slot = b.CreateInBoundsGEP(elementType, currentValue, index,
+                                            "pointer.array.slot");
+    return n->index.islhs
+               ? slot
+               : b.CreateLoad(elementType, slot, "pointer.array.element");
+  }
+
   if (n->kind == AST_PTR_INDEX && current_type_data &&
       current_type_data->kind == SA::PRIMITIVE &&
       current_type_data->base == PTR) {

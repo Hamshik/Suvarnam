@@ -10,11 +10,38 @@ extern "C" void *_SA_malloc(size_t size) {
     return malloc(size);
 }
 
-extern "C" void *_SA_array_malloc(size_t size, size_t count){
-  return malloc(size*count);
+struct SAArrayHeader {
+    size_t count;
+    size_t elementSize;
+};
+
+static SAArrayHeader *arrayHeader(void *data) {
+    return data ? static_cast<SAArrayHeader *>(data) - 1 : nullptr;
+}
+
+extern "C" void *_SA_array_malloc(size_t elementSize, size_t count) {
+    if (elementSize && count > (SIZE_MAX - sizeof(SAArrayHeader)) / elementSize)
+        return nullptr;
+    auto *header = static_cast<SAArrayHeader *>(
+        calloc(1, sizeof(SAArrayHeader) + elementSize * count));
+    if (!header)
+        return nullptr;
+    header->count = count;
+    header->elementSize = elementSize;
+    return header + 1;
+}
+
+extern "C" size_t _SA_array_length(void *data) {
+    SAArrayHeader *header = arrayHeader(data);
+    return header ? header->count : 0;
+}
+
+extern "C" void _SA_array_free(void *data) {
+    free(arrayHeader(data));
 }
 
 using SAElementInitializer = void (*)(void *, void *);
+using SAClassDestructor = void (*)(void *);
 
 extern "C" void init_all_elems(void *data, size_t count, size_t elementSize,
                                 SAElementInitializer initialize,
@@ -24,6 +51,35 @@ extern "C" void init_all_elems(void *data, size_t count, size_t elementSize,
     auto *element = static_cast<unsigned char *>(data);
     for (size_t i = 0; i < count; ++i)
         initialize(element + i * elementSize, context);
+}
+
+extern "C" void _SA_free_obj_array(void *data, size_t count,
+                                    size_t elementSize,
+                                    SAClassDestructor destroy) {
+    if (!data)
+        return;
+    if (destroy && elementSize) {
+        auto *element = static_cast<unsigned char *>(data);
+        for (size_t i = count; i > 0; --i)
+            destroy(element + (i - 1) * elementSize);
+    }
+    _SA_array_free(data);
+}
+
+extern "C" void _SA_free_ptr_array(void *data, size_t count,
+                                    SAClassDestructor destroy) {
+    if (!data)
+        return;
+    auto **items = static_cast<void **>(data);
+    for (size_t i = count; i > 0; --i) {
+        void *item = items[i - 1];
+        if (item) {
+            if (destroy)
+                destroy(item);
+            free(item);
+        }
+    }
+    _SA_array_free(data);
 }
 
 extern "C" void _SA_free(void *ptr) {

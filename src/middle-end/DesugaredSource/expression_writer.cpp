@@ -62,6 +62,11 @@ bool Writer::writeExpression(const HIRNode *node) {
       character('@');
     writeName(node->name);
     return true;
+  case AST_FUNCTION_REF:
+    if (!node->name)
+      return false;
+    writeName(node->name);
+    return true;
   case AST_BINOP: {
     const char *op = operatorName(node->binary.op);
     if (!op)

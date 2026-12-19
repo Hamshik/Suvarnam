@@ -117,12 +117,19 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
   const bool classPointerArray =
       target_base->kind == SA::PRIMITIVE && target_base->base == PTR &&
       target_base->inner && target_base->inner->kind == SA::USER_DEFINED;
+  const bool pointerElementArray =
+      target_base->kind == SA::PRIMITIVE && target_base->base == PTR &&
+      target_base->inner && target_base->inner->kind == SA::PRIMITIVE &&
+      target_base->inner->base == PTR && target_base->inner->inner &&
+      target_base->inner->inner->kind == SA::USER_DEFINED;
   if (target_base->kind == SA::PRIMITIVE && target_base->base == PTR)
     target_base = target_base->inner;
 
   if (!target_base ||
-      (!classPointerArray && target_base->kind != SA::PRIMITIVE) ||
-      (!classPointerArray && target_base->kind == SA::PRIMITIVE &&
+      (!classPointerArray && !pointerElementArray &&
+       target_base->kind != SA::PRIMITIVE) ||
+      (!classPointerArray && !pointerElementArray &&
+       target_base->kind == SA::PRIMITIVE &&
        target_base->base != LIST && target_base->base != STRINGS)) {
     panic(n->index.target->loc, SEM_INDEX_NOT_ARRAY, NULL);
     return nullptr;
@@ -154,7 +161,7 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
     
 
     // 3. Move to the next dimension in the linked list
-    if (classPointerArray) {
+    if (classPointerArray || pointerElementArray) {
       if (current_idx->next) {
         panic(n->loc, SEM_INDEX_NOT_ARRAY,
               "Class pointers support one index per expression");
@@ -209,6 +216,13 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
   // 1. Resolve the base type of the object being indexed
   // We pass final_type here in case the target itself needs inference
   SA::Type *current_type = checkExpr(lhs->index.target, final_type);
+  const bool pointerArray =
+      current_type && current_type->kind == SA::PRIMITIVE &&
+      current_type->base == PTR && current_type->inner &&
+      (current_type->inner->kind == SA::USER_DEFINED ||
+       (current_type->inner->kind == SA::PRIMITIVE &&
+        current_type->inner->base == PTR && current_type->inner->inner &&
+        current_type->inner->inner->kind == SA::USER_DEFINED));
 
   // 2. Mutability Check
   ASTNode *base = lhs->index.target;
@@ -222,6 +236,30 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
     if (!base->ismut) 
       panic(n->loc, SEM_ASSIGN_IMMUTABLE, base->var);
     
+  }
+
+  if (pointerArray) {
+    SA::idxExpr *index = lhs->index.idx;
+    if (!index || index->next) {
+      panic(n->loc, SEM_INDEX_NOT_ARRAY,
+            "Class pointers support one index per expression");
+      return;
+    }
+
+    ASTNode *indexNode = index->exprNode;
+    if (indexNode->kind == AST_NUM &&
+        (!indexNode->type || indexNode->type->base == UNKNOWN))
+      indexNode->type = new SA::Type(I32, nullptr);
+    SA::Type *indexType = checkExpr(indexNode);
+    if (!indexType || !Semantic::isNumeric(indexType->base) ||
+        is_float(indexNode)) {
+      panic(indexNode->loc, SEM_INDEX_NOT_INT, NULL);
+      return;
+    }
+
+    lhs->type = current_type->inner;
+    final_type = lhs->type;
+    return;
   }
 
   // 3. Dimensions Check

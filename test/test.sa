@@ -1,8 +1,12 @@
 class Item {
     public var mut i32 value;
 
-    private new Item(var i32 start) {
+    new Item(var i32 start) {
         self.value = start;
+    }
+
+    del Item() {
+        printf("destroyed %d\n", self.value);
     }
 }
 
@@ -19,5 +23,12 @@ fn i32 main(){
     } else {
         printf("not all elements are equal\n");
     }
+
+    var mut pointerItems = new Item*[3];
+    pointerItems[0] = new Item(7);
+    pointerItems[1] = new Item(8);
+    del[] pointerItems;
+    del*[] items;
+
     ret 0;
 }

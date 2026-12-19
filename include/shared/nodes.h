@@ -83,10 +83,12 @@ typedef struct ASTNode {
             bool isMutable;
             bool isAggregate;
             bool isArray;
+            bool isPointerArray;
         } newExpr;
         struct {
             struct ASTNode *operand;
             bool isArray;
+            bool isPointerArray;
         } deleteExpr;
         struct {
             struct ASTNode *target;

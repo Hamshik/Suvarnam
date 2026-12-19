@@ -80,6 +80,23 @@ void BuiltinRegistry::bootstrap() {
         nullptr
     );
 
+    register_builtin("_SA_array_length", new SA::Type(U64, nullptr),
+                     {new SA::Param(new SA::Type(PTR, nullptr))}, nullptr);
+    register_builtin("_SA_array_free", new SA::Type(VOID, nullptr),
+                     {new SA::Param(new SA::Type(PTR, nullptr))}, nullptr);
+    register_builtin(
+        "_SA_free_obj_array", new SA::Type(VOID, nullptr),
+        {new SA::Param(new SA::Type(PTR, nullptr)),
+         new SA::Param(new SA::Type(U64, nullptr)),
+         new SA::Param(new SA::Type(U64, nullptr)),
+         new SA::Param(new SA::Type(PTR, nullptr))},
+        nullptr);
+    register_builtin(
+        "_SA_free_ptr_array", new SA::Type(VOID, nullptr),
+        {new SA::Param(new SA::Type(PTR, nullptr)),
+         new SA::Param(new SA::Type(U64, nullptr)),
+         new SA::Param(new SA::Type(PTR, nullptr))},
+        nullptr);
     register_builtin(
         "init_all_elems",
         new SA::Type(VOID, nullptr),

@@ -153,8 +153,16 @@ ASTNode *newNewExpr(const char *className, ASTNode *args, bool isMutable,
     node->newExpr.isMutable = isMutable;
     node->newExpr.isAggregate = false;
     node->newExpr.isArray = false;
+    node->newExpr.isPointerArray = false;
     node->type = new SA::Type(UNKNOWN, nullptr);
     node->loc = loc;
+    return node;
+}
+
+ASTNode *newNewPointerArrayExpr(const char *className, ASTNode *arraySize,
+                                SA::Location loc) {
+    ASTNode *node = newNewArrayExpr(className, nullptr, false, arraySize, loc);
+    node->newExpr.isPointerArray = true;
     return node;
 }
 
@@ -174,11 +182,13 @@ ASTNode *newNewAggregate(const char *className, ASTNode *fields,
     return node;
 }
 
-ASTNode *newDelete(ASTNode *operand, bool isArray, SA::Location loc) {
+ASTNode *newDelete(ASTNode *operand, bool isArray, bool isPointerArray,
+                   SA::Location loc) {
     ASTNode *node = new ASTNode;
     node->kind = AST_DELETE;
     node->deleteExpr.operand = operand;
     node->deleteExpr.isArray = isArray;
+    node->deleteExpr.isPointerArray = isPointerArray;
     node->type = new SA::Type(VOID, nullptr);
     node->loc = loc;
     return node;

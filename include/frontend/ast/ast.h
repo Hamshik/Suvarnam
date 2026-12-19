@@ -40,9 +40,12 @@ ASTNode* newNewExpr(const char* className, ASTNode* args, bool isMutable,
                     SA::Location loc);
 ASTNode* newNewArrayExpr(const char* className, ASTNode* args, bool isMutable,
                          ASTNode *arraySize, SA::Location loc);
+ASTNode* newNewPointerArrayExpr(const char *className, ASTNode *arraySize,
+                                SA::Location loc);
 ASTNode *newNewAggregate(const char *className, ASTNode *fields,
                          bool isMutable, SA::Location loc);
-ASTNode *newDelete(ASTNode *operand, bool isArray, SA::Location loc);
+ASTNode *newDelete(ASTNode *operand, bool isArray, bool isPointerArray,
+                   SA::Location loc);
 ASTNode* newMember(ASTNode* target, const char* name, SA::Location loc);
 ASTNode* newStaticMember(const char *className, const char *name, SA::Location loc);
 ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);

@@ -117,7 +117,8 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
   /* -----------------------------------------------------------------
    * 3. ARRAY/LIST ELEMENT STORAGE
    * ----------------------------------------------------------------- */
-  else if (lhs->kind == AST_INDEX) {
+  else if (lhs->kind == AST_INDEX || lhs->kind == AST_PTR_INDEX ||
+           lhs->kind == AST_PTR_SLOT_INDEX) {
     targetPtr = generateListElementPtr(lhs, locals);
   } else if (lhs->kind == AST_MEMBER) {
     targetPtr = generateStructFieldPtr(lhs, locals);

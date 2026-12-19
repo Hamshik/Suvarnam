@@ -33,6 +33,19 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     // function bodies handled separately
     return nullptr;
 
+  case AST_FUNCTION_REF: {
+    const std::string functionName = n->name ? n->name : "";
+    llvm::Function *function = mod.getFunction(functionName);
+    if (!function)
+      function = fnHelper.getOrAddSymPrototype(functionName);
+    if (!function) {
+      fprintf(stderr, "Codegen Error: Undefined function reference '%s'\n",
+              functionName.c_str());
+      return nullptr;
+    }
+    return function;
+  }
+
   case AST_NUM:
     return emitNum(n);
   case AST_BOOL:
@@ -241,6 +254,8 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   case AST_INDEX:
     return generateListAccess(n, locals);
   case AST_PTR_INDEX:
+    return generateListElementPtr(n, locals);
+  case AST_PTR_SLOT_INDEX:
     return generateListElementPtr(n, locals);
 
   default:

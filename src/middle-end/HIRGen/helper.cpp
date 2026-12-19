@@ -84,15 +84,21 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
   }
 
   const SA::Type *targetType = node->index.target->type;
+  const bool isPointerSlotIndex =
+      targetType && targetType->kind == SA::PRIMITIVE &&
+      targetType->base == PTR && targetType->inner &&
+      targetType->inner->kind == SA::PRIMITIVE &&
+      targetType->inner->base == PTR;
   const bool isClassPointerIndex =
       targetType && targetType->kind == SA::PRIMITIVE &&
       targetType->base == PTR && targetType->inner &&
       targetType->inner->kind == SA::USER_DEFINED;
-  HIRNode *index_node = new HIRNode(isClassPointerIndex
-                                        ? ASTKind::AST_PTR_INDEX
-                                        : ASTKind::AST_INDEX);
+  HIRNode *index_node = new HIRNode(
+      isPointerSlotIndex ? ASTKind::AST_PTR_SLOT_INDEX
+                         : (isClassPointerIndex ? ASTKind::AST_PTR_INDEX
+                                                : ASTKind::AST_INDEX));
   index_node->index.target = target_node;
-  index_node->type = isClassPointerIndex
+  index_node->type = isClassPointerIndex && !isPointerSlotIndex
                          ? new SA::Type(PTR, node->type)
                          : node->type;
   index_node->loc = node->loc;

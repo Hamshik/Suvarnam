@@ -353,6 +353,25 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
   if (!operandType)
     return nullptr;
 
+  const bool pointerArray =
+      operandType->kind == SA::PRIMITIVE && operandType->base == PTR &&
+      operandType->inner && operandType->inner->kind == SA::PRIMITIVE &&
+      operandType->inner->base == PTR && operandType->inner->inner &&
+      operandType->inner->inner->kind == SA::USER_DEFINED;
+  if (n->deleteExpr.isPointerArray &&
+      (!n->deleteExpr.isArray || !pointerArray)) {
+    panic(n->loc, SEM_OTHER_ERROR,
+          "del*[] requires an array of class pointers");
+    return nullptr;
+  }
+  if (n->deleteExpr.isArray && pointerArray &&
+      !n->deleteExpr.isPointerArray) {
+    panic(n->loc, SEM_OTHER_ERROR,
+          "Use del*[] to destroy an array of class pointers");
+    return nullptr;
+  }
+
+  SA::Type *destructorType = nullptr;
   if (n->deleteExpr.isArray) {
     if (operandType->kind != SA::PRIMITIVE ||
         (operandType->base != PTR && operandType->base != LIST)) {
@@ -360,14 +379,27 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
             "del[] requires a pointer or list value");
       return nullptr;
     }
+    if (n->deleteExpr.isPointerArray)
+      destructorType = operandType->inner->inner;
+    else if (operandType->base == PTR)
+      destructorType = operandType->inner;
   } else if (operandType->kind != SA::PRIMITIVE ||
              operandType->base != PTR) {
     panic(n->loc, SEM_OTHER_ERROR, "del requires a pointer value");
     return nullptr;
-  } else if (operandType->inner &&
-             operandType->inner->kind == SA::USER_DEFINED &&
-             operandType->inner->objType) {
-    const std::string className = *operandType->inner->objType;
+  } else {
+    destructorType = operandType->inner;
+  }
+
+  if (n->deleteExpr.isArray && !n->deleteExpr.isPointerArray &&
+      destructorType &&
+      destructorType->kind == SA::PRIMITIVE &&
+      destructorType->base == PTR)
+    destructorType = destructorType->inner;
+
+  if (destructorType && destructorType->kind == SA::USER_DEFINED &&
+      destructorType->objType) {
+    const std::string className = *destructorType->objType;
     const std::string destructorName = className + "::del";
     FnSymbol *destructor = ctx->sym.fnFind(destructorName.c_str());
     if (destructor) {
@@ -426,6 +458,13 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
   if (ctx->sym.structExists(className) != SUCCESS) {
     panic(n->loc, SEM_VAR_UNDECL, className.c_str());
     return nullptr;
+  }
+
+  if (n->newExpr.isPointerArray) {
+    auto *classType = new SA::Type(new std::string(className), nullptr);
+    auto *elementType = new SA::Type(PTR, classType);
+    n->type = new SA::Type(PTR, elementType);
+    return n->type;
   }
 
   const std::string constructorName = className + "::init";
