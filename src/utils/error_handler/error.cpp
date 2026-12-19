@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
+#include <unordered_set>
 
 size_t err_no = 0;
 size_t warn_no = 0;
@@ -16,6 +18,8 @@ bool isWarning = false;
 bool error_fatal = true;
 
 namespace {
+
+std::unordered_set<std::string> reportedErrors;
 
 const char *resolveFilename(const SA::Location &loc) {
   if (loc.filename && *loc.filename)
@@ -180,6 +184,15 @@ void printSys(const char *bold_color, const char *plain_color,
 } // namespace
 
 void panic(SA::Location loc, errc_t code, const char *detail) {
+  std::string key = resolveFilename(loc);
+  key += ':' + std::to_string(loc.firstLn) + ':' +
+         std::to_string(loc.firstCol) + ':' +
+         std::to_string(loc.firstPos) + ':' + std::to_string((int)code) + ':';
+  if (detail)
+    key += detail;
+  if (!reportedErrors.insert(std::move(key)).second)
+    return;
+
   const char *msg = SA::errcMsg(code);
   isError = true;
   ++err_no;

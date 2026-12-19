@@ -109,6 +109,10 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
   SA::Type *target_base = checkExpr(n->index.target);
   if (!target_base)
     return nullptr;
+  if (target_base->isPoisonTy()) {
+    n->type = target_base;
+    return target_base;
+  }
 
   const bool classPointerArray =
       target_base->kind == SA::PRIMITIVE && target_base->base == PTR &&

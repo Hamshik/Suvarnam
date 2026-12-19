@@ -93,6 +93,10 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
   if (!lhs_t || !rhs_t)
     return nullptr;
   if (rhs_t->isPoisonTy()) {
+    // Preserve the failed declaration in scope as a poison symbol. This keeps
+    // every later use from producing a misleading "undeclared" cascade.
+    if (n->assign.isDec && n->assign.lhs->kind == AST_VAR)
+      processDecl(n, lhs_t, rhs_t);
     n->type = n->assign.lhs->type = rhs_t;
     return n->type;
   }
