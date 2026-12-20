@@ -11,25 +11,9 @@ class Item {
     }
 }
 fn main() -> i32 {
-    let items = [new Item{10}, new Item{20}, new Item{30}];
-    items[0]->value = 100;
-    printf("%p %p %p\n",
-           items[0],
-           items[1],
-           items[2]);
-    if items[0] == items[1] == items[2] {
-        printf("all elements are equal\n");
-    } else {
-        printf("not all elements are equal\n");
-    }
-
-    mut pointerItems = new Item*[3];
-    pointerItems[0] = new Item(7);
-    pointerItems[1] = new Item(8);
-    pointerItems[2] = new Item(9);
-    
-    del*[] pointerItems;
-    del[&] items;
-
+    let Item& item = new !mut Item(1);
+    let Item& items = new Item[3](1);
+    items[0].value = 100;
+    item->value =100;
     ret 0;
 }

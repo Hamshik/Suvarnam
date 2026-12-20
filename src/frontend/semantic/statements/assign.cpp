@@ -120,10 +120,16 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
   }
 
   if (n->kind == AST_MEMBER) {
-    // A mutable field can be changed through an immutable reference. The
-    // reference controls reassignment of the binding; the field controls
-    // writes to the object's contents.
-    return n->member.is_mutable;
+    if (n->member.is_static)
+      return n->member.is_mutable;
+
+    ASTNode *target = n->member.target;
+    const bool isMutableReceiver =
+        !currClass.empty() && !currFnStatic && target &&
+        target->kind == AST_VAR && target->var &&
+        strcmp(target->var, "self") == 0;
+    return n->member.is_mutable &&
+           (isMutableReceiver || verifyExprPathIsMut(target));
   }
 
   if (n->kind == AST_STATIC_MEMBER)

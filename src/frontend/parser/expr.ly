@@ -1,3 +1,8 @@
+allocation_mutability:
+    /* empty */ { $$ = true; }
+    | NOT MUT  { $$ = false; }
+;
+
 expr:
     NUMBER                      { $$ = $1; }
     | IDENTIFIER                { $$ = $1; }
@@ -42,39 +47,25 @@ expr:
     | LPAREN expr RPAREN         { $$ = $2; }
 
     | classInit                { $$ = $1; }
-    | NEW IDENTIFIER LPAREN opt_args RPAREN
+    | NEW allocation_mutability IDENTIFIER LPAREN opt_args RPAREN
       {
-        $$ = newNewExpr($2->var, $4, false, @1 + @5);
-        ast_free($2);
-      }
-    | NEW IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
-      {
-        $$ = newNewArrayExpr($2->var, $7, false, $4, @1 + @8);
-        ast_free($2);
-      }
-    | NEW IDENTIFIER STAR LSQUARE expr RSQUARE
-      {
-        $$ = newNewPointerArrayExpr($2->var, $5, @1 + @6);
-        ast_free($2);
-      }
-    | NEW MUT IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
-      {
-        $$ = newNewArrayExpr($3->var, $8, true, $5, @1 + @9);
+        $$ = newNewExpr($3->var, $5, $2, @1 + @6);
         ast_free($3);
       }
-    | NEW MUT IDENTIFIER LPAREN opt_args RPAREN
+    | NEW allocation_mutability IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
       {
-        $$ = newNewExpr($3->var, $5, true, @1 + @6);
+        $$ = newNewArrayExpr($3->var, $8, $2, $5, @1 + @9);
         ast_free($3);
       }
-    | NEW IDENTIFIER LBRACE classInitFields RBRACE
+    | NEW allocation_mutability IDENTIFIER STAR LSQUARE expr RSQUARE
       {
-        $$ = newNewAggregate($2->var, $4, false, @1 + @5);
-        ast_free($2);
+        $$ = newNewPointerArrayExpr($3->var, $6, @1 + @7);
+        $$->newExpr.isMutable = $2;
+        ast_free($3);
       }
-    | NEW MUT IDENTIFIER LBRACE classInitFields RBRACE
+    | NEW allocation_mutability IDENTIFIER LBRACE classInitFields RBRACE
       {
-        $$ = newNewAggregate($3->var, $5, true, @1 + @6);
+        $$ = newNewAggregate($3->var, $5, $2, @1 + @6);
         ast_free($3);
       }
     | list_stmt                  { $$ = $1; } 

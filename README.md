@@ -17,6 +17,12 @@ Suvarnam is a strictly-typed, high-performance programming language built on top
 
 ## Getting Started
 
+### Object mutability
+
+Object allocations are mutable by default. Use `new !mut Item(...)` to create
+an immutable object instead. Writing a field requires both a mutable object and
+a field declared with `mut`.
+
 ### Prerequisites
 
 *   LLVM 14+ 

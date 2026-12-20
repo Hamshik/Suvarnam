@@ -484,6 +484,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     auto *elementType = new SA::Type(PTR, classType);
     n->type = new SA::Type(PTR, elementType);
     n->type->isArrayPtr = true;
+    n->type->ismut = n->newExpr.isMutable;
     return n->type;
   }
 
