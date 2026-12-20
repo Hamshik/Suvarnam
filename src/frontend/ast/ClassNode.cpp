@@ -189,6 +189,7 @@ ASTNode *newDelete(ASTNode *operand, bool isArray, bool isPointerArray,
     node->deleteExpr.operand = operand;
     node->deleteExpr.isArray = isArray;
     node->deleteExpr.isPointerArray = isPointerArray;
+    node->deleteExpr.isStackPtrList = false;
     node->type = new SA::Type(VOID, nullptr);
     node->loc = loc;
     return node;

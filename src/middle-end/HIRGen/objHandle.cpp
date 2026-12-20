@@ -135,6 +135,33 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
   saveOperand->loc = node->loc;
   block->blockStmts->push_back(saveOperand);
 
+  if (node->deleteExpr.isStackPtrList) {
+    SA::Type *classType =
+        (operand->type && operand->type->inner) ? operand->type->inner->inner
+                                                : nullptr;
+    const std::string destructorName =
+        classType && classType->kind == SA::USER_DEFINED && classType->objType
+            ? *classType->objType + "::del"
+            : std::string();
+    const bool hasDestructor = !destructorName.empty() &&
+                               ctx->sym.fnFind(destructorName.c_str());
+    HIRNode *destroyer = new HIRNode(ASTKind::AST_NULL);
+    destroyer->type = new SA::Type(PTR, nullptr);
+    destroyer->loc = node->loc;
+    if (hasDestructor) {
+      destroyer = new HIRNode(ASTKind::AST_FUNCTION_REF);
+      destroyer->name = strdup(destructorName.c_str());
+      destroyer->type = new SA::Type(PTR, nullptr);
+      destroyer->loc = node->loc;
+    }
+    auto *args = new std::vector<HIRNode *>{makeTemporary(), destroyer};
+    HIRNode *freeList =
+        createCall("_SA_free_ptr_list", args, new SA::Type(VOID, nullptr));
+    freeList->loc = node->loc;
+    block->blockStmts->push_back(freeList);
+    return block;
+  }
+
   if (node->deleteExpr.isArray) {
     if (operand->type && operand->type->kind == SA::PRIMITIVE &&
         operand->type->base == PTR) {

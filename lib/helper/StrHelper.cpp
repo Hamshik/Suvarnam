@@ -82,6 +82,22 @@ extern "C" void _SA_free_ptr_array(void *data, size_t count,
     _SA_array_free(data);
 }
 
+extern "C" void _SA_free_ptr_list(void *data, size_t count,
+                                    SAClassDestructor destroy) {
+    if (!data)
+        return;
+    auto **items = static_cast<void **>(data);
+    for (size_t i = count; i > 0; --i) {
+        void *item = items[i - 1];
+        if (item) {
+            if (destroy)
+                destroy(item);
+            free(item);
+            items[i - 1] = nullptr;
+        }
+    }
+}
+
 extern "C" void _SA_free(void *ptr) {
     free(ptr);
 }

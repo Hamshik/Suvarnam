@@ -243,6 +243,14 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     }
   }
 
+  if (fname && strcmp(fname, "_SA_free_ptr_list") == 0 &&
+      args.size() == 2 && args[0]->getType()->isStructTy()) {
+    llvm::Value *dataPtr = b.CreateExtractValue(args[0], 0, "list.data");
+    llvm::Value *length = b.CreateExtractValue(args[0], 1, "list.length");
+    FunctionCallee callee = getBuiltinFn("_SA_free_ptr_list");
+    return b.CreateCall(callee, {dataPtr, length, args[1]});
+  }
+
   // Find the function (either builtin or user-defined)
   FunctionCallee callee;
   if (BuiltinRegistry::instance().lookup(fname)) {

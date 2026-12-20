@@ -93,6 +93,16 @@ standAloneExpr:
       {
         $$ = newDelete($5, true, true, @1 + @5);
       }
+    | DEL LSQUARE AMP RSQUARE expr
+      {
+        $$ = newDelete($5, true, true, @1 + @5);
+        $$->deleteExpr.isStackPtrList = true;
+      }
+    | DEL LSQUARE AMP ELLIPSIS RSQUARE expr
+      {
+        $$ = newDelete($6, true, true, @1 + @6);
+        $$->deleteExpr.isStackPtrList = true;
+      }
     | DEL LSQUARE RSQUARE expr
       {
         $$ = newDelete($4, true, false, @1 + @4);

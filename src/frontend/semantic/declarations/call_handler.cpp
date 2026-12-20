@@ -358,21 +358,36 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
       operandType->inner && operandType->inner->kind == SA::PRIMITIVE &&
       operandType->inner->base == PTR && operandType->inner->inner &&
       operandType->inner->inner->kind == SA::USER_DEFINED;
-  if (n->deleteExpr.isPointerArray &&
-      (!n->deleteExpr.isArray || !pointerArray)) {
-    panic(n->loc, SEM_OTHER_ERROR,
-          "del*[] requires an array of class pointers");
-    return nullptr;
-  }
-  if (n->deleteExpr.isArray && pointerArray &&
-      !n->deleteExpr.isPointerArray) {
-    panic(n->loc, SEM_OTHER_ERROR,
-          "Use del*[] to destroy an array of class pointers");
-    return nullptr;
+  const bool stackPtrList =
+      operandType->kind == SA::PRIMITIVE && operandType->base == LIST &&
+      operandType->inner && operandType->inner->kind == SA::PRIMITIVE &&
+      operandType->inner->base == PTR && operandType->inner->inner &&
+      operandType->inner->inner->kind == SA::USER_DEFINED;
+  if (n->deleteExpr.isStackPtrList) {
+    if (!stackPtrList) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "del[&] requires a stack list of pointers to heap objects");
+      return nullptr;
+    }
+  } else {
+    if (n->deleteExpr.isPointerArray &&
+        (!n->deleteExpr.isArray || !pointerArray)) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "del*[] requires an array of class pointers");
+      return nullptr;
+    }
+    if (n->deleteExpr.isArray && pointerArray &&
+        !n->deleteExpr.isPointerArray) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "Use del*[] to destroy an array of class pointers");
+      return nullptr;
+    }
   }
 
   SA::Type *destructorType = nullptr;
-  if (n->deleteExpr.isArray) {
+  if (n->deleteExpr.isStackPtrList) {
+    destructorType = operandType->inner->inner;
+  } else if (n->deleteExpr.isArray) {
     if (operandType->kind != SA::PRIMITIVE || operandType->base != PTR ||
         !operandType->isArrayPtr) {
       panic(n->loc, SEM_OTHER_ERROR,

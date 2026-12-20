@@ -11,7 +11,7 @@ class Item {
     }
 }
 fn main() -> i32 {
-    let items = new Item[10](47);
+    let items = [new Item{10}, new Item{20}, new Item{30}];
     items[0]->value = 100;
     printf("%p %p %p\n",
            items[0],
@@ -29,7 +29,7 @@ fn main() -> i32 {
     pointerItems[2] = new Item(9);
     
     del*[] pointerItems;
-    del[] items;
+    del[&] items;
 
     ret 0;
 }

@@ -89,6 +89,7 @@ typedef struct ASTNode {
             struct ASTNode *operand;
             bool isArray;
             bool isPointerArray;
+            bool isStackPtrList;
         } deleteExpr;
         struct {
             struct ASTNode *target;

@@ -98,6 +98,12 @@ void BuiltinRegistry::bootstrap() {
          new SA::Param(new SA::Type(PTR, nullptr))},
         nullptr);
     register_builtin(
+        "_SA_free_ptr_list", new SA::Type(VOID, nullptr),
+        {new SA::Param(new SA::Type(PTR, nullptr)),
+         new SA::Param(new SA::Type(U64, nullptr)),
+         new SA::Param(new SA::Type(PTR, nullptr))},
+        nullptr);
+    register_builtin(
         "init_all_elems",
         new SA::Type(VOID, nullptr),
         { new SA::Param(new SA::Type(PTR, nullptr)),
