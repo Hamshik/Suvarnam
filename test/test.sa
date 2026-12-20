@@ -1,19 +1,18 @@
-class Item {
-    public var mut i32 value;
 
-    new Item(var i32 start) {
+class Item {
+    pub mut value = 10;
+
+    fn new Item(i32 start) {
         self.value = start;
     }
 
-    del Item() {
+    fn del Item() {
         printf("destroyed %d\n", self.value);
     }
 }
-
-fn i32 main(){
-    var items = new Item[3](42);
+fn main() -> i32 {
+    let items = new Item[10](47);
     items[0].value = 100;
-
     printf("%p %p %p\n",
            items[0],
            items[1],
@@ -24,11 +23,13 @@ fn i32 main(){
         printf("not all elements are equal\n");
     }
 
-    var mut pointerItems = new Item*[3];
+    mut pointerItems = new Item*[3];
     pointerItems[0] = new Item(7);
     pointerItems[1] = new Item(8);
-    del[] pointerItems;
-    del*[] items;
+    pointerItems[2] = new Item(9);
+    
+    del*[] pointerItems;
+    del[] items;
 
     ret 0;
 }

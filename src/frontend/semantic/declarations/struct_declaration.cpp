@@ -151,8 +151,18 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
     if (fieldNode->kind != AST_FIELD || !fieldNode->field.defaultField)
       return;
     if (!fieldNode->type) {
-      panic(fieldNode->loc, INTERNAL_ERROR,
-            "Class field has a default value but no declared type");
+      SA::Type *inferredType = checkExpr(fieldNode->field.defaultField);
+      fieldNode->type = (!inferredType || inferredType->isPoisonTy())
+                            ? SA::Type::poison()
+                            : inferredType;
+      if (fieldNode->field.name) {
+        const Fields *symFieldConst =
+            fieldNode->field.isStatic
+                ? ctx->sym.staticField(structName, *fieldNode->field.name)
+                : ctx->sym.structField(structName, *fieldNode->field.name);
+        if (Fields *symField = const_cast<Fields *>(symFieldConst))
+          symField->type = fieldNode->type;
+      }
       return;
     }
 

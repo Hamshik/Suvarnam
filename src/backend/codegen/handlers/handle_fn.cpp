@@ -1,6 +1,8 @@
 #include "SymbolTable/BuiltinRegistry.hpp"
 #include "codegen/codegen.hpp"
+#include "shared/structs.h"
 #include <cstring>
+#include <llvm-22/llvm/Support/Error.h>
 
 extern SemanticSymTable *semanticSymbols;
 
@@ -182,8 +184,8 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
       b.CreateStore(args[i], slot);
     }
 
-    std::string callbackName = "__init_all_elems_callback." +
-                               std::to_string(reinterpret_cast<uintptr_t>(n));
+    std::string callbackName = "__initAllElemCallBack::" +
+                               *(n->call.initElementType->objType);
     auto *callbackType = llvm::FunctionType::get(
         b.getVoidTy(), {llvm::PointerType::getUnqual(ctx),
                         llvm::PointerType::getUnqual(ctx)}, false);

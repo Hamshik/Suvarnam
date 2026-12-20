@@ -373,19 +373,23 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
 
   SA::Type *destructorType = nullptr;
   if (n->deleteExpr.isArray) {
-    if (operandType->kind != SA::PRIMITIVE ||
-        (operandType->base != PTR && operandType->base != LIST)) {
+    if (operandType->kind != SA::PRIMITIVE || operandType->base != PTR ||
+        !operandType->isArrayPtr) {
       panic(n->loc, SEM_OTHER_ERROR,
-            "del[] requires a pointer or list value");
+            "del[] requires an array allocation");
       return nullptr;
     }
     if (n->deleteExpr.isPointerArray)
       destructorType = operandType->inner->inner;
-    else if (operandType->base == PTR)
+    else
       destructorType = operandType->inner;
   } else if (operandType->kind != SA::PRIMITIVE ||
              operandType->base != PTR) {
     panic(n->loc, SEM_OTHER_ERROR, "del requires a pointer value");
+    return nullptr;
+  } else if (operandType->isArrayPtr) {
+    panic(n->loc, SEM_OTHER_ERROR,
+          "Use del[] or del*[] to destroy an array allocation");
     return nullptr;
   } else {
     destructorType = operandType->inner;
@@ -464,6 +468,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     auto *classType = new SA::Type(new std::string(className), nullptr);
     auto *elementType = new SA::Type(PTR, classType);
     n->type = new SA::Type(PTR, elementType);
+    n->type->isArrayPtr = true;
     return n->type;
   }
 
@@ -519,5 +524,6 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
       new SA::Type(new std::string(className), nullptr);
   n->type = new SA::Type(PTR, classType);
   n->type->ismut = n->newExpr.isMutable;
+  n->type->isArrayPtr = n->newExpr.isArray;
   return n->type;
 }

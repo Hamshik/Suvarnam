@@ -19,6 +19,9 @@ bool error_fatal = true;
 
 namespace {
 
+constexpr size_t kMaxDisplayedErrors = 10;
+bool suppressedNoticePrinted = false;
+
 std::unordered_set<std::string> reportedErrors;
 
 const char *resolveFilename(const SA::Location &loc) {
@@ -196,8 +199,15 @@ void panic(SA::Location loc, errc_t code, const char *detail) {
   const char *msg = SA::errcMsg(code);
   isError = true;
   ++err_no;
-  printHeader(SA_BOLD SA_RED, SA_RED, "error", code);
-  printSnippet(loc, SA_BOLD SA_RED, SA_RED, msg, detail);
+  if (err_no <= kMaxDisplayedErrors) {
+    printHeader(SA_BOLD SA_RED, SA_RED, "error", code);
+    printSnippet(loc, SA_BOLD SA_RED, SA_RED, msg, detail);
+  } else if (!suppressedNoticePrinted) {
+    suppressedNoticePrinted = true;
+    fprintf(stderr,
+            SA_DIM "  ... further error details suppressed (showing first %zu)\n" SA_RESET,
+            kMaxDisplayedErrors);
+  }
   if (error_fatal)
     exit(EXIT_FAILURE);
 }

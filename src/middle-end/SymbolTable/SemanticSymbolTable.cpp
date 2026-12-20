@@ -30,6 +30,7 @@ SA::Type *cloneType(const SA::Type *type) {
   auto *copy = new SA::Type(type->base, cloneType(type->inner));
   copy->size = type->size;
   copy->ismut = type->ismut;
+  copy->isArrayPtr = type->isArrayPtr;
   return copy;
 }
 

@@ -23,6 +23,6 @@
     "cmake.configureSettings": {
         "CMAKE_CXX_FLAGS_DEBUG": "-g",
         "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_C_COMPILER_LAUNCHER": "ccache"
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
     }
 }

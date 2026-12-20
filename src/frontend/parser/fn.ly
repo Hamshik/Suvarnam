@@ -3,17 +3,15 @@ fn_block_t:
     | expr_stmt                 { $$ = $1; }
 ;
 
+opt_ret_type:
+    /* empty */                 { $$ = new SA::Type(VOID, nullptr); }
+    | ARROW recursive_type      { $$ = $2; }
+;
+
 fn_def:
-    fn_prefix recursive_type IDENTIFIER LPAREN opt_params RPAREN fn_block_t
+    fn_prefix IDENTIFIER LPAREN opt_params RPAREN opt_ret_type fn_block_t
     {
-        $$ = newFn($3->var, $5.params, $5.count, $2, $7, @1 + @7);
-        setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
-        ast_free($3);
-    }
-    | fn_prefix IDENTIFIER LPAREN opt_params RPAREN fn_block_t
-    {
-        $$ = newFn($2->var, $4.params, $4.count,
-                   new SA::Type(VOID, nullptr), $6, @1 + @6);
+        $$ = newFn($2->var, $4.params, $4.count, $6, $7, @1 + @7);
         setFnModifiers($$, $1.isStatic, $1.access, $1.hasAccess);
         ast_free($2);
     }
@@ -94,23 +92,23 @@ params:
 ;
 
 param:
-    VAR MUT recursive_type param_tail {
-        if ($3->kind == SA::PRIMITIVE && $3->base == ANY)
-            panic(@1 + @4, PARSE_SYNTAX,
-                  "function parameters with 'any' type is not allowed, use generics instead");
-        $4->type = $4->is_variadic ? new SA::Type(LIST, $3) : $3;
-        $4->type->ismut = true;
-        $4->ismut = true;
-        $$ = $4;
-    }
-    | VAR recursive_type param_tail {
+    MUT recursive_type param_tail {
         if ($2->kind == SA::PRIMITIVE && $2->base == ANY)
             panic(@1 + @3, PARSE_SYNTAX,
                   "function parameters with 'any' type is not allowed, use generics instead");
         $3->type = $3->is_variadic ? new SA::Type(LIST, $2) : $2;
-        $3->type->ismut = false;
-        $3->ismut = false;
+        $3->type->ismut = true;
+        $3->ismut = true;
         $$ = $3;
+    }
+    | recursive_type param_tail {
+        if ($1->kind == SA::PRIMITIVE && $1->base == ANY)
+            panic(@1 + @2, PARSE_SYNTAX,
+                  "function parameters with 'any' type is not allowed, use generics instead");
+        $2->type = $2->is_variadic ? new SA::Type(LIST, $1) : $1;
+        $2->type->ismut = false;
+        $2->ismut = false;
+        $$ = $2;
     }
 ;
 

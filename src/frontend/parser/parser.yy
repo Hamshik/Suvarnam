@@ -16,7 +16,7 @@
 
 %token LEX_ERROR
 %token RBRACE SEMICOLON COLON SCOPE IN COMMA ELLIPSIS
-%token IF FOR WHILE MUT VAR FN RETURN IMPORT CLASS NEW DEL
+%token IF FOR WHILE MUT LET FN RETURN IMPORT CLASS NEW DEL
 %token PUBLIC PRIVATE PROTECTED STATIC
 %token CONTINUE BREAK 
 
@@ -32,7 +32,7 @@
 %type <fnmods> optional_modifiers
 %type <fnmods> class_ctor_prefix class_dtor_prefix
 %type <paramlist> opt_params params
-%type <type>  recursive_type
+%type <type>  recursive_type opt_ret_type
 %type <size>  opt_list_size
 %type <idx_epr> indexing
 

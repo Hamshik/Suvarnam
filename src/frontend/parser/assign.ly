@@ -1,21 +1,26 @@
 assignment:
     /* Explicitly list IDENTIFIER for declarations to prevent shift/reduce ambiguity */
-    VAR recursive_type IDENTIFIER {
+    LET recursive_type IDENTIFIER {
         panic(@1 + @3, SEM_OTHER_ERROR,
               logfMsg("immutable variable '%s' must be initialized",
                       $3->var));
         ast_free($3);
         $$ = null(ASTNode*);
     }
-    | VAR IDENTIFIER {
+    | LET IDENTIFIER {
         panic(@1 + @2, SEM_OTHER_ERROR,
               logfMsg("immutable variable '%s' must be initialized",
                       $2->var));
         ast_free($2);
         $$ = null(ASTNode*);
     }
+    | MUT recursive_type IDENTIFIER {
+        ASTNode* id = $3;
+        $$ = newAssign(id, newNull(@1 + @3), $2, true, @1 + @3, OP_ASSIGN);
+        $$->assign.isDec = true;
+    }
     |
-    VAR recursive_type IDENTIFIER ASSIGN expr {
+    LET recursive_type IDENTIFIER ASSIGN expr {
         if($2->kind == SA::PRIMITIVE && $2->base == ANY)
             panic(@2, PARSE_SYNTAX, "Having 'any' type in immutable variable is illgal, since it never changes its value nor types");
         if($5->kind == AST_NULL)
@@ -24,23 +29,23 @@ assignment:
         $$ = newAssign(id, $5, $2, false, @1 + @5, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | VAR MUT recursive_type IDENTIFIER ASSIGN expr {
-        ASTNode* id = $4;
-        $$ = newAssign(id, $6, $3, true, @1 + @6, OP_ASSIGN);
+    | MUT recursive_type IDENTIFIER ASSIGN expr {
+        ASTNode* id = $3;
+        $$ = newAssign(id, $5, $2, true, @1 + @5, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | VAR IDENTIFIER ASSIGN expr {
+    | LET IDENTIFIER ASSIGN expr {
         if($4->kind == AST_NULL)
             panic(@1 + @4, PARSE_SYNTAX, "assigning null to immuatble variable, makes variable useless");
         ASTNode* id = $2;
         $$ = newAssign(id, $4, nullptr, false, @1 + @4, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | VAR MUT IDENTIFIER ASSIGN expr {
-        if($5->kind == AST_NULL)
-            panic(@1 + @5, SEM_OTHER_ERROR, "assigning variable to nullptr is ambigous");
-        ASTNode* id = $3;
-        $$ = newAssign(id, $5, nonStaticType ? new SA::Type(ANY, nullptr) : nullptr, true, @1 + @5, OP_ASSIGN);
+    | MUT IDENTIFIER ASSIGN expr {
+        if($4->kind == AST_NULL)
+            panic(@1 + @4, SEM_OTHER_ERROR, "assigning variable to nullptr is ambigous");
+        ASTNode* id = $2;
+        $$ = newAssign(id, $4, nonStaticType ? new SA::Type(ANY, nullptr) : nullptr, true, @1 + @4, OP_ASSIGN);
         $$->assign.isDec = true;
     }
 ;

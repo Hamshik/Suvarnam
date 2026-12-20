@@ -41,7 +41,7 @@ static const std::unordered_map<std::string_view, Keyword> keywords = {
     TOKEN_KEYWORD("else", Tokens::ELSE),
     TOKEN_KEYWORD("if", Tokens::IF),
     TOKEN_KEYWORD("for", Tokens::FOR),
-    TOKEN_KEYWORD("var", Tokens::VAR),
+    TOKEN_KEYWORD("let", Tokens::LET),
     TOKEN_KEYWORD("class", Tokens::CLASS),
     TOKEN_KEYWORD("new", Tokens::NEW),
     TOKEN_KEYWORD("del", Tokens::DEL),

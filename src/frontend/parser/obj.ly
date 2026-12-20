@@ -37,7 +37,7 @@ classMember:
 ;
 
 class_ctor_prefix:
-    optional_modifiers NEW optional_modifiers
+    fn_prefix NEW optional_modifiers
     {
         if ($1.isStatic || $3.isStatic)
             panic(@1 + @3, PARSE_SYNTAX,
@@ -55,7 +55,7 @@ class_ctor_prefix:
 ;
 
 class_dtor_prefix:
-    optional_modifiers DEL optional_modifiers
+    fn_prefix DEL optional_modifiers
     {
         if ($1.isStatic || $3.isStatic)
             panic(@1 + @3, PARSE_SYNTAX,
@@ -98,7 +98,7 @@ classInitField:
 ;
 
 field:
-    optional_modifiers VAR recursive_type IDENTIFIER opt_field_default SEMICOLON
+    optional_modifiers LET recursive_type IDENTIFIER opt_field_default SEMICOLON
     {
         $$ = newField($3, $5, $4->var, @1 + @6);
         $$->field.isStatic = $1.isStatic;
@@ -106,14 +106,31 @@ field:
         $$->field.hasExplicitAccess = $1.hasAccess;
         ast_free($4);
     }
-    | optional_modifiers VAR MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
+    | optional_modifiers LET IDENTIFIER ASSIGN expr SEMICOLON
     {
-        $$ = newField($4, $6, $5->var, @1 + @7);
+        $$ = newField(nullptr, $5, $3->var, @1 + @6);
+        $$->field.isStatic = $1.isStatic;
+        $$->field.access = $1.access;
+        $$->field.hasExplicitAccess = $1.hasAccess;
+        ast_free($3);
+    }
+    | optional_modifiers MUT recursive_type IDENTIFIER opt_field_default SEMICOLON
+    {
+        $$ = newField($3, $5, $4->var, @1 + @6);
         $$->field.isStatic = $1.isStatic;
         $$->field.access = $1.access;
         $$->field.hasExplicitAccess = $1.hasAccess;
         $$->ismut = true;
-        ast_free($5);
+        ast_free($4);
+    }
+    | optional_modifiers MUT IDENTIFIER opt_field_default SEMICOLON
+    {
+        $$ = newField(nullptr, $4, $3->var, @1 + @5);
+        $$->field.isStatic = $1.isStatic;
+        $$->field.access = $1.access;
+        $$->field.hasExplicitAccess = $1.hasAccess;
+        $$->ismut = true;
+        ast_free($3);
     }
 ;
 

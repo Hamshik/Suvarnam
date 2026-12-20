@@ -92,6 +92,8 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
                     targetType->objType->c_str(), n->member.name->c_str()));
     return nullptr;
   }
+  if (field->type && field->type->isPoisonTy())
+    return field->type;
   if (field->name.empty() || !field->type) {
     panic(n->loc, SEM_OTHER_ERROR,
           logfMsg("struct '%s' has no field named '%s'",

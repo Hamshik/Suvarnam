@@ -163,11 +163,7 @@
                 return Parser::IDENTIFIER;
             }
             if (keyword->token == Parser::NULL_LITERAL) {
-                ASTNode *node = new ASTNode;
-                node->kind = AST_NULL;
-                node->type = new SA::Type(PTR, nullptr);
-                node->loc = tokenLoc();
-                VAL(node, node);
+                VAL(node, newNull(tokenLoc()));
                 return Parser::NULL_LITERAL;
             }
             return keyword->token;

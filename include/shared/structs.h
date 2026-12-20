@@ -121,6 +121,7 @@ struct Type {
   Type *inner; // Points to the next type (recursive)
   size_t size = 0;
   bool ismut = false;
+  bool isArrayPtr = false;
 
   Type(DataTypes base, Type *inner) : kind(PRIMITIVE), base(base), inner(inner) {}
   Type(std::string* objType, Type *inner) : kind(USER_DEFINED), objType(new std::string(*objType)), inner(inner) {}
