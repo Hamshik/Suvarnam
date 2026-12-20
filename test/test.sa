@@ -2,17 +2,17 @@
 class Item {
     pub mut value = 10;
 
-    fn new Item(i32 start) {
+    fn new(i32 start) {
         self.value = start;
     }
 
-    fn del Item() {
+    fn del() {
         printf("destroyed %d\n", self.value);
     }
 }
 fn main() -> i32 {
     let items = new Item[10](47);
-    items[0].value = 100;
+    items[0]->value = 100;
     printf("%p %p %p\n",
            items[0],
            items[1],

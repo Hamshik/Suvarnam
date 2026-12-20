@@ -31,21 +31,6 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
   if (targetType && targetType->isPoisonTy())
     return targetType;
 
-  // Indexing an Item*[] yields an Item* value; member access on that indexed
-  // value is lowered as an explicit dereference in HIR.
-  if (targetType && targetType->kind == SA::PRIMITIVE &&
-      targetType->base == PTR && targetType->inner &&
-      targetType->inner->kind == SA::USER_DEFINED &&
-      n->member.target->kind == AST_INDEX &&
-      n->member.target->index.target &&
-      n->member.target->index.target->type &&
-      n->member.target->index.target->type->kind == SA::PRIMITIVE &&
-      n->member.target->index.target->type->base == PTR &&
-      n->member.target->index.target->type->inner &&
-      n->member.target->index.target->type->inner->kind == SA::PRIMITIVE &&
-      n->member.target->index.target->type->inner->base == PTR)
-    targetType = targetType->inner;
-
   if (!targetType && n->member.target->kind == AST_VAR &&
       n->member.target->var &&
       ctx->sym.structExists(n->member.target->var) == SUCCESS) {

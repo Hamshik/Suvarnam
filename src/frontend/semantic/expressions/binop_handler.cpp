@@ -22,10 +22,27 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
       if (isNumeric(lt->base)) { n->bin.right->type = lt; rt = lt; }
   }
 
-  // 2. Disallow Pointer Arithmetic (as per your requirement)
+  const bool isComparison =
+      n->bin.op == OP_EQ || n->bin.op == OP_NEQ || n->bin.op == OP_LT ||
+      n->bin.op == OP_LE || n->bin.op == OP_GT || n->bin.op == OP_GE;
+
+  // 2. Disallow Pointer Arithmetic except pointer comparisons
   if (lt->base == PTR || rt->base == PTR) {
-    panic(n->loc, SEM_NUMOP_NEEDS_NUM, "pointer arithmetic not supported");
-    n->type = SA::Type::poison();
+    if (!isComparison) {
+      panic(n->loc, SEM_NUMOP_NEEDS_NUM, "pointer arithmetic not supported");
+      n->type = SA::Type::poison();
+      return n->type;
+    }
+    const bool bothPtrs = lt->base == PTR && rt->base == PTR;
+    const bool hasNull =
+        n->bin.left->kind == AST_NULL || n->bin.right->kind == AST_NULL;
+    if (!bothPtrs || (!hasNull && !typesAreEqual(lt, rt))) {
+      panic(n->loc, SEM_OTHER_ERROR,
+            "pointer comparison requires matching pointer types or null");
+      n->type = SA::Type::poison();
+      return n->type;
+    }
+    n->type = new SA::Type(BOOL, NULL);
     return n->type;
   }
 

@@ -8,7 +8,7 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
     return nullptr;
 
   bool is_float = is_float_dtype(n->type->base);
-  bool is_unsigned = is_unsigned_dtype(n->type->base);
+  bool is_unsigned = is_unsigned_dtype(n->type->base) || L->getType()->isPointerTy();
 
   Module *module = b.GetInsertBlock()->getModule();
 
