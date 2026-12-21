@@ -37,6 +37,13 @@ bool Writer::writeExpression(const HIRNode *node) {
   if (!node)
     return false;
   switch (node->kind) {
+  case AST_ASSIGN:
+    if (!writeExpression(node->assign.target))
+      return false;
+    text(" = ");
+    if (!writeExpression(node->assign.value))
+      return false;
+    return true;
   case AST_NUM:
     return writeNumber(node);
   case AST_STR:
@@ -50,7 +57,7 @@ bool Writer::writeExpression(const HIRNode *node) {
     text("null");
     return true;
   case AST_SIZEOF:
-    text("sizeof(");
+    text("len(");
     if (!writeType(out_, node->type))
       return false;
     character(')');
@@ -60,7 +67,7 @@ bool Writer::writeExpression(const HIRNode *node) {
       return false;
     if(node->isglobal)
       character('@');
-    writeName(node->name);
+    writeName(std::string(node->name).c_str());
     return true;
   case AST_FUNCTION_REF:
     if (!node->name)
@@ -140,6 +147,8 @@ bool Writer::writeExpression(const HIRNode *node) {
     character(']');
     return true;
   case AST_INDEX:
+  case AST_PTR_INDEX:
+  case AST_PTR_SLOT_INDEX:
     if (!writeExpression(node->index.target) || !node->index.idx)
       return false;
     for (const HIRNode *index : *node->index.idx) {
@@ -193,6 +202,18 @@ bool Writer::writeExpression(const HIRNode *node) {
       if (!writeExpression(node->range.step))
         return false;
     }
+    return true;
+  case AST_IF:
+    text("(");
+    if (!writeExpression(node->ifStmt.cond))
+      return false;
+    text(" ? ");
+    if (!writeExpression(node->ifStmt.thenBranch))
+      return false;
+    text(" : ");
+    if (!writeExpression(node->ifStmt.elseBranch))
+      return false;
+    character(')');
     return true;
   default:
     return false;

@@ -11,7 +11,7 @@ class Item {
     }
 }
 fn main() -> i32 {
-    let Item& item = new !mut Item(1);
+    let Item& item = new Item(1);
     let Item& items = new Item[3](1);
     items[0].value = 100;
     item->value =100;
