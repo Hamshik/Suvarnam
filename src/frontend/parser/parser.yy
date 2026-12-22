@@ -19,7 +19,7 @@
 %token RBRACE SEMICOLON COLON SCOPE IN COMMA ELLIPSIS
 %token IF FOR WHILE MUT LET FN RETURN IMPORT CLASS NEW DEL
 %token PUBLIC PRIVATE PROTECTED STATIC
-%token CONTINUE BREAK 
+%token CONTINUE BREAK ENUM
 
 %token <datatype> DATATYPES
 %token <node> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL NULL_LITERAL
@@ -28,7 +28,7 @@
 %type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
 %type <node>  fn_def param param_tail return_stmt opt_args args list_stmt expr_stmt top_level_stmt index_stmt fn_block_t
 %type <node>  assign_expr import_list expr assignment program range structs field opt_field_default
-%type <node>  classInit classInitFields classInitField standAloneExpr classMembers classMember opt_ident
+%type <node>  enumIdents enumIdent enums classInit classInitFields classInitField standAloneExpr classMembers classMember opt_ident
 %type <mutability> allocation_mutability
 %type <fnmods> fn_prefix modifiers
 %type <fnmods> optional_modifiers
@@ -88,6 +88,8 @@ program:
 top_level_stmt:
     fn_def                      { $$ = $1; }
     | expr_stmt                 { $$ = $1; }
+    | enums                     { $$ = $1; }
+    | structs                   { $$ = $1; }
 ;
 
 top_level_stmts:
@@ -112,7 +114,6 @@ expr_stmt:
     | CONTINUE opt_semi         { $$ = newCont(@1); }
     | BREAK opt_semi            { $$ = newBreak(@1); }
     | assign_expr SEMICOLON     { $$ = $1; }
-    | structs                   { $$ = $1; }
     | standAloneExpr SEMICOLON  { $$ = $1; }
 ;
 

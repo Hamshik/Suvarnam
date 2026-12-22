@@ -148,3 +148,19 @@ opt_ident:
     /* empty */ { $$ = null(ASTNode *); }
     | IDENTIFIER { $$ = $1; }
 ;
+
+enums:
+    ENUM IDENTIFIER LBRACE enumIdents RBRACE    { $$ = newEnum($2, $3, @1 + @3); }
+    | ENUM CLASS IDENTIFIER LBRACE enumIdents SEMICOLON classMembers RBRACE 
+        { $$ = newClassEnum($3, $5, $7, @1+@4); }
+;
+
+enumIdent:
+    IDENTIFIER opt_field_default { $$ = newEnumIdent($1, $2, @1 + @2); }
+    | IDENTIFIER LPAREN args RPAREN { $$ = newClassEnumIdent($1, $3, @1 + @4); }
+;
+
+enumIdents:
+    enumIdent                     { $$ = $1; }
+    | enumIdents COMMA enumIdent  { $$ = newSeq($1, $2); }
+;
