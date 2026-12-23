@@ -47,27 +47,7 @@ expr:
     | LPAREN expr RPAREN         { $$ = $2; }
 
     | classInit                { $$ = $1; }
-    | NEW allocation_mutability IDENTIFIER LPAREN opt_args RPAREN
-      {
-        $$ = newNewExpr($3->var, $5, $2, @1 + @6);
-        ast_free($3);
-      }
-    | NEW allocation_mutability IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
-      {
-        $$ = newNewArrayExpr($3->var, $8, $2, $5, @1 + @9);
-        ast_free($3);
-      }
-    | NEW allocation_mutability IDENTIFIER STAR LSQUARE expr RSQUARE
-      {
-        $$ = newNewPointerArrayExpr($3->var, $6, @1 + @7);
-        $$->newExpr.isMutable = $2;
-        ast_free($3);
-      }
-    | NEW allocation_mutability IDENTIFIER LBRACE classInitFields RBRACE
-      {
-        $$ = newNewAggregate($3->var, $5, $2, @1 + @6);
-        ast_free($3);
-      }
+    | newExpr
     | list_stmt                  { $$ = $1; } 
     | index_stmt                 { $$ = $1; $$->isglobal = $1->isglobal;}
     | standAloneExpr             { $$ = $1; }
@@ -76,28 +56,7 @@ expr:
 standAloneExpr:
       IDENTIFIER INC %prec INC  { $$ = newUnop($1, @1, OP_INC); $$->isglobal = $1->isglobal;}
     | IDENTIFIER DEC %prec INC  { $$ = newUnop($1, @1, OP_DEC); $$->isglobal = $1->isglobal; }
-    | DEL expr
-      {
-        $$ = newDelete($2, false, false, @1 + @2);
-      }
-    | DEL STAR LSQUARE RSQUARE expr
-      {
-        $$ = newDelete($5, true, true, @1 + @5);
-      }
-    | DEL LSQUARE AMP RSQUARE expr
-      {
-        $$ = newDelete($5, true, true, @1 + @5);
-        $$->deleteExpr.isStackPtrList = true;
-      }
-    | DEL LSQUARE AMP ELLIPSIS RSQUARE expr
-      {
-        $$ = newDelete($6, true, true, @1 + @6);
-        $$->deleteExpr.isStackPtrList = true;
-      }
-    | DEL LSQUARE RSQUARE expr
-      {
-        $$ = newDelete($4, true, false, @1 + @4);
-      }
+    | delExpr
     | expr DOT IDENTIFIER %prec DOT
     {
       $$ = newMember($1, $3->var, @1 + @3);
@@ -139,4 +98,53 @@ standAloneExpr:
       }
     | expr QUESTION expr COLON expr %prec QUESTION
                                 { $$ = newTernary($1, $3, $5, @1 + @5); }
+;
+
+newExpr:
+  NEW allocation_mutability IDENTIFIER LPAREN opt_args RPAREN
+    {
+      $$ = newNewExpr($3->var, $5, $2, @1 + @6);
+      ast_free($3);
+    }
+  | NEW allocation_mutability IDENTIFIER LSQUARE expr RSQUARE LPAREN opt_args RPAREN
+    {
+      $$ = newNewArrayExpr($3->var, $8, $2, $5, @1 + @9);
+      ast_free($3);
+    }
+  | NEW allocation_mutability IDENTIFIER STAR LSQUARE expr RSQUARE
+    {
+      $$ = newNewPointerArrayExpr($3->var, $6, @1 + @7);
+      $$->newExpr.isMutable = $2;
+      ast_free($3);
+    }
+  | NEW allocation_mutability IDENTIFIER LBRACE classInitFields RBRACE
+    {
+      $$ = newNewAggregate($3->var, $5, $2, @1 + @6);
+      ast_free($3);
+    }
+;
+
+delExpr:
+  DEL expr
+    {
+      $$ = newDelete($2, false, false, @1 + @2);
+    }
+  | DEL STAR LSQUARE RSQUARE expr
+    {
+      $$ = newDelete($5, true, true, @1 + @5);
+    }
+  | DEL LSQUARE AMP RSQUARE expr
+    {
+      $$ = newDelete($5, true, true, @1 + @5);
+      $$->deleteExpr.isStackPtrList = true;
+    }
+  | DEL LSQUARE AMP ELLIPSIS RSQUARE expr
+    {
+      $$ = newDelete($6, true, true, @1 + @6);
+      $$->deleteExpr.isStackPtrList = true;
+    }
+  | DEL LSQUARE RSQUARE expr
+    {
+      $$ = newDelete($4, true, false, @1 + @4);
+    }
 ;

@@ -41,9 +41,9 @@ whileAssign:
 
 while_stmt:
     WHILE expr body
-        { $$ = newWhilw($2, $3, NULL, @1 + @3); }
+        { $$ = newWhile($2, $3, NULL, @1 + @3); }
     | WHILE expr COLON whileAssign body
     {
-        $$ = newWhilw($2, $5, $4, @1 + @5);
+        $$ = newWhile($2, $5, $4, @1 + @5);
     }
 ;

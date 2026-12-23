@@ -6,6 +6,13 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
+struct ClassMemberLists {
+    ASTNode *fields = nullptr;
+    ASTNode *methods = nullptr;
+    ASTNode *staticFields = nullptr;
+    AccessLevel fieldAccess = ACCESS_PRIVATE;
+    AccessLevel methodAccess = ACCESS_PUBLIC;
+};
 
 /* Constructors */
 ASTNode *newNum(const char *, DataTypes, SA::Location);
@@ -19,7 +26,7 @@ ASTNode *newAssign(ASTNode *, ASTNode *, SA::Type *, bool, SA::Location, OP_kind
 ASTNode *newIf(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newFor(const char *, ASTNode *, ASTNode *, SA::Location, bool);
 ASTNode *newSeq(ASTNode *, ASTNode *);
-ASTNode *newWhilw(ASTNode *, ASTNode *, ASTNode *, SA::Location);
+ASTNode *newWhile(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newBool(bool, SA::Location);
 ASTNode *newNull(SA::Location);
 ASTNode *newTernary(ASTNode *, ASTNode *, ASTNode *, SA::Location);

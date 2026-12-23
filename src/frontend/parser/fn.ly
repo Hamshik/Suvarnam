@@ -93,18 +93,12 @@ params:
 
 param:
     MUT recursive_type param_tail {
-        if ($2->kind == SA::PRIMITIVE && $2->base == ANY)
-            panic(@1 + @3, PARSE_SYNTAX,
-                  "function parameters with 'any' type is not allowed, use generics instead");
         $3->type = $3->is_variadic ? new SA::Type(LIST, $2) : $2;
         $3->type->ismut = true;
         $3->ismut = true;
         $$ = $3;
     }
     | recursive_type param_tail {
-        if ($1->kind == SA::PRIMITIVE && $1->base == ANY)
-            panic(@1 + @2, PARSE_SYNTAX,
-                  "function parameters with 'any' type is not allowed, use generics instead");
         $2->type = $2->is_variadic ? new SA::Type(LIST, $1) : $1;
         $2->type->ismut = false;
         $2->ismut = false;
