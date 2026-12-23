@@ -17,6 +17,22 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     return;
   }
 
+  if (n->kind == AST_ENUM && n->enums.isClass &&
+      n->enums.classNode &&
+      n->enums.classNode->kind == AST_CLASS) {
+    ASTNode *classNode = n->enums.classNode;
+    std::string className =
+        classNode->classDecl.name ? classNode->classDecl.name : "";
+    if (!className.empty()) {
+      if (ctx->sym.structExists(className) != SUCCESS)
+        ctx->sym.classDeclare(className, classNode);
+      else if (ctx->sym.structDefinition(className) != classNode)
+        panic(n->loc, SEM_VAR_REDECL, className.c_str());
+    }
+    regGlobalVarAndFn(classNode->classDecl.methods);
+    return;
+  }
+
   if (n->kind == AST_CLASS) {
     std::string struct_name = n->classDecl.name ? n->classDecl.name : "";
     ctx->sym.classDeclare(struct_name, n);

@@ -88,6 +88,7 @@ public:
     auto fields = structs.find(name);
     return fields != structs.end() ? fields->second.get() : nullptr;
   }
+  exitcode declareEnum(std::string ename, ASTNode *n);
 };
 
 namespace Codegen {

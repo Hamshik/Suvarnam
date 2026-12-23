@@ -77,7 +77,9 @@ ASTNode* newEnum(ASTNode* name, ASTNode* enumArgs, SA::Location loc, bool isClas
     node->enums.name = name;
     node->enums.fields = enumArgs;
     node->enums.isClass = isClass;
-    node->enums.classNode = classNode;
+    node->enums.classNode =
+        isClass && name && name->var ? newClass(name->var, classNode, loc)
+                                     : classNode;
     node->loc = loc;
     return node;
 }

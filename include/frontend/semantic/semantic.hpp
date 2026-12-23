@@ -95,6 +95,18 @@ class Semantic {
   SA::Type *handleVar(ASTNode *n, SA::Type *&type);
   SA::Type *handleIf(ASTNode *n);
   SA::Type *ternary(ASTNode *n, SA::Type *&type);
+  struct EnumValueState {
+    bool hasNextValue = true;
+    int64_t nextValue = 0;
+    SA::Type *type = nullptr;
+  };
+  bool registerEnumDeclaration(ASTNode *, const std::string &);
+  bool checkEnumClassConstructor(const std::string &, FnSymbol *&,
+                                 ResolvedSig &);
+  bool checkEnumClassVariant(ASTNode *, SA::Type *, FnSymbol *,
+                             const ResolvedSig &);
+  SA::Type *checkPlainEnumVariantValue(ASTNode *, const char *,
+                                       const std::string &, EnumValueState &);
   SA::Type *checkEnum(ASTNode* n, SA::Type *&type);
 public:
   bool importParseFailed = false;
