@@ -150,17 +150,26 @@ opt_ident:
 ;
 
 enums:
-    ENUM IDENTIFIER LBRACE enumIdents RBRACE    { $$ = newEnum($2, $3, @1 + @3); }
-    | ENUM CLASS IDENTIFIER LBRACE enumIdents SEMICOLON classMembers RBRACE 
-        { $$ = newClassEnum($3, $5, $7, @1+@4); }
+    ENUM IDENTIFIER LBRACE enumIdents RBRACE    { $$ = newEnum($2, $4, @1 + @3); }
+    | ENUM CLASS IDENTIFIER LBRACE enumClassIdents SEMICOLON classMembers RBRACE 
+        { $$ = newEnum($3, $5, @1+@4, true, $7); }
 ;
 
 enumIdent:
     IDENTIFIER opt_field_default { $$ = newEnumIdent($1, $2, @1 + @2); }
-    | IDENTIFIER LPAREN args RPAREN { $$ = newClassEnumIdent($1, $3, @1 + @4); }
 ;
 
 enumIdents:
     enumIdent                     { $$ = $1; }
-    | enumIdents COMMA enumIdent  { $$ = newSeq($1, $2); }
+    | enumIdents COMMA enumIdent  { $$ = newSeq($1, $3); }
+;
+
+enumClassIdent:
+    IDENTIFIER LPAREN args RPAREN { $$ = newEnumClassIdent($1, $3, @1 + @4); }
+    | IDENTIFIER                  { $$ = newEnumClassIdent($1, nullptr, @1); }
+;
+
+enumClassIdents:
+    enumClassIdent                     { $$ = $1; }
+    | enumClassIdents COMMA enumClassIdent  { $$ = newSeq($1, $3); }
 ;

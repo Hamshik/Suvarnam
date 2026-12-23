@@ -1,4 +1,3 @@
-#include "SymbolTable/SymbolTable.hpp"
 #include "shared/HIRNode.hpp"
 #include "SymbolTable/SymbolTableInternal.hpp"
 #include "HIRGen/HIRGen.hpp"
@@ -365,53 +364,53 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
       }
     }
     block->blockStmts->push_back(initialize);
-  } else if (!node->newExpr.isPointerArray)
-  if (node->newExpr.isAggregate) {
-    ASTNode initializer{};
-    initializer.kind = AST_CLASS_INIT;
-    initializer.classInit.name = node->newExpr.className;
-    initializer.classInit.fields = node->newExpr.fields;
-    initializer.type = node->type->inner;
-    initializer.loc = node->loc;
-    HIRNode *aggregate = emitStructInit(&initializer);
-    if (!aggregate)
-      return nullptr;
-
-    auto *receiver = new HIRNode(ASTKind::AST_VAR);
-    receiver->name = strdup(temporary.c_str());
-    receiver->type = node->type;
-    receiver->loc = node->loc;
-    auto *deref = new HIRNode(ASTKind::AST_UNOP);
-    deref->binary.op = OP_DEREF;
-    deref->binary.left = receiver;
-    deref->type = node->type->inner;
-    deref->loc = node->loc;
-    HIRNode *initialize = createAssign(deref, aggregate, OP_ASSIGN, false);
-    initialize->type = node->type->inner;
-    initialize->loc = node->loc;
-    block->blockStmts->push_back(initialize);
-  } else if (ctx->sym.fnFind(constructorName.c_str())) {
-    auto *receiver = new HIRNode(ASTKind::AST_VAR);
-    receiver->name = strdup(temporary.c_str());
-    receiver->type = node->type;
-    receiver->loc = node->loc;
-
-    auto *args = new std::vector<HIRNode *>();
-    args->push_back(receiver);
-    for (ASTNode *arg = node->newExpr.args; arg;) {
-      ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
-      HIRNode *lowered = generate(current);
-      if (!lowered)
+  } else if (!node->newExpr.isPointerArray){
+    if (node->newExpr.isAggregate) {
+      ASTNode initializer{};
+      initializer.kind = AST_CLASS_INIT;
+      initializer.classInit.name = node->newExpr.className;
+      initializer.classInit.fields = node->newExpr.fields;
+      initializer.type = node->type->inner;
+      initializer.loc = node->loc;
+      HIRNode *aggregate = emitStructInit(&initializer);
+      if (!aggregate)
         return nullptr;
-      args->push_back(lowered);
-      arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
-    }
-    HIRNode *constructor =
-        createCall(constructorName.c_str(), args, new SA::Type(VOID, nullptr));
-    constructor->loc = node->loc;
-    block->blockStmts->push_back(constructor);
-  }
 
+      auto *receiver = new HIRNode(ASTKind::AST_VAR);
+      receiver->name = strdup(temporary.c_str());
+      receiver->type = node->type;
+      receiver->loc = node->loc;
+      auto *deref = new HIRNode(ASTKind::AST_UNOP);
+      deref->binary.op = OP_DEREF;
+      deref->binary.left = receiver;
+      deref->type = node->type->inner;
+      deref->loc = node->loc;
+      HIRNode *initialize = createAssign(deref, aggregate, OP_ASSIGN, false);
+      initialize->type = node->type->inner;
+      initialize->loc = node->loc;
+      block->blockStmts->push_back(initialize);
+    } else if (ctx->sym.fnFind(constructorName.c_str())) {
+      auto *receiver = new HIRNode(ASTKind::AST_VAR);
+      receiver->name = strdup(temporary.c_str());
+      receiver->type = node->type;
+      receiver->loc = node->loc;
+
+      auto *args = new std::vector<HIRNode *>();
+      args->push_back(receiver);
+      for (ASTNode *arg = node->newExpr.args; arg;) {
+        ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
+        HIRNode *lowered = generate(current);
+        if (!lowered)
+          return nullptr;
+        args->push_back(lowered);
+        arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
+      }
+      HIRNode *constructor =
+          createCall(constructorName.c_str(), args, new SA::Type(VOID, nullptr));
+      constructor->loc = node->loc;
+      block->blockStmts->push_back(constructor);
+    }
+  }
   auto *result = new HIRNode(ASTKind::AST_VAR);
   result->name = strdup(temporary.c_str());
   result->type = node->type;

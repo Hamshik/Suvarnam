@@ -1,6 +1,8 @@
 
 #include "ast/ast.h"
+#include "shared/enums.h"
 #include "shared/nodes.h"
+#include "shared/structs.h"
 #include "utils/error_handler/error.h"
 
 void appendClassMember(ASTNode *&list, ASTNode *member) {
@@ -67,4 +69,38 @@ void partitionClassMembers(ASTNode *member, ClassMemberLists &lists,
         member->fn_def.paramCount = oldCount + 1;
     }
     appendClassMember(lists.methods, member);
+}
+
+ASTNode* newEnum(ASTNode* name, ASTNode* enumArgs, SA::Location loc, bool isClass, ASTNode* classNode){
+    ASTNode* node = new ASTNode;
+    node->kind = AST_ENUM;
+    node->enums.name = name;
+    node->enums.fields = enumArgs;
+    node->enums.isClass = isClass;
+    node->enums.classNode = classNode;
+    node->loc = loc;
+    return node;
+}
+
+ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc){
+    ASTNode *node = new ASTNode;
+    node->kind = AST_ENUM_IDENT;
+    node->assign.lhs = name;
+    node->assign.rhs = value;
+    node->assign.op = OP_ASSIGN;
+    node->assign.isDec = true;
+    node->ismut = false;
+    node->type = nullptr;
+    node->loc = loc;
+    return node;
+}
+
+ASTNode* newEnumClassIdent(ASTNode* name, ASTNode* args, SA::Location loc){
+    ASTNode* node = new ASTNode;
+    node->kind = AST_ENUM_WITH_ARGS_IDENT;
+    node->type = new SA::Type(UNKNOWN, NULL);
+    node->call.args = args;
+    node->call.name = name->literal.raw;
+    node->loc = loc;
+    return node;
 }

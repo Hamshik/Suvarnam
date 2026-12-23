@@ -39,7 +39,10 @@ enum ASTKind {
     AST_TERNARY,
     AST_PTR_INDEX,
     AST_PTR_SLOT_INDEX,
-    AST_FUNCTION_REF
+    AST_FUNCTION_REF,
+    AST_ENUM,
+    AST_ENUM_IDENT,
+    AST_ENUM_WITH_ARGS_IDENT
 };
 
 enum AccessLevel {

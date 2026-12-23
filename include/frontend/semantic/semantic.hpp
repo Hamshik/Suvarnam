@@ -94,7 +94,8 @@ class Semantic {
   SA::Type *checkStaticMember(ASTNode *n);
   SA::Type *handleVar(ASTNode *n, SA::Type *&type);
   SA::Type *handleIf(ASTNode *n);
-  SA::Type *ternary(ASTNode *n, SA::Type *& type);
+  SA::Type *ternary(ASTNode *n, SA::Type *&type);
+  SA::Type *checkEnum(ASTNode* n, SA::Type *&type);
 public:
   bool importParseFailed = false;
   static bool isNumeric(DataTypes);

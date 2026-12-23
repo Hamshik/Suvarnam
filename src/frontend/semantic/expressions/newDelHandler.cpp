@@ -122,11 +122,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
       return nullptr;
     }
     SA::Type *sizeType = checkExpr(n->newExpr.arraySize);
-    if (!sizeType || sizeType->kind != SA::PRIMITIVE ||
-        (sizeType->base != I8 && sizeType->base != I16 &&
-         sizeType->base != I32 && sizeType->base != I64 &&
-         sizeType->base != U8 && sizeType->base != U16 &&
-         sizeType->base != U32 && sizeType->base != U64)) {
+    if (!sizeType || sizeType->kind != SA::PRIMITIVE || !isNumeric(sizeType->base)) {
       panic(n->loc, SEM_OTHER_ERROR, "Array size must be an integer");
       return nullptr;
     }
@@ -147,19 +143,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
 
   const std::string constructorName = className + "::init";
   FnSymbol *constructor = ctx->sym.fnFind(constructorName.c_str());
-  const bool aggregateInitialization =
-      n->newExpr.isAggregate || (!constructor && !n->newExpr.args);
-  if (aggregateInitialization) {
-    ASTNode initializer{};
-    initializer.kind = AST_CLASS_INIT;
-    initializer.classInit.name = n->newExpr.className;
-    initializer.classInit.fields = n->newExpr.fields;
-    initializer.loc = n->loc;
-    SA::Type *expected = nullptr;
-    if (!checkStructInit(&initializer, expected))
-      return nullptr;
-    n->newExpr.isAggregate = true;
-  } else if (!constructor) {
+  if (!constructor) {
     if (n->newExpr.args) {
       panic(n->loc, SEM_CALL_UNDEF_FN, "init");
       return nullptr;

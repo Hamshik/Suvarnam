@@ -45,7 +45,7 @@ assignment:
         if($4->kind == AST_NULL)
             panic(@1 + @4, SEM_OTHER_ERROR, "assigning variable to nullptr is ambigous");
         ASTNode* id = $2;
-        $$ = newAssign(id, $4, nonStaticType ? new SA::Type(ANY, nullptr) : nullptr, true, @1 + @4, OP_ASSIGN);
+        $$ = newAssign(id, $4, nullptr, true, @1 + @4, OP_ASSIGN);
         $$->assign.isDec = true;
     }
 ;

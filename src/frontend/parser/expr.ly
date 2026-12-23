@@ -117,11 +117,6 @@ newExpr:
       $$->newExpr.isMutable = $2;
       ast_free($3);
     }
-  | NEW allocation_mutability IDENTIFIER LBRACE classInitFields RBRACE
-    {
-      $$ = newNewAggregate($3->var, $5, $2, @1 + @6);
-      ast_free($3);
-    }
 ;
 
 delExpr:
@@ -136,11 +131,6 @@ delExpr:
   | DEL LSQUARE AMP RSQUARE expr
     {
       $$ = newDelete($5, true, true, @1 + @5);
-      $$->deleteExpr.isStackPtrList = true;
-    }
-  | DEL LSQUARE AMP ELLIPSIS RSQUARE expr
-    {
-      $$ = newDelete($6, true, true, @1 + @6);
       $$->deleteExpr.isStackPtrList = true;
     }
   | DEL LSQUARE RSQUARE expr

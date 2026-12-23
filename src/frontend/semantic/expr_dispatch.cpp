@@ -125,6 +125,8 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_BLOCK:
     return checkExpr(n->block.block, type);
 
+  case AST_ENUM:
+    return checkEnum(n, type);
   default:
     panic(n->loc, SEM_OTHER_ERROR,
           "unknown AST node in semantic analysis");

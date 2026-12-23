@@ -60,6 +60,9 @@ ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);
 void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
                     bool hasExplicitAccess);
 void markClassMethod(ASTNode *fn, const char *className);
+ASTNode* newEnum(ASTNode* name, ASTNode* enumArgs, SA::Location loc, bool isClass = false, ASTNode* classNode = nullptr);
+ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc);
+ASTNode* newEnumClassIdent(ASTNode* name, ASTNode* args, SA::Location loc);
 
 void ast_free(ASTNode *n);
 ASTNode *ast_alloc(void);
