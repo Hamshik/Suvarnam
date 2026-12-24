@@ -73,12 +73,37 @@ exitcode_t flattenEnumIdent(ASTNode *node,
                             std::vector<Fields *> &fieldOrder);
 
 exitcode_t SemanticSymTable::declareEnum(std::string name, ASTNode *n) {
-  if (structExists(name) == SUCCESS)
-    return REDECLARATION;
-  if (!n || n->kind != AST_ENUM || n->enums.isClass)
+  if (!n || n->kind != AST_ENUM)
     return TYPE_MISMATCH;
 
-  structs[name] = std::make_unique<std::map<std::string, Fields>>();
+  if (n->enums.isClass) {
+    if (structExists(name) != SUCCESS)
+      return TYPE_MISMATCH;
+
+    auto fields = staticFields.find(name);
+    if (fields == staticFields.end())
+      return TYPE_MISMATCH;
+
+    std::map<std::string, Fields> variants;
+    std::vector<Fields *> variantOrder;
+    const exitcode_t result = flattenEnumIdent(n, variants, variantOrder);
+    if (result != SUCCESS)
+      return result;
+
+    for (const auto &[variantName, field] : variants) {
+      if (fields->second->find(variantName) != fields->second->end()) {
+        panic(n->loc, SEM_VAR_REDECL, variantName.c_str());
+        return REDECLARATION;
+      }
+    }
+    for (auto &[variantName, field] : variants)
+      fields->second->emplace(variantName, std::move(field));
+    return SUCCESS;
+  }
+
+  if (structExists(name) == SUCCESS)
+    return REDECLARATION;
+
   staticFields[name] = std::make_unique<std::map<std::string, Fields>>();
   structFieldOrder[name] = {};
   structDefinitions[name] = n;
@@ -89,7 +114,6 @@ exitcode_t SemanticSymTable::declareEnum(std::string name, ASTNode *n) {
   if (result != SUCCESS) {
     structFieldOrder.erase(name);
     structDefinitions.erase(name);
-    structs.erase(name);
     staticFields.erase(name);
   }
   return result;

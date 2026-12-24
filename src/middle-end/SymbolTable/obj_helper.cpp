@@ -23,8 +23,6 @@ exitcode_t flattenEnumVariants(ASTNode *node,
   }
 
   if (node->kind == AST_ENUM) {
-    if (node->enums.isClass)
-      return TYPE_MISMATCH;
     return flattenEnumVariants(node->enums.fields, fieldMap, fieldOrder);
   }
 

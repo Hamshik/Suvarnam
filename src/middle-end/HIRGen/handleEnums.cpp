@@ -1,3 +1,4 @@
+#include "ast/ast.h"
 #include "shared/HIRNode.hpp"
 #include "HIRGen/HIRGen.hpp"
 #include "shared/enums.h"
@@ -47,7 +48,7 @@ ASTNode *normalizeEnumFields(ASTNode *node, const SA::Location &fallbackLoc) {
     return node;
   }
 
-  if(node->kind == AST_ENUM_IDENT){
+  if (node->kind == AST_ENUM_IDENT) {
     ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
     field->field.defaultField = node->assign.rhs;
     field->field.name =  new std::string(node->assign.lhs->var);
@@ -55,7 +56,18 @@ ASTNode *normalizeEnumFields(ASTNode *node, const SA::Location &fallbackLoc) {
     field->field.access = ACCESS_PUBLIC;
     field->field.hasExplicitAccess = true;
     return field;
-  } else return NULL;
+  }
+  if (node->kind == AST_ENUM_WITH_ARGS_IDENT && node->call.name && node->type &&
+      node->type->kind == SA::USER_DEFINED && node->type->objType) {
+    ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
+    field->field.defaultField = newClassInit(node->type->objType->c_str(), node->call.args, node->loc);
+    field->field.name = new std::string(node->call.name);
+    field->field.isStatic = true;
+    field->field.access = ACCESS_PUBLIC;
+    field->field.hasExplicitAccess = true;
+    return field;
+  }
+  return nullptr;
 }
 
 ASTNode *convertToClass(ASTNode *node) {
@@ -76,13 +88,13 @@ ASTNode *convertToClass(ASTNode *node) {
 
   ASTNode *normalizedFields = normalizeEnumFields(enumFields, loc);
   if (normalizedFields) {
-    if (!targetClass->classDecl.fields) {
-      targetClass->classDecl.fields = normalizedFields;
+    if (!targetClass->classDecl.staticFields) {
+      targetClass->classDecl.staticFields = normalizedFields;
     } else {
       ASTNode *seq = makeASTNode(AST_SEQ, loc);
-      seq->seq.a = targetClass->classDecl.fields;
+      seq->seq.a = targetClass->classDecl.staticFields;
       seq->seq.b = normalizedFields;
-      targetClass->classDecl.fields = seq;
+      targetClass->classDecl.staticFields = seq;
     }
   }
 

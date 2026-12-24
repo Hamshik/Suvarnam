@@ -291,7 +291,7 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
     }
   }
 
-  if (!n->enums.isClass && ctx->sym.declareEnum(enumName, n) != SUCCESS)
+  if (ctx->sym.declareEnum(enumName, n) != SUCCESS)
     return nullptr;
 
   if (n->enums.isClass) {
