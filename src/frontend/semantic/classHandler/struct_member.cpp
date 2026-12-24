@@ -69,7 +69,7 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
       ctx->sym.structField(*targetType->objType, *n->member.name);
   if (!field) {
     if (ctx->sym.staticField(*targetType->objType, *n->member.name))
-      panic(n->loc, SEM_OTHER_ERROR,
+      warn(n->loc, (warnc)SEM_OTHER_ERROR,
            "Static fields must be accessed with Class::field");
     else
       panic(n->loc, SEM_OTHER_ERROR,

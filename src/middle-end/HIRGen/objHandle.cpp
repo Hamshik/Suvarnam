@@ -447,30 +447,37 @@ HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {
   auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
   classBody->blockStmts = new std::vector<HIRNode *>();
   classBody->blockStmts->push_back(declaration);
-  for (ASTNode *field = node->classDecl.staticFields; field;) {
-    ASTNode *current = field->kind == AST_SEQ ? field->seq.a : field;
-    ASTNode *next = field->kind == AST_SEQ ? field->seq.b : nullptr;
-    if (current && current->kind == AST_FIELD) {
-      const std::string loweredName =
-          std::string(node->classDecl.name) + "::" + *current->field.name;
-      auto *target = new HIRNode(ASTKind::AST_VAR);
-      target->name = strdup(loweredName.c_str());
-      target->type = current->type;
-      target->isglobal = true;
-      auto *init = new HIRNode(ASTKind::AST_ASSIGN);
-      init->assign.target = target;
-      init->assign.value = current->field.defaultField
-                               ? generate(current->field.defaultField)
-                               : nullptr;
-      init->assign.isDec = true;
-      init->type = current->type;
-      init->isglobal = true;
-      init->isMutable = current->ismut;
-      init->hasMutableInfo = true;
-      classBody->blockStmts->push_back(init);
+  auto emitStaticFields = [this, node, classBody](auto &&self,
+                                                 ASTNode *field) -> void {
+    if (!field)
+      return;
+    if (field->kind == AST_SEQ) {
+      self(self, field->seq.a);
+      self(self, field->seq.b);
+      return;
     }
-    field = next;
-  }
+    if (field->kind != AST_FIELD || !field->field.name)
+      return;
+
+    const std::string loweredName =
+        std::string(node->classDecl.name) + "::" + *field->field.name;
+    auto *target = new HIRNode(ASTKind::AST_VAR);
+    target->name = strdup(loweredName.c_str());
+    target->type = field->type;
+    target->isglobal = true;
+    auto *init = new HIRNode(ASTKind::AST_ASSIGN);
+    init->assign.target = target;
+    init->assign.value = field->field.defaultField
+                             ? generate(field->field.defaultField)
+                             : nullptr;
+    init->assign.isDec = true;
+    init->type = field->type;
+    init->isglobal = true;
+    init->isMutable = field->ismut;
+    init->hasMutableInfo = true;
+    classBody->blockStmts->push_back(init);
+  };
+  emitStaticFields(emitStaticFields, node->classDecl.staticFields);
   flattenSeq(node->classDecl.methods, classBody->blockStmts);
   classBody->loc = node->loc;
   return classBody;

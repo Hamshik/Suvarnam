@@ -124,7 +124,7 @@ bool Semantic::registerEnumDeclaration(ASTNode *node,
       return false;
     }
     if (ctx->sym.structExists(enumName) != SUCCESS) {
-      ctx->sym.classDeclare(enumName, enumClass);
+      ctx->sym.classDeclare((std::string&)enumName, enumClass);
     } else if (ctx->sym.structDefinition(enumName) != enumClass) {
       panic(node->loc, SEM_VAR_REDECL, enumName.c_str());
       return false;

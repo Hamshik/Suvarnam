@@ -79,15 +79,18 @@ exitcode_t SemanticSymTable::declareEnum(std::string name, ASTNode *n) {
     return TYPE_MISMATCH;
 
   structs[name] = std::make_unique<std::map<std::string, Fields>>();
+  staticFields[name] = std::make_unique<std::map<std::string, Fields>>();
   structFieldOrder[name] = {};
   structDefinitions[name] = n;
 
+  std::vector<Fields *> enumVariantOrder;
   const exitcode_t result =
-      flattenEnumIdent(n, *structs[name], structFieldOrder[name]);
+      flattenEnumIdent(n, *staticFields[name], enumVariantOrder);
   if (result != SUCCESS) {
     structFieldOrder.erase(name);
     structDefinitions.erase(name);
     structs.erase(name);
+    staticFields.erase(name);
   }
   return result;
 }

@@ -1,19 +1,7 @@
-
-class Item {
-    pub mut value = 10;
-
-    fn new(i32 start) {
-        self.value = start;
-    }
-
-    fn del() {
-        printf("destroyed %d\n", self.value);
-    }
+enum Enum {
+    ENUMS, ENUMS1, ENUMS2
 }
 fn main() -> i32 {
-    let Item& item = new Item(1);
-    let Item& items = new Item[3](1);
-    items[0].value = 100;
-    item->value =100;
+    printf("%d %d %d\n", Enum::ENUMS, Enum::ENUMS1, Enum::ENUMS2);
     ret 0;
 }

@@ -59,7 +59,7 @@ public:
   HIRNode *emitStructInit(ASTNode *);
   HIRNode *emitStructMember(ASTNode *);
   void flattenSeq(ASTNode *, std::vector<HIRNode *> *);
-
+  HIRNode* emitEnum(ASTNode*);
   HIRNode *generate(ASTNode *node);
   HIRNode *handleAssign(ASTNode *);
 };

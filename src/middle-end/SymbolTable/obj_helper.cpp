@@ -53,6 +53,7 @@ exitcode_t flattenEnumVariants(ASTNode *node,
   field.index = fieldOrder.size();
   field.type = node->type;
   field.access = ACCESS_PUBLIC;
+  field.isStatic = true;
   fieldOrder.push_back(&field);
   return SUCCESS;
 }

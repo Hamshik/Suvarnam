@@ -42,11 +42,10 @@ void HIRGenerator::flattenSeq(ASTNode *node,
     // 4. Now safely append the main statement node that relies on those
     // temporaries
     if (m_node) {
-      // Class lowering returns a block containing a struct declaration,
-      // lowered globals, and ordinary function definitions. Keep those at
-      // module level so generic global/function passes can see them.
-      if (node->kind == AST_CLASS && m_node->kind == AST_BLOCK &&
-          m_node->blockStmts) {
+      // Class and enum lowering return blocks containing declarations,
+      // lowered globals, and functions that module-level passes must see.
+      if ((node->kind == AST_CLASS || node->kind == AST_ENUM) &&
+          m_node->kind == AST_BLOCK && m_node->blockStmts) {
         stmts->insert(stmts->end(), m_node->blockStmts->begin(),
                       m_node->blockStmts->end());
       } else {
