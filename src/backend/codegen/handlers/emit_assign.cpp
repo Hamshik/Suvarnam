@@ -205,8 +205,8 @@ void IRGen::emitGlobVar(HIRNode *n) {
         panic(n->loc, INTERNAL_ERROR,
               "Failed to emit constant initializer for global variable");
 
-      if (stmt->assign.value && valueType->kind == SA::PRIMITIVE &&
-          valueType->base == LIST) {
+      if (stmt->assign.value && stmt->assign.value->kind != AST_NULL &&
+          valueType->kind == SA::PRIMITIVE && valueType->base == LIST) {
         if (!initializer || !initializer->getType()->isArrayTy()) {
           panic(n->loc, INTERNAL_ERROR,
                 "Global list initializer must lower to an array constant");

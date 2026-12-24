@@ -1,9 +1,11 @@
 #pragma once
+#include "constantFolder/eval.hpp"
 #include "shared/HIRNode.hpp"
 #include "shared/enums.h"
 #include "shared/structs.h"
 
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -18,8 +20,13 @@ class HIRGenerator {
   std::vector<HIRNode *> sideEffectBuf;
   size_t temVarCounter = 0;
   std::unordered_set<std::string> currParams;
+  std::unordered_map<std::string, ConstValue> constGlobalVars;
+  std::unordered_map<std::string, HIRNode *> nonConstVar;
+  std::vector<HIRNode *> pendingGlobalInits;
   std::string currSelfClass;
   SA::CompilerContext *ctx;
+
+  void classifyGlobals(HIRNode *module);
 
   std::vector<ASTNode *> collectStructInitEntries(ASTNode *fields) const;
   ASTNode *resolveStructInitValue(ASTNode *initializer,
@@ -35,6 +42,12 @@ public:
   explicit HIRGenerator(SA::CompilerContext *ctx) : ctx(ctx) {}
 
   bool isParam(const std::string &name) const;
+  const std::unordered_map<std::string, ConstValue> &getConstGlobals() const {
+    return constGlobalVars;
+  }
+  const std::unordered_map<std::string, HIRNode *> &getNonConstVars() const {
+    return nonConstVar;
+  }
 
   HIRNode *createFnDef(ASTNode *);
   HIRNode *createCall(const char *, std::vector<HIRNode *> *, SA::Type *);

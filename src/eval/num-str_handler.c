@@ -100,7 +100,7 @@ char *do_operation_str(const char *a, const char *b, OP_kind_t op) {
   size_t size = strlen(a) + strlen(b) + 1;
   switch (op) {
   case OP_ADD:
-    result = calloc(1, size);
+    result = (char*)calloc(1, size);
     if (result == NULL)
       fprintf(stderr, "Memory allocation is failed for string catination");
     sprintf(result, "%s%s", a, b); // automatically adds null terminator

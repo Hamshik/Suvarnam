@@ -89,6 +89,7 @@ public:
     return fields != structs.end() ? fields->second.get() : nullptr;
   }
   exitcode declareEnum(std::string ename, ASTNode *n);
+  ASTNode* getVarNode(char* name);
 };
 
 namespace Codegen {

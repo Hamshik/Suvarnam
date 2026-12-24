@@ -242,8 +242,15 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
         return nullptr;
       fieldValue = coerceValue(fieldValue, field->nodePtr.hirNode->type,
                                field->type);
-      if (!fieldValue)
+      if (!fieldValue) {
+        fprintf(stderr,
+                "Codegen Error: Failed to coerce field '%s' in '%s' "
+                "initializer at line %zu\n",
+                field->name.c_str(),
+                n->classInit.name ? n->classInit.name : "<struct>",
+                (size_t)n->loc.firstLn);
         return nullptr;
+      }
       value = b.CreateInsertValue(value, fieldValue,
                                   static_cast<unsigned>(field->index),
                                   field->name + ".init");
