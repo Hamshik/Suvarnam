@@ -37,7 +37,15 @@ classMember:
 ;
 
 class_ctor_prefix:
-    fn_prefix NEW optional_modifiers
+    fn_prefix NEW
+    {
+        if ($1.isStatic)
+            panic(@1 + @2, PARSE_SYNTAX,
+                  "A constructor cannot be static");
+        $$ = $1;
+        $$.isStatic = false;
+    }
+    | fn_prefix NEW modifiers
     {
         if ($1.isStatic || $3.isStatic)
             panic(@1 + @3, PARSE_SYNTAX,
@@ -55,7 +63,15 @@ class_ctor_prefix:
 ;
 
 class_dtor_prefix:
-    fn_prefix DEL optional_modifiers
+    fn_prefix DEL
+    {
+        if ($1.isStatic)
+            panic(@1 + @2, PARSE_SYNTAX,
+                  "A destructor cannot be static");
+        $$ = $1;
+        $$.isStatic = false;
+    }
+    | fn_prefix DEL modifiers
     {
         if ($1.isStatic || $3.isStatic)
             panic(@1 + @3, PARSE_SYNTAX,
@@ -123,9 +139,18 @@ field:
         $$->ismut = true;
         ast_free($4);
     }
-    | optional_modifiers MUT IDENTIFIER opt_field_default SEMICOLON
+    | optional_modifiers MUT IDENTIFIER SEMICOLON
     {
-        $$ = newField(nullptr, $4, $3->var, @1 + @5);
+        $$ = newField(nullptr, nullptr, $3->var, @1 + @4);
+        $$->field.isStatic = $1.isStatic;
+        $$->field.access = $1.access;
+        $$->field.hasExplicitAccess = $1.hasAccess;
+        $$->ismut = true;
+        ast_free($3);
+    }
+    | optional_modifiers MUT IDENTIFIER ASSIGN expr SEMICOLON
+    {
+        $$ = newField(nullptr, $5, $3->var, @1 + @6);
         $$->field.isStatic = $1.isStatic;
         $$->field.access = $1.access;
         $$->field.hasExplicitAccess = $1.hasAccess;
