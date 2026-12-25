@@ -1,4 +1,7 @@
 {
+    "files.associations": {
+        "*.inc": "plaintext"
+    },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/src/**/*"
     ],
@@ -17,12 +20,9 @@
         "--clang-tidy",
         "--header-insertion=iwyu"
     ],
-    "chat.tools.terminal.autoApprove": {
-        "flexc++": true
-    },
     "cmake.configureSettings": {
         "CMAKE_CXX_FLAGS_DEBUG": "-g",
         "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache"
     }
 }

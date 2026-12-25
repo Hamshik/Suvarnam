@@ -1,5 +1,5 @@
 #include "semantic/import.hpp"
-#include "Parser.h"
+#include "frontend/parser/Parser.h"
 #include "SymbolTable/SymbolTable.hpp"
 #include "SymbolTable/SymbolTableInternal.hpp"
 #include "semantic/semantic.hpp"

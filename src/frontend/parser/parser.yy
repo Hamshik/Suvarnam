@@ -1,19 +1,38 @@
-%filenames Parser
-%baseclass-preinclude "frontend/parser/parser_includes.hpp"
-%ltype SA::Location
-%lsp-needed
-%print-tokens
+%skeleton "lalr1.cc"
+%require "3.8"
+%define api.parser.class {Parser}
+%define api.value.type variant
+%define api.location.type {SA::Location}
+%define parse.error detailed
+%locations
 
-%polymorphic
-    node: ASTNode*;
-    datatype: DataTypes;
-    paramlist: SA::ParamList;
-    idx_epr: SA::idxExpr*;
-    fnmods: SA::Modifiers;
-    mutability: bool;
-    type: SA::Type*;
-    size: size_t;
-    op: OP_kind_t;
+%code requires {
+    #include "frontend/parser/parser_includes.hpp"
+    #include "utils/error_handler/error.h"
+    class Scanner;
+}
+
+%code {
+    #include "frontend/lexer/Scanner.h"
+}
+
+%code top {
+    #define YYLLOC_DEFAULT(Current, Rhs, N)                              \
+        do {                                                             \
+            if (N)                                                       \
+                (Current) = YYRHSLOC(Rhs, 1) + YYRHSLOC(Rhs, N);         \
+            else                                                         \
+                (Current) = YYRHSLOC(Rhs, 0);                            \
+        } while (false)
+}
+
+%parse-param { Scanner& scanner }
+%lex-param { Scanner& scanner }
+
+%code provides {
+    int yylex(yy::Parser::semantic_type* value, yy::Parser::location_type* location,
+              Scanner& scanner);
+}
 
 %token LEX_ERROR
 %token RBRACE SEMICOLON COLON SCOPE IN COMMA ELLIPSIS
@@ -21,22 +40,20 @@
 %token PUBLIC PRIVATE PROTECTED STATIC
 %token CONTINUE BREAK ENUM
 
-%token <datatype> DATATYPES
-%token <node> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL NULL_LITERAL
+%token <DataTypes> DATATYPES
+%token <ASTNode*> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL NULL_LITERAL
 
-%type <op> assign_op
-%type <node>  top_level_stmts block body ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
-%type <node>  fn_def param param_tail return_stmt opt_args args list_stmt expr_stmt top_level_stmt index_stmt fn_block_t
-%type <node>  assign_expr import_list expr assignment program range structs field opt_field_default
-%type <node>  enumIdents enumIdent enumClassIdents enumClassIdent enums classInit classInitFields classInitField standAloneExpr classMembers delExpr newExpr classMember opt_ident
-%type <mutability> allocation_mutability
-%type <fnmods> fn_prefix modifiers
-%type <fnmods> optional_modifiers
-%type <fnmods> class_ctor_prefix class_dtor_prefix
-%type <paramlist> opt_params params
-%type <type>  recursive_type opt_ret_type
-%type <size>  opt_list_size
-%type <idx_epr> indexing
+%type <OP_kind_t> assign_op
+%type <ASTNode*> topLevelStmts block ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
+%type <ASTNode*> fnDef param param_tail return_stmt opt_args args list_stmt exprStmt topLevelStmt index_stmt fnBlock
+%type <ASTNode*> assign_expr import_list expr assignment program range structs field optFieldVal
+%type <ASTNode*> enumIdents enumIdent enumClassIdents enumClassIdent enums classInit classInitFields classInitField standAloneExpr classMembers delExpr newExpr classMember optIdent
+%type <bool> allocation_mutability
+%type <SA::Modifiers> fnPrefix modifiers optModifiers classCtorPrefix classDtorPrefix
+%type <SA::ParamList> optParams params
+%type <SA::Type*> types opt_ret_type
+%type <size_t> optLsSize
+%type <SA::idxExpr*> indexing
 
 %right ASSIGN PLUS_ASSIGN MINUS_ASSIGN STAR_ASSIGN SLASH_ASSIGN MOD_ASSIGN POWER_ASSIGN LSHIFT_ASSIGN RSHIFT_ASSIGN
 %right QUESTION
@@ -53,11 +70,13 @@
 %right POWER
 %left INC DEC 
 %left NOT BITNOT
-%left LPAREN RPAREN LSQUARE RSQUARE
+%right DEL
+%left LSQUARE RSQUARE
 %left LBRACE
 %left FOR_ITERABLE_END
 %left DOT
 %left ARROW DOUBLE_DEREF_ARROW TRIPLE_DEREF_ARROW
+%left LPAREN RPAREN
 
 %nonassoc LOWER_THAN_ELSE
 %nonassoc ELSE
@@ -68,53 +87,53 @@
 
 %%
 
-%include expr.ly
-%include fn.ly
-%include list.ly
-%include loops.ly
-%include assign.ly
-%include obj.ly
+%include expr.y
+%include fn.y
+%include list.y
+%include loops.y
+%include assign.y
+%include obj.y
 
 program:
-    import_list top_level_stmts
+    import_list topLevelStmts
     {
-        if (!$1) $$ = $2;
-        else if (!$2) $$ = $1;
-        else $$ = newSeq($1, $2);
+        if (!$import_list) $$ = $topLevelStmts;
+        else if (!$topLevelStmts) $$ = $import_list;
+        else $$ = newSeq($import_list, $topLevelStmts);
         root = $$;
     }
 ;
 
-top_level_stmt:
-    fn_def                      { $$ = $1; }
-    | expr_stmt                 { $$ = $1; }
-    | enums                     { $$ = $1; }
-    | structs                   { $$ = $1; }
+topLevelStmt:
+    fnDef                      { $$ = $fnDef; }
+    | exprStmt                 { $$ = $exprStmt; }
+    | enums                     { $$ = $enums; }
+    | structs                   { $$ = $structs; }
 ;
 
-top_level_stmts:
+topLevelStmts:
     /* empty */                 { $$ = null(ASTNode*); }
-    | top_level_stmt top_level_stmts
+    | topLevelStmt topLevelStmts[anotherStmt]
     {
-        if (!$1) $$ = $2;
-        else if (!$2) $$ = $1;
-        else $$ = newSeq($1, $2);
+        if (!$topLevelStmt) $$ = $anotherStmt;
+        else if (!$anotherStmt) $$ = $topLevelStmt;
+        else $$ = newSeq($topLevelStmt, $anotherStmt);
     }
 ;
 
-expr_stmt:
-    assignment SEMICOLON        { $$ = $1; }
-    | block                     { $$ = $1; }
-    | return_stmt SEMICOLON     { $$ = $1; }
+exprStmt:
+    assignment SEMICOLON        { $$ = $assignment; }
+    | block                     { $$ = $block; }
+    | return_stmt SEMICOLON     { $$ = $return_stmt; }
     | LEX_ERROR SEMICOLON       { scanner.lexTakeErr(); $$ = null(ASTNode*); }
     | LEX_ERROR                 { scanner.lexTakeErr(); $$ = null(ASTNode*); }
-    | ifStmt                    { $$ = $1; }
-    | for_stmt                  { $$ = $1; }
-    | while_stmt                { $$ = $1; }
-    | CONTINUE opt_semi         { $$ = newCont(@1); }
-    | BREAK opt_semi            { $$ = newBreak(@1); }
-    | assign_expr SEMICOLON     { $$ = $1; }
-    | standAloneExpr SEMICOLON  { $$ = $1; }
+    | ifStmt                    { $$ = $ifStmt; }
+    | for_stmt                  { $$ = $for_stmt; }
+    | while_stmt                { $$ = $while_stmt; }
+    | CONTINUE opt_semi         { $$ = newCont(@$); }
+    | BREAK opt_semi            { $$ = newBreak(@$); }
+    | assign_expr SEMICOLON     { $$ = $assign_expr; }
+    | standAloneExpr SEMICOLON  { $$ = $standAloneExpr; }
 ;
 
 opt_semi: /*empty*/
@@ -123,84 +142,80 @@ opt_semi: /*empty*/
 
 import_list:
     /* empty */                 { $$ = null(ASTNode*); }
-    | import_stmt import_list
+    | import_stmt import_list[anotherImports]
       {
-          if (!$2) $$ = $1;
-          else $$ = newSeq($1, $2);
+          if (!$anotherImports) $$ = $import_stmt;
+          else $$ = newSeq($import_stmt, $anotherImports);
       }    
 ;
 
 expr_stmts:
     /* empty */                 { $$ = null(ASTNode*); }
-    | expr_stmt expr_stmts
+    | exprStmt expr_stmts[anotherStmt]
     {
-        if (!$1) $$ = $2;
-        else if (!$2) $$ = $1;
-        else $$ = newSeq($1, $2);
+        if (!$exprStmt) $$ = $anotherStmt;
+        else if (!$anotherStmt) $$ = $exprStmt;
+        else $$ = newSeq($exprStmt, $anotherStmt);
     }
 ;
 
 import_stmt:
     IMPORT STRING_LITERAL
       {
-          $$ = newImport($2->literal.raw, @1 + @2);
+          $$ = newImport($STRING_LITERAL->literal.raw, @$);
       }
 ;
 
 block:
-    LBRACE expr_stmts RBRACE    { $$ = $2; }
+    LBRACE expr_stmts RBRACE    { $$ = $expr_stmts; }
 ;
 
 ifStmt:
-      IF LPAREN expr RPAREN expr_stmt %prec LOWER_THAN_ELSE
-        { $$ = newIf($3, $5, NULL, @1 + @3); }
-    | IF LPAREN expr RPAREN expr_stmt ELSE expr_stmt
-        { $$ = newIf($3, $5, $7, @1 + @5); }
-    
-    | IF expr body %prec LOWER_THAN_ELSE
-        { $$ = newIf($2, $3, NULL, @1 + @3); }
-    | IF expr body ELSE expr_stmt
-        { $$ = newIf($2, $3, $5, @1 + @5); }
-
+      IF LPAREN expr RPAREN exprStmt %prec LOWER_THAN_ELSE
+        { $$ = newIf($expr, $exprStmt, NULL, @$); }
+    | IF LPAREN expr RPAREN exprStmt[then] ELSE exprStmt[else_branch]
+        { $$ = newIf($expr, $then, $else_branch, @$); }
 ;
 
-recursive_type:
+types:
     DATATYPES {
-        $$ = new SA::Type($1, null(SA::Type*)); 
+        $$ = new SA::Type($DATATYPES, null(SA::Type*)); 
     }
     | IDENTIFIER {
-        $$ = new SA::Type(new std::string($1->var), null(SA::Type*));
-        ast_free($1);
+        $$ = new SA::Type(new std::string($IDENTIFIER->var), null(SA::Type*));
+        ast_free($IDENTIFIER);
     }
-    | recursive_type LSQUARE opt_list_size RSQUARE {
-        $$ = new SA::Type(LIST, $1);
-        $$->size = $3; 
+    | types[innerType] LSQUARE optLsSize RSQUARE {
+        $$ = new SA::Type(LIST, $innerType);
+        $$->size = $optLsSize; 
     }
-    | recursive_type AMP %prec AMP {
-        if (pointerDepth($1) >= 3) {
-            panic(@2, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
+    | types[innerType] AMP %prec AMP {
+        if (pointerDepth($innerType) >= 3) {
+            panic(@AMP, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
             $$ = (SA::Type *)nullptr;
         } else {
-            $$ = new SA::Type(PTR, $1);
+            $$ = new SA::Type(PTR, $innerType);
         }
     }
-    | recursive_type AND %prec AMP {
-        if (pointerDepth($1) + 2 > 3) {
-            panic(@2, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
+    | types[innerType] AND %prec AMP {
+        if (pointerDepth($innerType) + 2 > 3) {
+            panic(@AND, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
             $$ = (SA::Type *)nullptr;
         } else if (!nonStaticType) {
-            panic(@2, PARSE_SYNTAX,
+            panic(@AND, PARSE_SYNTAX,
                   "more than one-depth ptr is not allowed with non-static mode");
             $$ = (SA::Type *)nullptr;
         } else {
-            SA::Type* firstPtr = new SA::Type(PTR, $1);
+            SA::Type* firstPtr = new SA::Type(PTR, $innerType);
             $$ = new SA::Type(PTR, firstPtr);
         }
     }
 ;
 
+%%
 
-body:
-    COLON expr_stmt { $$ = $2; }
-    | block           { $$ = $1; }
-;
+void yy::Parser::error(const yy::Parser::location_type& location,
+                       const std::string& message)
+{
+    panic(location, PARSE_SYNTAX, message.c_str());
+}

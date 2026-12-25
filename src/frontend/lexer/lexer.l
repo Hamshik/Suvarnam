@@ -1,5 +1,8 @@
-%filenames Scanner
-%baseclass-preinclude "frontend/parser/Parser.h"
+%option c++ yyclass="Scanner" noyywrap nodefault
+%{
+#include "frontend/lexer/Scanner.h"
+#define YY_USER_ACTION do { beginToken(); finishTokenText(); } while (false);
+%}
 
 %x COMMENT3
 
@@ -10,9 +13,9 @@
 
 "'''"                        {
     setOpenDelimPos(loc);
-    begin(StartCondition_::COMMENT3);
+    BEGIN(COMMENT3);
 }
-<COMMENT3>"'''"               { begin(StartCondition_::INITIAL); }
+<COMMENT3>"'''"               { BEGIN(INITIAL); }
 <COMMENT3>\n                  { /* skip */ }
 <COMMENT3>.                   { /* skip */ }
 <COMMENT3><<EOF>>             {
@@ -27,8 +30,8 @@
 "''".*                       { /* skip single-line comments */ }
 
 \"([^"\\\n]|\\.)*\"          {
-    const char *inner = matched().c_str() + 1;
-    size_t inner_len = length() - 2;
+    const char *inner = YYText() + 1;
+    size_t inner_len = YYLeng() - 2;
     size_t out_len = 0;
     int err_i = -1;
     const char *err_msg = NULL;
@@ -46,17 +49,17 @@
             LEX_INVALID_ESCAPE,
             err_msg);
         lexMarkErr();
-        return Parser::LEX_ERROR;
+        return Tokens::LEX_ERROR;
     }
 
     VAL(node, newStr(s, tokenLoc()));
     free(s);
-    return Parser::STRING_LITERAL;
+    return Tokens::STRING_LITERAL;
 }
 
 \'([^\'\\\n]|\\.)+\'         {
-    const char *inner = matched().c_str() + 1;
-    size_t inner_len = length() - 2;
+    const char *inner = YYText() + 1;
+    size_t inner_len = YYLeng() - 2;
     size_t out_len = 0;
     int err_i = -1;
     const char *err_msg = NULL;
@@ -75,96 +78,96 @@
             err_msg ? err_msg : "invalid character literal");
         free(s);
         lexMarkErr();
-        return Parser::LEX_ERROR;
+        return Tokens::LEX_ERROR;
     }
 
     VAL(node, newChar(s, out_len, tokenLoc()));
     free(s);
-    return Parser::CHAR_LITERAL;
+    return Tokens::CHAR_LITERAL;
 }
 
 #[a-zA-Z_][a-zA-Z0-9_]*     {
-    const SA::Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
+    const SA::Keyword *keyword = Scanner::findKeyword(YYText(), YYLeng());
     if (keyword && keyword->kind == SA::KEYWORD) return keyword->token;
     panic(*loc, LEX_UNKNOWN_CHAR, "unknown directive");
     lexMarkErr();
-    return Parser::LEX_ERROR;
+    return Tokens::LEX_ERROR;
 }
 
 [0-9]+(\.[0-9]+)? {
-    VAL(node, newNum(matched().c_str(), UNKNOWN, tokenLoc()));
-    return Parser::NUMBER;
+    VAL(node, newNum(YYText(), UNKNOWN, tokenLoc()));
+    return Tokens::NUMBER;
 }
 
 \.[0-9]+ {
-    char* buffer = (char*)calloc(1, length() + 2);
-    snprintf(buffer, length() + 2, "0%s", matched().c_str());
+    char* buffer = (char*)calloc(1, YYLeng() + 2);
+    snprintf(buffer, YYLeng() + 2, "0%s", YYText());
     VAL(node, newNum(buffer, UNKNOWN, tokenLoc()));
     free(buffer);
-    return Parser::NUMBER;
+    return Tokens::NUMBER;
 }
 
-","                 { return Parser::COMMA; }
-"?"                 { return Parser::QUESTION; }
-"."                 { return Parser::DOT; }
-"++"                { return Parser::INC; }
-"--->"              { return Parser::TRIPLE_DEREF_ARROW; }
-"-->"               { return Parser::DOUBLE_DEREF_ARROW; }
-"->"                { return Parser::ARROW; }
-"--"                { return Parser::DEC; }
-":"                 { return Parser::COLON; }
-"::"                { return Parser::SCOPE; }
-"+"                 { return Parser::PLUS; }
-"-"                 { return Parser::MINUS; }
-"*"                 { return Parser::STAR; }
-"/"                 { return Parser::SLASH; }
-"%"                 { return Parser::MOD; }
-"^^"                { return Parser::POWER; }
-"["                 { return Parser::LSQUARE; }
-"]"                 { return Parser::RSQUARE;}
-"("                 { return Parser::LPAREN;}
-")"                 { return Parser::RPAREN;}
-"="                 { return Parser::ASSIGN; }
-"+="                { return Parser::PLUS_ASSIGN; }
-"-="                { return Parser::MINUS_ASSIGN; }
-"*="                { return Parser::STAR_ASSIGN; }
-"/="                { return Parser::SLASH_ASSIGN; }
-"%="                { return Parser::MOD_ASSIGN; }
-"^^="               { return Parser::POWER_ASSIGN; }
-";"                 { return Parser::SEMICOLON; }
-">>"                { return Parser::RSHIFT; }
-"<<"                { return Parser::LSHIFT; }
-"<<="               { return Parser::LSHIFT_ASSIGN; }
-">>="               { return Parser::RSHIFT_ASSIGN; }
-"&&"                { return Parser::AND; }
-"||"                { return Parser::OR; }
-"!"                 { return Parser::NOT; }
-"&"                 { return Parser::AMP; }
-"|"                 { return Parser::PIPE; }
-"^"                 { return Parser::BITXOR; }
-"~"                 { return Parser::BITNOT; }
-"=="                { return Parser::EQ; }
-"!="                { return Parser::NEQ; }
-"<="                { return Parser::LE; }
-">="                { return Parser::GE; }
-"<"                 { return Parser::LT; }
-">"                 { return Parser::GT; }
-"{"                 { setOpenDelimPos(loc); return Parser::LBRACE; }
-"}"                 { popOpenDelimPos(); return Parser::RBRACE; }
-".."                { return Parser::DOT_DOT; }
-"..."               { return Parser::ELLIPSIS; }
+","                 { return Tokens::COMMA; }
+"?"                 { return Tokens::QUESTION; }
+"."                 { return Tokens::DOT; }
+"++"                { return Tokens::INC; }
+"--->"              { return Tokens::TRIPLE_DEREF_ARROW; }
+"-->"               { return Tokens::DOUBLE_DEREF_ARROW; }
+"->"                { return Tokens::ARROW; }
+"--"                { return Tokens::DEC; }
+":"                 { return Tokens::COLON; }
+"::"                { return Tokens::SCOPE; }
+"+"                 { return Tokens::PLUS; }
+"-"                 { return Tokens::MINUS; }
+"*"                 { return Tokens::STAR; }
+"/"                 { return Tokens::SLASH; }
+"%"                 { return Tokens::MOD; }
+"^^"                { return Tokens::POWER; }
+"["                 { return Tokens::LSQUARE; }
+"]"                 { return Tokens::RSQUARE;}
+"("                 { return Tokens::LPAREN;}
+")"                 { return Tokens::RPAREN;}
+"="                 { return Tokens::ASSIGN; }
+"+="                { return Tokens::PLUS_ASSIGN; }
+"-="                { return Tokens::MINUS_ASSIGN; }
+"*="                { return Tokens::STAR_ASSIGN; }
+"/="                { return Tokens::SLASH_ASSIGN; }
+"%="                { return Tokens::MOD_ASSIGN; }
+"^^="               { return Tokens::POWER_ASSIGN; }
+";"                 { return Tokens::SEMICOLON; }
+">>"                { return Tokens::RSHIFT; }
+"<<"                { return Tokens::LSHIFT; }
+"<<="               { return Tokens::LSHIFT_ASSIGN; }
+">>="               { return Tokens::RSHIFT_ASSIGN; }
+"&&"                { return Tokens::AND; }
+"||"                { return Tokens::OR; }
+"!"                 { return Tokens::NOT; }
+"&"                 { return Tokens::AMP; }
+"|"                 { return Tokens::PIPE; }
+"^"                 { return Tokens::BITXOR; }
+"~"                 { return Tokens::BITNOT; }
+"=="                { return Tokens::EQ; }
+"!="                { return Tokens::NEQ; }
+"<="                { return Tokens::LE; }
+">="                { return Tokens::GE; }
+"<"                 { return Tokens::LT; }
+">"                 { return Tokens::GT; }
+"{"                 { setOpenDelimPos(loc); return Tokens::LBRACE; }
+"}"                 { popOpenDelimPos(); return Tokens::RBRACE; }
+".."                { return Tokens::DOT_DOT; }
+"..."               { return Tokens::ELLIPSIS; }
 
 [@a-zA-Z_][a-zA-Z0-9_]*|[a-zA-Z_] {
-    const SA::Keyword *keyword = Scanner::findKeyword(matched().c_str(), length());
+    const SA::Keyword *keyword = Scanner::findKeyword(YYText(), YYLeng());
     if (keyword) {
         if (keyword->kind == SA::KEYWORD) {
-            if(keyword->token == Parser::IDENTIFIER){
-                VAL(node, newVar(matched().c_str(), UNKNOWN, tokenLoc()));
-                return Parser::IDENTIFIER;
+            if(keyword->token == Tokens::IDENTIFIER){
+                VAL(node, newVar(YYText(), UNKNOWN, tokenLoc()));
+                return Tokens::IDENTIFIER;
             }
-            if (keyword->token == Parser::NULL_LITERAL) {
+            if (keyword->token == Tokens::NULL_LITERAL) {
                 VAL(node, newNull(tokenLoc()));
-                return Parser::NULL_LITERAL;
+                return Tokens::NULL_LITERAL;
             }
             return keyword->token;
         }
@@ -175,26 +178,26 @@
         VAL(node, newBool(keyword->bool_value, tokenLoc()));
         return keyword->token;
     }
-    VAL(node, newVar(matched().c_str(), UNKNOWN, tokenLoc()));
-    return Parser::IDENTIFIER;
+    VAL(node, newVar(YYText(), UNKNOWN, tokenLoc()));
+    return Tokens::IDENTIFIER;
 }
 
 .                   {
-    if (matched()[0] == '\'' || matched()[0] == '"') {
+    if (YYText()[0] == '\'' || YYText()[0] == '"') {
         panic(*loc, PARSE_SYNTAX, "unclosed quotation mark");
         lexMarkErr();
-        return Parser::LEX_ERROR;
+        return Tokens::LEX_ERROR;
     }
-    unsigned char b0 = static_cast<unsigned char>(matched()[0]);
+    unsigned char b0 = static_cast<unsigned char>(YYText()[0]);
     char detail[32];
     snprintf(detail, sizeof(detail), "0x%02X", b0);
     panic(*loc, LEX_UNKNOWN_CHAR, detail);
     lexMarkErr();
-    return Parser::LEX_ERROR;
+    return Tokens::LEX_ERROR;
 }
 
 <<EOF>>             {
-    if (braceDepth > 0) {
+    if (!openDelimPos.empty()) {
         panic(*loc, PARSE_UNCLOSED_BRACE, NULL);
         lexMarkErr();
     }

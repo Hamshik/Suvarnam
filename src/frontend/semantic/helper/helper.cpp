@@ -5,8 +5,8 @@
 #include "utils/colors.h"
 #include "utils/error_handler/error.h"
 #include <stdio.h>
-#include "Scanner.h"
-#include "Parser.h"
+#include "frontend/lexer/Scanner.h"
+#include "frontend/parser/Parser.h"
 
 extern File *file;
 

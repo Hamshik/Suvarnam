@@ -1,4 +1,4 @@
-#include "Scanner.h"
+#include "frontend/lexer/Scanner.h"
 #include <stdint.h>
 
 extern bool isError;

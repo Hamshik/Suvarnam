@@ -2,9 +2,11 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string_view>
+#include <unordered_map>
 
 #include "shared/enums.h"
-#include "Parser.h"
+#include "frontend/parser/Parser.h"
 
 /*
  * The language keyword registry.  Keep this as the single source of truth for
@@ -27,14 +29,14 @@ struct Keyword {
     bool bool_value;
 };
 
-typedef Parser Tokens;
+typedef Parser::token Tokens;
 
 #define TOKEN_KEYWORD(word, token_name) \
     { word, { word, KEYWORD, token_name, UNKNOWN, false } }
 #define TYPE_KEYWORD(word, type_name) \
-    { word, { word, DATATYPE, Parser::DATATYPES, type_name, false } }
+    { word, { word, DATATYPE, Tokens::DATATYPES, type_name, false } }
 #define BOOL_KEYWORD(word, value) \
-    { word, { word, SA::BOOL_LITERAL, Parser::BOOL_LITERAL, UNKNOWN, value } }
+    { word, { word, SA::BOOL_LITERAL, Tokens::BOOL_LITERAL, UNKNOWN, value } }
 
 static const std::unordered_map<std::string_view, Keyword> keywords = {
     TOKEN_KEYWORD("import", Tokens::IMPORT),
@@ -78,6 +80,7 @@ static const std::unordered_map<std::string_view, Keyword> keywords = {
     BOOL_KEYWORD("true", true),
     BOOL_KEYWORD("false", false),
     TOKEN_KEYWORD("mut", Tokens::MUT),
+    TOKEN_KEYWORD("var", Tokens::MUT),
     TOKEN_KEYWORD("fn", Tokens::FN),
     TOKEN_KEYWORD("ret", Tokens::RETURN),
     TOKEN_KEYWORD("return", Tokens::RETURN),

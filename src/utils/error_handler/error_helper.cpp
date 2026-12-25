@@ -7,7 +7,7 @@
 #include <string>
 #include <wchar.h>
 
-#include "Scanner.h"
+#include "frontend/lexer/Scanner.h"
 #include "frontend/lexer/keywords.h"
 #include "middle-end/SymbolTable/SymbolTableInternal.hpp"
 #include "utils/colors.h"

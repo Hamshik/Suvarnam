@@ -8,6 +8,10 @@
 #include "shared/structs.h"
 #include "ast/ast.h"
 
+#ifndef null
+#define null(ty) static_cast<ty>(nullptr)
+#endif
+
 extern bool emitDesugaredSource;
 
 #endif

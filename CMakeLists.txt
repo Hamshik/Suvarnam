@@ -25,47 +25,46 @@ message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "Using LLVMConfig.cmake from: ${LLVM_DIR}")
 
 # 3. Locate Tools
-find_program(BISONCXX_EXECUTABLE bisonc++ REQUIRED)
-find_program(FLEXCXX_EXECUTABLE flexc++ REQUIRED)
+find_package(BISON 3.8 REQUIRED)
+find_package(FLEX 2.6 REQUIRED)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 # ==============================================================================
-# 4. Generate BisonC++ Parser
+# 4. Generate the GNU Bison parser
 # ==============================================================================
-set(PARSER_CC   "${CMAKE_CURRENT_BINARY_DIR}/parse.cc")
-set(PARSER_BASE "${CMAKE_CURRENT_BINARY_DIR}/Parserbase.h")
+set(PARSER_GRAMMAR "${CMAKE_CURRENT_BINARY_DIR}/parser.generated.yy")
+set(PARSER_CC "${CMAKE_CURRENT_BINARY_DIR}/ParserGenerated.cpp")
+set(PARSER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ParserGenerated.h")
 
-file(GLOB GRAMMAR_FILES
+file(GLOB GRAMMAR_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/parser.yy"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/*.ly"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/rules/*.inc"
 )
 
 add_custom_command(
-    OUTPUT "${PARSER_CC}" "${PARSER_BASE}"
-    COMMAND bash -e "${CMAKE_CURRENT_SOURCE_DIR}/setup_link.sh"
-    COMMAND "${BISONCXX_EXECUTABLE}" --debug
-        --parsefun-source=parse.cc
-        --baseclass-header=Parserbase.h
-        parser.yy
-    DEPENDS
-        ${GRAMMAR_FILES}
-    COMMENT "Running bisonc++"
+    OUTPUT "${PARSER_GRAMMAR}"
+    COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/assemble_bison_grammar.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/parser.yy"
+        "${PARSER_GRAMMAR}"
+    DEPENDS ${GRAMMAR_FILES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/assemble_bison_grammar.py"
+    COMMENT "Assembling modular Bison grammar"
+    VERBATIM
+)
+
+BISON_TARGET(SuvarnamParser "${PARSER_GRAMMAR}" "${PARSER_CC}"
+    DEFINES_FILE "${PARSER_HEADER}"
 )
 
 # ==============================================================================
-# 5. Generate FlexC++ Lexer
+# 5. Generate the GNU Flex lexer
 # ==============================================================================
-set(SCANNER_CC   "${CMAKE_CURRENT_BINARY_DIR}/Scanner.cc")
-set(SCANNER_BASE "${CMAKE_CURRENT_BINARY_DIR}/Scannerbase.h")
-
-add_custom_command(
-    OUTPUT "${SCANNER_CC}" "${SCANNER_BASE}"
-    COMMAND "${FLEXCXX_EXECUTABLE}" --filenames=Scanner
-        --lex-source="Scanner.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/lexer/lexer.l"
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/lexer/lexer.l"
-    COMMENT "Running flexc++"
+FLEX_TARGET(SuvarnamLexer
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/lexer/lexer.l"
+    "${CMAKE_CURRENT_BINARY_DIR}/ScannerGenerated.cpp"
 )
+ADD_FLEX_BISON_DEPENDENCY(SuvarnamLexer SuvarnamParser)
 
 # ==============================================================================
 # 6. Define Executable
@@ -78,8 +77,8 @@ list(REMOVE_ITEM ALL_SOURCES)
 
 add_executable(suvarnam
     ${ALL_SOURCES}
-    "${PARSER_CC}"
-    "${SCANNER_CC}"
+    ${BISON_SuvarnamParser_OUTPUTS}
+    ${FLEX_SuvarnamLexer_OUTPUTS}
 )
 
 # ==============================================================================
@@ -87,8 +86,6 @@ add_executable(suvarnam
 # ==============================================================================
 target_include_directories(suvarnam PRIVATE
     include
-    src/frontend/parser        # ← your hand-written Parser.h / Parser.ih
-    src/frontend/lexer         # ← your hand-written Scanner.h / Scanner.ih
     ${CMAKE_CURRENT_BINARY_DIR}
     include/backend
     include/middle-end
@@ -96,6 +93,7 @@ target_include_directories(suvarnam PRIVATE
 )
 
 target_include_directories(suvarnam SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
+target_include_directories(suvarnam PRIVATE ${FLEX_INCLUDE_DIRS})
 target_compile_definitions(suvarnam PRIVATE ${LLVM_DEFINITIONS})
 
 # 9. Map LLVM Components
