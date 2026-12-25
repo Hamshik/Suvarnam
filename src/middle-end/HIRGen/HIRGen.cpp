@@ -271,17 +271,10 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
     return;
 
   std::vector<HIRNode *> initStmts;
-  HIRNode *mainFn = nullptr;
 
   for (HIRNode *stmt : *module->blockStmts) {
     if (!stmt)
       continue;
-
-    if (stmt->kind == AST_FN && stmt->fn.name &&
-        strcmp(stmt->fn.name, "main") == 0) {
-      mainFn = stmt;
-      continue;
-    }
 
     if (stmt->kind != AST_ASSIGN || !stmt->isglobal || !stmt->assign.isDec)
       continue;
@@ -341,34 +334,27 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
     pendingGlobalInits.clear();
   }
 
-  if (initStmts.empty())
+  if (initStmts.empty() || !sharedGlobalInit || !sharedGlobalInit->fn.body)
     return;
-
-  auto *globalInit = new HIRNode(ASTKind::AST_FN);
-  globalInit->fn.name = strdup("globalInit");
-  globalInit->fn.params = new std::vector<SA::Param *>();
-  globalInit->fn.body = new std::vector<HIRNode *>(std::move(initStmts));
-  globalInit->fn.paramCount = 0;
-  globalInit->fn.isInternal = true;
-  globalInit->type = new SA::Type(VOID, nullptr);
-  globalInit->loc = module->loc;
-
-  module->blockStmts->insert(module->blockStmts->begin(), globalInit);
-
-  if (mainFn) {
-    if (!mainFn->fn.body)
-      mainFn->fn.body = new std::vector<HIRNode *>();
-    HIRNode *initCall =
-        createCall("globalInit", new std::vector<HIRNode *>(),
-                   new SA::Type(VOID, nullptr));
-    initCall->loc = mainFn->loc;
-    mainFn->fn.body->insert(mainFn->fn.body->begin(), initCall);
-  }
+  sharedGlobalInit->fn.body->insert(sharedGlobalInit->fn.body->end(),
+                                    initStmts.begin(), initStmts.end());
 }
 
 HIRNode *HIRGenerator::generateModule(ASTNode *node) {
-  std::vector<HIRNode *> savedPendingInits = std::move(pendingGlobalInits);
-  pendingGlobalInits.clear();
+  const bool isRootModule = moduleGenerationDepth == 0;
+  if (isRootModule) {
+    sharedGlobalInit = new HIRNode(ASTKind::AST_FN);
+    sharedGlobalInit->fn.name = strdup("globalInit");
+    sharedGlobalInit->fn.params = new std::vector<SA::Param *>();
+    sharedGlobalInit->fn.body = new std::vector<HIRNode *>();
+    sharedGlobalInit->fn.paramCount = 0;
+    sharedGlobalInit->fn.isInternal = true;
+    sharedGlobalInit->type = new SA::Type(VOID, nullptr);
+    if (node)
+      sharedGlobalInit->loc = node->loc;
+  }
+
+  ++moduleGenerationDepth;
 
   HIRNode *lowered = generate(node);
   HIRNode *module = lowered;
@@ -382,6 +368,25 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   }
 
   classifyGlobals(module);
-  pendingGlobalInits = std::move(savedPendingInits);
+
+  --moduleGenerationDepth;
+  if (isRootModule && sharedGlobalInit && sharedGlobalInit->fn.body &&
+      !sharedGlobalInit->fn.body->empty()) {
+    module->blockStmts->insert(module->blockStmts->begin(), sharedGlobalInit);
+    for (HIRNode *stmt : *module->blockStmts) {
+      if (!stmt || stmt->kind != AST_FN || !stmt->fn.name ||
+          strcmp(stmt->fn.name, "main") != 0)
+        continue;
+      if (!stmt->fn.body)
+        stmt->fn.body = new std::vector<HIRNode *>();
+      HIRNode *initCall = createCall("globalInit", new std::vector<HIRNode *>(),
+                                     new SA::Type(VOID, nullptr));
+      initCall->loc = stmt->loc;
+      stmt->fn.body->insert(stmt->fn.body->begin(), initCall);
+      break;
+    }
+  }
+  if (isRootModule)
+    sharedGlobalInit = nullptr;
   return module;
 }

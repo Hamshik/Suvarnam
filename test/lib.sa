@@ -1,0 +1,11 @@
+class Value{
+    pub let i32 val;
+    fn new(i32 value)
+        val = value;
+}
+
+enum Enum {
+    ENUMS = new Value(1),
+    ENUMS1 = new Value(2),
+    ENUMS2 = new Value(3)
+}

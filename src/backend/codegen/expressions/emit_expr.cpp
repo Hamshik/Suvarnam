@@ -89,6 +89,34 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
         foundVal = m->getGlobalVariable(varName, true);
     }
 
+    if (!foundVal && semanticSymbols && b.GetInsertBlock()) {
+      Function *currentFn = b.GetInsertBlock()->getParent();
+      const std::string fnName = currentFn->getName().str();
+      const size_t separator = fnName.rfind("::");
+      llvm::Value *selfStorage = locals.lookup("self");
+      if (separator != std::string::npos && selfStorage) {
+        const std::string owner = fnName.substr(0, separator);
+        const Fields *field = semanticSymbols->structField(owner, varName);
+        if (field) {
+          llvm::Value *selfPtr = selfStorage;
+          if (auto *alloca = llvm::dyn_cast<AllocaInst>(selfStorage))
+            selfPtr = b.CreateLoad(alloca->getAllocatedType(), alloca,
+                                   "self.object");
+          auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
+              irType(new SA::Type(new std::string(owner), nullptr)));
+          if (structType && selfPtr && selfPtr->getType()->isPointerTy() &&
+              field->index < structType->getNumElements()) {
+            auto *fieldPtr = b.CreateStructGEP(
+                structType, selfPtr, static_cast<unsigned>(field->index),
+                field->name + ".ptr");
+            llvm::Type *fieldType = irType(field->type);
+            if (fieldType)
+              return b.CreateLoad(fieldType, fieldPtr, field->name + ".field");
+          }
+        }
+      }
+    }
+
     if (foundVal) {
       llvm::Type *valueType = n->type ? irType(n->type) : nullptr;
 
@@ -195,19 +223,26 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
           b.CreateExtractValue(target, 1, "list.length"),
           llvm::Type::getInt32Ty(ctx), "list.size");
     }
-    if (!target || !target->getType()->isStructTy())
+    if (!target)
       return nullptr;
-    auto *structType = llvm::cast<llvm::StructType>(target->getType());
+
+    SA::Type *objectType = memberTarget ? memberTarget->type : nullptr;
+    if (objectType && objectType->kind == SA::PRIMITIVE &&
+        objectType->base == PTR)
+      objectType = objectType->inner;
+    auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
+        objectType ? irType(objectType) : target->getType());
+    if (!structType || structType->isOpaque())
+      return nullptr;
+
     size_t fieldIndex = n->memberAccess.index;
-    if (semanticSymbols && memberTarget && memberTarget->type &&
-        memberTarget->type->kind == SA::USER_DEFINED &&
-        memberTarget->type->objType) {
-      const Fields *field =
-          semanticSymbols->structField(*memberTarget->type->objType,
-                                       n->memberAccess.name);
+    if (semanticSymbols && objectType &&
+        objectType->kind == SA::USER_DEFINED && objectType->objType) {
+      const Fields *field = semanticSymbols->structField(
+          *objectType->objType, n->memberAccess.name);
       if (!field) {
         fprintf(stderr, "Codegen Error: Struct '%s' has no field '%s'\n",
-                memberTarget->type->objType->c_str(),
+                objectType->objType->c_str(),
                 n->memberAccess.name.c_str());
         return nullptr;
       }
@@ -215,6 +250,18 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     }
     if (fieldIndex >= structType->getNumElements())
       return nullptr;
+
+    if (memberTarget && memberTarget->type &&
+        memberTarget->type->kind == SA::PRIMITIVE &&
+        memberTarget->type->base == PTR) {
+      auto *fieldPtr = b.CreateStructGEP(
+          structType, target, static_cast<unsigned>(fieldIndex),
+          n->memberAccess.name + ".ptr");
+      llvm::Type *fieldType = irType(n->type);
+      return fieldType ? b.CreateLoad(fieldType, fieldPtr,
+                                      n->memberAccess.name + ".field")
+                       : nullptr;
+    }
     return b.CreateExtractValue(
         target, static_cast<unsigned>(fieldIndex),
         n->memberAccess.name + ".field");

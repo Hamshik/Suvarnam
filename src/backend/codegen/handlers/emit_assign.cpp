@@ -1,6 +1,9 @@
 #include "codegen/codegen.hpp"
 #include <llvm/IR/Instructions.h>
 #include "semantic/semantic.hpp"
+#include <functional>
+
+extern SemanticSymTable *semanticSymbols;
 
 llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
                                            Codegen::Scope &locals) {
@@ -29,11 +32,31 @@ llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
   if (!targetPtr)
     return nullptr;
 
+  SA::Type *objectType = target->type;
+  if (objectType && objectType->kind == SA::PRIMITIVE &&
+      objectType->base == PTR)
+    objectType = objectType->inner;
   auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
-      irType(target->type));
+      irType(objectType));
   if (!structType || structType->isOpaque() ||
       member->memberAccess.index >= structType->getNumElements())
     return nullptr;
+
+  if (target->type && target->type->kind == SA::PRIMITIVE &&
+      target->type->base == PTR) {
+    llvm::Type *pointerType = irType(target->type);
+    if (!targetPtr->getType()->isPointerTy())
+      return nullptr;
+    targetPtr = b.CreateLoad(pointerType, targetPtr, "object.ptr");
+  }
+  if (auto *alloca = llvm::dyn_cast<AllocaInst>(targetPtr)) {
+    if (alloca->getAllocatedType()->isPointerTy())
+      targetPtr = b.CreateLoad(alloca->getAllocatedType(), alloca,
+                               "object.ptr");
+  } else if (auto *global = llvm::dyn_cast<GlobalVariable>(targetPtr)) {
+    if (global->getValueType()->isPointerTy())
+      targetPtr = b.CreateLoad(global->getValueType(), global, "object.ptr");
+  }
 
   return b.CreateStructGEP(
       structType, targetPtr,
@@ -77,12 +100,17 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
    * ----------------------------------------------------------------- */
   else if (lhs->kind == AST_VAR) {
     const char *name = lhs->name ? lhs->name : "tmp_assign";
+    auto isUnknownType = [](const SA::Type *type) {
+      return !type ||
+             (type->kind == SA::PRIMITIVE && type->base == UNKNOWN);
+    };
     SA::Type *valueType = n->type;
-    if (!valueType ||
-        (valueType->kind == SA::PRIMITIVE && valueType->base == UNKNOWN))
+    if (isUnknownType(valueType))
       valueType = lhs->type;
+    if (isUnknownType(valueType) && n->assign.value)
+      valueType = n->assign.value->type;
     llvm::Type *llvmValueType = irType(valueType);
-    if (!llvmValueType)
+    if (n->assign.isDec && !llvmValueType)
       return nullptr;
 
     if (n->assign.isDec) {
@@ -122,6 +150,31 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
     targetPtr = generateListElementPtr(lhs, locals);
   } else if (lhs->kind == AST_MEMBER) {
     targetPtr = generateStructFieldPtr(lhs, locals);
+  }
+
+  if (!targetPtr && lhs->kind == AST_VAR && lhs->name && semanticSymbols &&
+      b.GetInsertBlock()) {
+    Function *currentFn = b.GetInsertBlock()->getParent();
+    const std::string fnName = currentFn->getName().str();
+    const size_t separator = fnName.rfind("::");
+    llvm::Value *selfStorage = locals.lookup("self");
+    if (separator != std::string::npos && selfStorage) {
+      const std::string owner = fnName.substr(0, separator);
+      const Fields *field = semanticSymbols->structField(owner, lhs->name);
+      if (field) {
+        llvm::Value *selfPtr = selfStorage;
+        if (auto *alloca = llvm::dyn_cast<AllocaInst>(selfStorage))
+          selfPtr = b.CreateLoad(alloca->getAllocatedType(), alloca,
+                                 "self.object");
+        auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
+            irType(new SA::Type(new std::string(owner), nullptr)));
+        if (structType && selfPtr && selfPtr->getType()->isPointerTy() &&
+            field->index < structType->getNumElements())
+          targetPtr = b.CreateStructGEP(
+              structType, selfPtr, static_cast<unsigned>(field->index),
+              field->name + ".ptr");
+      }
+    }
   }
 
   if (!targetPtr) {
@@ -241,6 +294,69 @@ void IRGen::emitGlobVar(HIRNode *n) {
       if (stmt->isDynamic)
         global->setAlignment(llvm::Align(16));
     }
+  }
+
+  // Hoisted imported initializers can assign to globals defined in their
+  // source modules. Declare those symbols in this module so LLVM can resolve
+  // the references when the generated modules are linked together.
+  std::function<void(HIRNode *)> declareInitGlobals = [&](HIRNode *node) {
+    if (!node)
+      return;
+    if (node->kind == AST_VAR && node->isglobal && node->name) {
+      const std::string name = node->name;
+      if (!name.empty() && !mod.getGlobalVariable(name, true)) {
+        SA::Type *valueType = node->type;
+        llvm::Type *storageType = irType(valueType);
+        if (storageType)
+          new GlobalVariable(mod, storageType, false,
+                             GlobalValue::ExternalLinkage, nullptr, name);
+      }
+    }
+
+    switch (node->kind) {
+    case AST_BLOCK:
+      if (node->blockStmts)
+        for (HIRNode *child : *node->blockStmts)
+          declareInitGlobals(child);
+      break;
+    case AST_FN:
+      if (node->fn.body)
+        for (HIRNode *child : *node->fn.body)
+          declareInitGlobals(child);
+      break;
+    case AST_ASSIGN:
+      declareInitGlobals(node->assign.target);
+      declareInitGlobals(node->assign.value);
+      break;
+    case AST_CALL:
+      if (node->call.args)
+        for (HIRNode *child : *node->call.args)
+          declareInitGlobals(child);
+      break;
+    case AST_UNOP:
+      declareInitGlobals(node->binary.left);
+      break;
+    case AST_BINOP:
+      declareInitGlobals(node->binary.left);
+      declareInitGlobals(node->binary.right);
+      break;
+    case AST_MEMBER:
+      declareInitGlobals(node->memberAccess.target);
+      break;
+    case AST_INDEX:
+      declareInitGlobals(node->index.target);
+      if (node->index.idx)
+        for (HIRNode *child : *node->index.idx)
+          declareInitGlobals(child);
+      break;
+    default:
+      break;
+    }
+  };
+  for (auto *stmt : *n->blockStmts) {
+    if (stmt && stmt->kind == AST_FN && stmt->fn.name &&
+        std::string(stmt->fn.name) == "globalInit")
+      declareInitGlobals(stmt);
   }
 }
 

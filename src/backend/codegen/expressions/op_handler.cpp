@@ -175,6 +175,12 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
       if (varPtr)
         return varPtr;
 
+      if (operand->isglobal) {
+        fprintf(stderr, "Codegen Error: Undefined global '%s' in address expression\n",
+                varName);
+        return nullptr;
+      }
+
       llvm::Type *valueType = irType(operand->type);
       return valueType ? getOrAddAlloca(varName, valueType, locals) : nullptr;
     }

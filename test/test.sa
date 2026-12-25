@@ -1,15 +1,6 @@
-class Value{
-    pub let i32 val;
-}
-
-enum class Enum {
-    ENUMS(1), ENUMS1(2), ENUMS2(3);
-    pub:
-    mut Value value;
-    fn new(i32 value) { self.value = Value{value} ; }
-}
+import "lib.sa"
 
 fn main() -> i32 {
-    printf("%d %d %d\n", Enum::ENUMS.value.val, Enum::ENUMS1.value.val, Enum::ENUMS2.value.val);
+    printf("%d %d %d\n", Enum::ENUMS->val, Enum::ENUMS1->val, Enum::ENUMS2->val);
     ret 0;
 }

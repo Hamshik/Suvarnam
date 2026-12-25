@@ -74,6 +74,8 @@ llvm::Type *IRGen::irType(DataTypes type) {
   }
   case VOID:
     return llvm::Type::getVoidTy(ctx);
+  case UNKNOWN:
+    return nullptr;
   default:
     fprintf(stderr, "CODEGEN ERROR: Unhandled type\n");
     return nullptr;

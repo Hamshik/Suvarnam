@@ -23,6 +23,8 @@ class HIRGenerator {
   std::unordered_map<std::string, ConstValue> constGlobalVars;
   std::unordered_map<std::string, HIRNode *> nonConstVar;
   std::vector<HIRNode *> pendingGlobalInits;
+  HIRNode *sharedGlobalInit = nullptr;
+  size_t moduleGenerationDepth = 0;
   std::string currSelfClass;
   SA::CompilerContext *ctx;
 
