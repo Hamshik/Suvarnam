@@ -38,7 +38,7 @@ set(PARSER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ParserGenerated.h")
 
 file(GLOB GRAMMAR_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/parser.yy"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/rules/*.inc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/parser/rules/*.y"
 )
 
 add_custom_command(

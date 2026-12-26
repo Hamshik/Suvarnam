@@ -1,15 +1,15 @@
 /* Rule fragment included from parser.yy. */
 
 structs:
-    CLASS IDENTIFIER LBRACE classMembers RBRACE
+    CLASS IDENTIFIER[id] LBRACE classMembers RBRACE
     {
-        $$ = newClass($IDENTIFIER->var, $classMembers, @$);
-        ast_free($IDENTIFIER);
+        $$ = newClass($id->var, $classMembers, @$);
+        ast_free($id);
     }
 ;
 
 classMembers:
-    /* empty */ { $$ = null(ASTNode*); }
+    /* empty */ { $$ = nullptr; }
     | classMember classMembers[remaining_members]
       { $$ = $remaining_members ? newSeq($classMember, $remaining_members) : $classMember; }
 ;
@@ -91,15 +91,15 @@ classDtorPrefix:
 ;
 
 classInit:
-    IDENTIFIER LBRACE classInitFields RBRACE
+    IDENTIFIER[id] LBRACE classInitFields RBRACE
     {
-        $$ = newClassInit($IDENTIFIER->var, $classInitFields, @$);
-        ast_free($IDENTIFIER);
+        $$ = newClassInit($id->var, $classInitFields, @$);
+        ast_free($id);
     }
 ;
 
 classInitFields:
-    /* empty */                         { $$ = null(ASTNode*); }
+    /* empty */                         { $$ = nullptr; }
     | classInitField                { $$ = $classInitField; }
     | classInitFields[fields_so_far] COMMA classInitField
                                         { $$ = newSeq($fields_so_far, $classInitField); }
@@ -107,57 +107,57 @@ classInitFields:
 ;
 
 classInitField:
-    IDENTIFIER COLON expr
+    IDENTIFIER[id] COLON expr
     {
-        $$ = newField(nullptr, $expr, $IDENTIFIER->var, @$);
-        ast_free($IDENTIFIER);
+        $$ = newField(nullptr, $expr, $id->var, @$);
+        ast_free($id);
     }
     | expr                              { $$ = $expr; }
 ;
 
 field:
-    optModifiers LET types IDENTIFIER optFieldVal SEMICOLON
+    optModifiers LET types IDENTIFIER[id] optFieldVal SEMICOLON
     {
-        $$ = newField($types, $optFieldVal, $IDENTIFIER->var, @$);
+        $$ = newField($types, $optFieldVal, $id->var, @$);
         $$->field.isStatic = $optModifiers.isStatic;
         $$->field.access = $optModifiers.access;
         $$->field.hasExplicitAccess = $optModifiers.hasAccess;
-        ast_free($IDENTIFIER);
+        ast_free($id);
     }
-    | optModifiers LET IDENTIFIER ASSIGN expr SEMICOLON
+    | optModifiers LET IDENTIFIER[id] ASSIGN expr SEMICOLON
     {
-        $$ = newField(nullptr, $expr, $IDENTIFIER->var, @$);
+        $$ = newField(nullptr, $expr, $id->var, @$);
         $$->field.isStatic = $optModifiers.isStatic;
         $$->field.access = $optModifiers.access;
         $$->field.hasExplicitAccess = $optModifiers.hasAccess;
-        ast_free($IDENTIFIER);
+        ast_free($id);
     }
-    | optModifiers MUT types IDENTIFIER optFieldVal SEMICOLON
+    | optModifiers MUT types IDENTIFIER[id] optFieldVal SEMICOLON
     {
-        $$ = newField($types, $optFieldVal, $IDENTIFIER->var, @$);
+        $$ = newField($types, $optFieldVal, $id->var, @$);
         $$->field.isStatic = $optModifiers.isStatic;
         $$->field.access = $optModifiers.access;
         $$->field.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
-        ast_free($IDENTIFIER);
+        ast_free($id);
     }
-    | optModifiers MUT IDENTIFIER SEMICOLON
+    | optModifiers MUT IDENTIFIER[id] SEMICOLON
     {
-        $$ = newField(nullptr, nullptr, $IDENTIFIER->var, @$);
+        $$ = newField(nullptr, nullptr, $id->var, @$);
         $$->field.isStatic = $optModifiers.isStatic;
         $$->field.access = $optModifiers.access;
         $$->field.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
-        ast_free($IDENTIFIER);
+        ast_free($id);
     }
-    | optModifiers MUT IDENTIFIER ASSIGN expr SEMICOLON
+    | optModifiers MUT IDENTIFIER[id] ASSIGN expr SEMICOLON
     {
-        $$ = newField(nullptr, $expr, $IDENTIFIER->var, @$);
+        $$ = newField(nullptr, $expr, $id->var, @$);
         $$->field.isStatic = $optModifiers.isStatic;
         $$->field.access = $optModifiers.access;
         $$->field.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
-        ast_free($IDENTIFIER);
+        ast_free($id);
     }
 ;
 
@@ -167,23 +167,23 @@ optModifiers:
 ;
 
 optFieldVal:
-    /* empty */                         { $$ = null(ASTNode*); }
+    /* empty */                         { $$ = nullptr; }
     | ASSIGN expr                       { $$ = $expr; }
 ;
 
 optIdent:
-    /* empty */ { $$ = null(ASTNode *); }
-    | IDENTIFIER { $$ = $IDENTIFIER; }
+    /* empty */ { $$ = nullptr; }
+    | IDENTIFIER[id] { $$ = $id; }
 ;
 
 enums:
-    ENUM IDENTIFIER LBRACE enumIdents RBRACE    { $$ = newEnum($IDENTIFIER, $enumIdents, @$); }
-    | ENUM CLASS IDENTIFIER LBRACE enumClassIdents SEMICOLON classMembers RBRACE 
-        { $$ = newEnum($IDENTIFIER, $enumClassIdents, @$, true, $classMembers); }
+    ENUM IDENTIFIER[id] LBRACE enumIdents RBRACE    { $$ = newEnum($id, $enumIdents, @$); }
+    | ENUM CLASS IDENTIFIER[id] LBRACE enumClassIdents SEMICOLON classMembers RBRACE 
+        { $$ = newEnum($id, $enumClassIdents, @$, true, $classMembers); }
 ;
 
 enumIdent:
-    IDENTIFIER optFieldVal { $$ = newEnumIdent($IDENTIFIER, $optFieldVal, @$); }
+    IDENTIFIER[id] optFieldVal { $$ = newEnumIdent($id, $optFieldVal, @$); }
 ;
 
 enumIdents:
@@ -192,8 +192,8 @@ enumIdents:
 ;
 
 enumClassIdent:
-    IDENTIFIER LPAREN args RPAREN { $$ = newEnumClassIdent($IDENTIFIER, $args, @$); }
-    | IDENTIFIER                  { $$ = newEnumClassIdent($IDENTIFIER, nullptr, @IDENTIFIER); }
+    IDENTIFIER[id] LPAREN args RPAREN { $$ = newEnumClassIdent($id, $args, @$); }
+    | IDENTIFIER[id]                  { $$ = newEnumClassIdent($id, nullptr, @id); }
 ;
 
 enumClassIdents:

@@ -23,6 +23,6 @@ index_stmt:
 ;
 
 optLsSize:
-    /* empty */                 { $$ = static_cast<size_t>(0); } 
+    /* empty */                 { $$ = 0; } 
     | NUMBER                    { $$ = (size_t)SA_parse_u128($NUMBER->literal.raw, NULL); }
 ;

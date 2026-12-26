@@ -80,7 +80,7 @@ static const std::unordered_map<std::string_view, Keyword> keywords = {
     BOOL_KEYWORD("true", true),
     BOOL_KEYWORD("false", false),
     TOKEN_KEYWORD("mut", Tokens::MUT),
-    TOKEN_KEYWORD("var", Tokens::MUT),
+    TOKEN_KEYWORD("var", Tokens::VAR),
     TOKEN_KEYWORD("fn", Tokens::FN),
     TOKEN_KEYWORD("ret", Tokens::RETURN),
     TOKEN_KEYWORD("return", Tokens::RETURN),
