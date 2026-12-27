@@ -8,9 +8,7 @@
 #include "shared/structs.h"
 #include "ast/ast.h"
 
-#ifndef null
-#define null(ty) static_cast<ty>(nullptr)
-#endif
+#define parserErr(dst, loc, msg) (dst) = nullptr; panic((loc), PARSE_SYNTAX, (msg))
 
 extern bool emitDesugaredSource;
 

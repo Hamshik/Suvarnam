@@ -19,6 +19,16 @@ extern bool nonStaticType;
 extern bool emitDesugaredSource;
 
 using Tokens = Parser::token;
+using TokenKind = Parser::symbol_kind_type;
+
+#include <deque>
+#include <string>
+
+struct LexRecord {
+  TokenKind token;
+  std::string lexeme;
+  SA::Location loc;
+};
 
 class Scanner : public yyFlexLexer {
   Parser::semantic_type *val = nullptr;
@@ -27,7 +37,19 @@ class Scanner : public yyFlexLexer {
   std::vector<SA::Location> openDelimPos;
   bool lexErrPending = false;
 
+  std::deque<LexRecord> history_;
+  static constexpr size_t kMaxHistory = 16;
+  int parenDepth_ = 0;
+  int braceDepth_ = 0;
+  int bracketDepth_ = 0;
+
 public:
+  void recordToken(TokenKind token, const std::string &lexeme, const SA::Location &loc);
+  const LexRecord *prevToken(size_t back = 1) const;
+  int parenDepth() const { return parenDepth_; }
+  int braceDepth() const { return braceDepth_; }
+  int bracketDepth() const { return bracketDepth_; }
+
   explicit Scanner(std::istream &in = std::cin, std::ostream &out = std::cout,
                    bool keepCwd = true);
 

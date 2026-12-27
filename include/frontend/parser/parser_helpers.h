@@ -73,4 +73,34 @@ inline Modifiers operator+(Modifiers lhs,
 }
 }
 
+// Sketch in your parser-error / panic helper
+struct SyntaxDiagState {
+    bool active = false;
+    int last_line = -1;
+    int last_col = -1;
+
+    bool shouldEmit(int line) {
+        if (active && line == last_line) {
+            return false;
+        }
+        active = true;
+        last_line = line;
+        return true;
+    }
+
+    void resetLine() {
+        active = false;
+    }
+};
+
+inline bool shouldSuppressCascade(SyntaxDiagState& st, const SA::Location& loc) {
+    if (st.active && loc.firstLn == st.last_line) {
+        return true;
+    }
+    st.active = true;
+    st.last_line = loc.firstLn;
+    st.last_col = loc.firstCol;
+    return false;
+}
+
 #endif

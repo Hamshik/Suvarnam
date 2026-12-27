@@ -1,21 +1,6 @@
 /* Rule fragment included from parser.yy. */
 assignment:
-    /* Explicitly list IDENTIFIER[id] for declarations to prevent shift/reduce ambiguity */
-    LET types IDENTIFIER[id] {
-        panic(@$, SEM_OTHER_ERROR,
-              logfMsg("immutable variable '%s' must be initialized",
-                      $id->var));
-        ast_free($id);
-        $$ = nullptr;
-    }
-    | LET IDENTIFIER[id] {
-        panic(@$, SEM_OTHER_ERROR,
-              logfMsg("immutable variable '%s' must be initialized",
-                      $id->var));
-        ast_free($id);
-        $$ = nullptr;
-    }
-    | VAR types IDENTIFIER[id] {
+    VAR types IDENTIFIER[id] {
         ASTNode* id = $id;
         $$ = newAssign(id, newNull(@$), $types, true, @$, OP_ASSIGN);
         $$->assign.isDec = true;

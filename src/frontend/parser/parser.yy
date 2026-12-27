@@ -4,6 +4,7 @@
 %define api.value.type variant
 %define api.location.type {SA::Location}
 %define parse.error custom
+%define parse.lac full
 %locations
 
 
@@ -45,10 +46,11 @@
 %token <ASTNode*> IDENTIFIER NUMBER STRING_LITERAL BOOL_LITERAL CHAR_LITERAL NULL_LITERAL
 
 %type <OP_kind_t> assign_op
+%type <ASTNode*> for_error while_error if_error
 %type <ASTNode*> topLevelStmts block ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
 %type <ASTNode*> fnDef param param_tail return_stmt optArgs args list_stmt exprStmt topLevelStmt index_stmt fnBlock
 %type <ASTNode*> assign_expr import_list expr assignment program range structs field optFieldVal 
-%type <ASTNode*> enumIdents enumIdent enumClassIdents enumClassIdent enums classInit classInitFields classInitField standAloneExpr classMembers delExpr newExpr classMember optIdent
+%type <ASTNode*> enumIdents enumIdent enumClassIdents enumClassIdent enums classInit classInitFields classInitField classMembers delExpr newExpr classMember optIdent
 %type <bool> isMut
 %type <SA::Modifiers> fnPrefix modifiers optModifiers classCtorPrefix classDtorPrefix
 %type <SA::ParamList> optParams params
@@ -94,6 +96,7 @@
 %include loops.y
 %include assign.y
 %include obj.y
+%include error.y
 
 program:
     import_list topLevelStmts
@@ -134,7 +137,10 @@ exprStmt:
     | CONTINUE opt_semi         { $$ = newCont(@$); }
     | BREAK opt_semi            { $$ = newBreak(@$); }
     | assign_expr SEMICOLON     { $$ = $assign_expr; }
-    | standAloneExpr SEMICOLON  { $$ = $standAloneExpr; }
+    | expr SEMICOLON            { $$ = $expr; }
+    | for_error                 { $$ = $for_error; }
+    | while_error               { $$ = $while_error; }
+    | if_error                  { $$ = $if_error; }
 ;
 
 opt_semi: /*empty*/
@@ -202,10 +208,6 @@ types:
         if (pointerDepth($innerType) + 2 > 3) {
             panic(@AND, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
             $$ = (SA::Type *)nullptr;
-        } else if (!nonStaticType) {
-            panic(@AND, PARSE_SYNTAX,
-                  "more than one-depth ptr is not allowed with non-static mode");
-            $$ = (SA::Type *)nullptr;
         } else {
             SA::Type* firstPtr = new SA::Type(PTR, $innerType);
             $$ = new SA::Type(PTR, firstPtr);
@@ -214,134 +216,3 @@ types:
 ;
 
 %%
-
-static std::string tokenToSymbol(yy::Parser::symbol_kind_type k)
-{
-    using K = yy::Parser::symbol_kind_type;
-
-    switch (k)
-    {
-        case K::S_LPAREN:   return "(";
-        case K::S_RPAREN:   return ")";
-        case K::S_LBRACE:   return "{";
-        case K::S_RBRACE:   return "}";
-        case K::S_LSQUARE:  return "[";
-        case K::S_RSQUARE:  return "]";
-
-        case K::S_COMMA:      return ",";
-        case K::S_SEMICOLON:  return ";";
-        case K::S_COLON:      return ":";
-        case K::S_DOT:        return ".";
-        case K::S_SCOPE:      return "::";
-        case K::S_ARROW:      return "->";
-        case K::S_DOUBLE_DEREF_ARROW: return "=>";
-        case K::S_TRIPLE_DEREF_ARROW: return "==>";
-
-        case K::S_ELLIPSIS: return "...";
-
-        // Keywords
-        case K::S_IF:       return "if";
-        case K::S_FOR:      return "for";
-        case K::S_WHILE:    return "while";
-        case K::S_MUT:      return "mut";
-        case K::S_VAR:      return "var";
-        case K::S_LET:      return "let";
-        case K::S_FN:       return "fn";
-        case K::S_RETURN:   return "return";
-        case K::S_IMPORT:   return "import";
-        case K::S_CLASS:    return "class";
-        case K::S_NEW:      return "new";
-        case K::S_DEL:      return "del";
-
-        case K::S_PUBLIC:    return "public";
-        case K::S_PRIVATE:   return "private";
-        case K::S_PROTECTED: return "protected";
-        case K::S_STATIC:    return "static";
-
-        case K::S_CONTINUE: return "continue";
-        case K::S_BREAK:    return "break";
-        case K::S_ENUM:     return "enum";
-
-        // Literals / identifiers
-        case K::S_IDENTIFIER:     return "<identifier>";
-        case K::S_NUMBER:         return "<number>";
-        case K::S_STRING_LITERAL: return "<string>";
-        case K::S_BOOL_LITERAL:   return "<bool>";
-        case K::S_CHAR_LITERAL:   return "<char>";
-        case K::S_NULL_LITERAL:   return "null";
-
-        // Operators
-        case K::S_ASSIGN:        return "=";
-        case K::S_PLUS_ASSIGN:   return "+=";
-        case K::S_MINUS_ASSIGN:  return "-=";
-        case K::S_STAR_ASSIGN:   return "*=";
-        case K::S_SLASH_ASSIGN:  return "/=";
-        case K::S_MOD_ASSIGN:    return "%=";
-        case K::S_POWER_ASSIGN:  return "^=";
-        case K::S_LSHIFT_ASSIGN: return "<<=";
-        case K::S_RSHIFT_ASSIGN: return ">>=";
-
-        case K::S_PLUS:   return "+";
-        case K::S_MINUS:  return "-";
-        case K::S_STAR:   return "*";
-        case K::S_SLASH:  return "/";
-        case K::S_MOD:    return "%";
-        case K::S_POWER:  return "^";
-
-        case K::S_OR:     return "||";
-        case K::S_AND:    return "&&";
-        case K::S_PIPE:   return "|";
-        case K::S_BITXOR: return "^";
-        case K::S_AMP:    return "&";
-
-        case K::S_EQ:     return "==";
-        case K::S_NEQ:    return "!=";
-        case K::S_LT:     return "<";
-        case K::S_LE:     return "<=";
-        case K::S_GT:     return ">";
-        case K::S_GE:     return ">=";
-
-        case K::S_LSHIFT: return "<<";
-        case K::S_RSHIFT: return ">>";
-
-        case K::S_INC:    return "++";
-        case K::S_DEC:    return "--";
-        case K::S_NOT:    return "!";
-        case K::S_BITNOT: return "~";
-
-        case K::S_DOT_DOT: return "..";
-
-        case K::S_LEX_ERROR: return "<lex-error>";
-
-        default:
-            return yy::Parser::symbol_name(k); // fallback to Bison's name
-    }
-}
-
-void yy::Parser::report_syntax_error(const context& ctx) const
-{
-    auto loc = ctx.location();
-    auto unexpected = ctx.token();
-
-    std::string msg;
-
-    msg += "unexpected ";
-    msg += symbol_name(unexpected);
-
-    // Expected tokens
-    {
-        symbol_kind_type expected[16];
-        int n = ctx.expected_tokens(expected, 16);
-
-        if (n > 0) {
-            msg += ", expecting ";
-            for (int i = 0; i < n; ++i) {
-                if (i) msg += " or ";
-                msg += symbol_name(expected[i]);
-            }
-        }
-    }
-
-    panic(loc, PARSE_SYNTAX, msg);
-}
-

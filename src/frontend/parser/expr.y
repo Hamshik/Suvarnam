@@ -45,19 +45,15 @@ expr:
 
     | LPAREN expr[op] RPAREN         { $$ = $op; }
     | classInit                { $$ = $classInit; }
-    | newExpr
+    | newExpr                   { $$ = $newExpr; }
     | list_stmt                  { $$ = $list_stmt; } 
     | index_stmt                 { $$ = $index_stmt; $$->isglobal = $index_stmt->isglobal;}
-    | standAloneExpr             { $$ = $standAloneExpr; }
-;
-
-standAloneExpr:
-      IDENTIFIER[id] INC %prec INC  { $$ = newUnop($id, @$, OP_INC); $$->isglobal = $id->isglobal;}
+    | IDENTIFIER[id] INC %prec INC  { $$ = newUnop($id, @$, OP_INC); $$->isglobal = $id->isglobal;}
     | IDENTIFIER[id] DEC %prec INC  { $$ = newUnop($id, @$, OP_DEC); $$->isglobal = $id->isglobal; }
     | delExpr
-    | expr DOT IDENTIFIER[id] %prec DOT
+    | expr[_expr] DOT IDENTIFIER[id] %prec DOT
     {
-      $$ = newMember($expr, $id->var, @$);
+      $$ = newMember($_expr, $id->var, @$);
       ast_free($id);
     }
     | IDENTIFIER[owner] SCOPE IDENTIFIER[id] %prec DOT
@@ -72,21 +68,21 @@ standAloneExpr:
       ast_free($owner);
       ast_free($id);
     }
-    | expr DOT IDENTIFIER[id] LPAREN optArgs RPAREN
+    | expr[_expr] DOT IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-      $$ = newMethodCall($expr, $id->var, $optArgs, @$);
+      $$ = newMethodCall($_expr, $id->var, $optArgs, @$);
       ast_free($id);
     }
-    | expr ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($expr, $id->var, 1, @$);
+    | expr[_expr] ARROW IDENTIFIER[id] {
+        $$ = makeDerefMember($_expr, $id->var, 1, @$);
         ast_free($id);
     }
-    | expr DOUBLE_DEREF_ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($expr, $id->var, 2, @$);
+    | expr[_expr] DOUBLE_DEREF_ARROW IDENTIFIER[id] {
+        $$ = makeDerefMember($_expr, $id->var, 2, @$);
         ast_free($id);
     }
-    | expr TRIPLE_DEREF_ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($expr, $id->var, 3, @$);
+    | expr[_expr] TRIPLE_DEREF_ARROW IDENTIFIER[id] {
+        $$ = makeDerefMember($_expr, $id->var, 3, @$);
         ast_free($id);
     }
     | IDENTIFIER[id] LPAREN optArgs RPAREN
@@ -94,8 +90,8 @@ standAloneExpr:
           $$ = newFnCall($id->var, $optArgs, @$);
           ast_free($id);
       }
-    | expr[cond] QUESTION expr[when_true] COLON expr[when_false] %prec QUESTION
-                                { $$ = newTernary($cond, $when_true, $when_false, @$); }
+    | expr[cond] QUESTION expr[then] COLON expr[else] %prec QUESTION
+                                { $$ = newTernary($cond, $then, $else, @$); }
 ;
 
 newExpr:
