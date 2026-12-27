@@ -36,7 +36,7 @@ std::string tokenToLabel(SymbolKind k) {
   case SymbolKind::S_MUT:                  return "mut";
   case SymbolKind::S_LET:                  return "let";
   case SymbolKind::S_FN:                   return "fn";
-  case SymbolKind::S_RETURN:               return "return";
+  case SymbolKind::S_RETURN:               return "ret";
   case SymbolKind::S_IMPORT:               return "import";
   case SymbolKind::S_CLASS:                return "class";
   case SymbolKind::S_NEW:                  return "new";
@@ -228,7 +228,7 @@ bool tryReportMissingSemicolon(const Scanner &scanner, SyntaxDiagState &state,
     return false;
 
   return emitOnceOnLine(state, prev->loc.lastLn, afterTokenLocation(prev->loc),
-                        "missing ';' at end of assignment");
+                        "missing ';' at end of assignment or expression");
 }
 
 bool tryReportBareTypeDeclaration(const Parser::context &ctx,

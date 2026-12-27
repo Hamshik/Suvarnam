@@ -1,6 +1,6 @@
 import "lib.sa"
 
 fn main() -> i32 {
-    var i32 name = printf("%d %d %d\n", Enum::ENUMS->val, Enum::ENUMS1->val, Enum::ENUMS2->val)
+    printf("%d %d %d\n", Enum::ENUMS->val, Enum::ENUMS1->val, Enum::ENUMS2->val);
     ret 0;
 }
