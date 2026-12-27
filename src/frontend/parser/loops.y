@@ -11,27 +11,27 @@ range:
 ;
 
 for_iterable:
-    IDENTIFIER                           { $$ = $IDENTIFIER; } %prec FOR_ITERABLE_END
+    IDENTIFIER[id]                           { $$ = $id; } %prec FOR_ITERABLE_END
     | list_stmt
     | range
-    | IDENTIFIER LPAREN opt_args RPAREN
+    | IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-        $$ = newFnCall($IDENTIFIER->var, $opt_args, @$);
-        ast_free($IDENTIFIER);
+        $$ = newFnCall($id->var, $optArgs, @$);
+        ast_free($id);
     }
     | LPAREN expr RPAREN                { $$ = $expr; }
 ;
 
 for_stmt:
-    FOR LPAREN LET IDENTIFIER IN for_iterable RPAREN exprStmt
+    FOR LPAREN LET IDENTIFIER[id] IN for_iterable RPAREN exprStmt
     {
-        $$ = newFor($IDENTIFIER->var, $for_iterable, $exprStmt, @$, false);
-        ast_free($IDENTIFIER);
+        $$ = newFor($id->var, $for_iterable, $exprStmt, @$, false);
+        ast_free($id);
     }
-    | FOR LPAREN MUT IDENTIFIER IN for_iterable RPAREN exprStmt
+    | FOR LPAREN VAR IDENTIFIER[id] IN for_iterable RPAREN exprStmt
     {
-        $$ = newFor($IDENTIFIER->var, $for_iterable, $exprStmt, @$, true);
-        ast_free($IDENTIFIER);
+        $$ = newFor($id->var, $for_iterable, $exprStmt, @$, true);
+        ast_free($id);
     }
 ;
 

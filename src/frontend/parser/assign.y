@@ -1,51 +1,51 @@
 /* Rule fragment included from parser.yy. */
 assignment:
-    /* Explicitly list IDENTIFIER for declarations to prevent shift/reduce ambiguity */
-    LET types IDENTIFIER {
+    /* Explicitly list IDENTIFIER[id] for declarations to prevent shift/reduce ambiguity */
+    LET types IDENTIFIER[id] {
         panic(@$, SEM_OTHER_ERROR,
               logfMsg("immutable variable '%s' must be initialized",
-                      $IDENTIFIER->var));
-        ast_free($IDENTIFIER);
-        $$ = null(ASTNode*);
+                      $id->var));
+        ast_free($id);
+        $$ = nullptr;
     }
-    | LET IDENTIFIER {
+    | LET IDENTIFIER[id] {
         panic(@$, SEM_OTHER_ERROR,
               logfMsg("immutable variable '%s' must be initialized",
-                      $IDENTIFIER->var));
-        ast_free($IDENTIFIER);
-        $$ = null(ASTNode*);
+                      $id->var));
+        ast_free($id);
+        $$ = nullptr;
     }
-    | MUT types IDENTIFIER {
-        ASTNode* id = $IDENTIFIER;
+    | VAR types IDENTIFIER[id] {
+        ASTNode* id = $id;
         $$ = newAssign(id, newNull(@$), $types, true, @$, OP_ASSIGN);
         $$->assign.isDec = true;
     }
     |
-    LET types IDENTIFIER ASSIGN expr {
+    LET types IDENTIFIER[id] ASSIGN expr {
         if($types->kind == SA::PRIMITIVE && $types->base == ANY)
             panic(@types, PARSE_SYNTAX, "Having 'any' type in immutable variable is illgal, since it never changes its value nor types");
         if($expr->kind == AST_NULL)
-            panic(@$, PARSE_SYNTAX, "assigning null to immuatble variable, makes variable useless");
-        ASTNode* id = $IDENTIFIER;
+            panic(@$, PARSE_SYNTAX, "assigning nullptr to immuatble variable, makes variable useless");
+        ASTNode* id = $id;
         $$ = newAssign(id, $expr, $types, false, @$, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | MUT types IDENTIFIER ASSIGN expr {
-        ASTNode* id = $IDENTIFIER;
+    | VAR types IDENTIFIER[id] ASSIGN expr {
+        ASTNode* id = $id;
         $$ = newAssign(id, $expr, $types, true, @$, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | LET IDENTIFIER ASSIGN expr {
+    | LET IDENTIFIER[id] ASSIGN expr {
         if($expr->kind == AST_NULL)
-            panic(@$, PARSE_SYNTAX, "assigning null to immuatble variable, makes variable useless");
-        ASTNode* id = $IDENTIFIER;
+            panic(@$, PARSE_SYNTAX, "assigning nullptr to immuatble variable, makes variable useless");
+        ASTNode* id = $id;
         $$ = newAssign(id, $expr, nullptr, false, @$, OP_ASSIGN);
         $$->assign.isDec = true;
     }
-    | MUT IDENTIFIER ASSIGN expr {
+    | VAR IDENTIFIER[id] ASSIGN expr {
         if($expr->kind == AST_NULL)
             panic(@$, SEM_OTHER_ERROR, "assigning variable to nullptr is ambigous");
-        ASTNode* id = $IDENTIFIER;
+        ASTNode* id = $id;
         $$ = newAssign(id, $expr, nullptr, true, @$, OP_ASSIGN);
         $$->assign.isDec = true;
     }
