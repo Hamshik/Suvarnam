@@ -25,7 +25,7 @@ std::unordered_set<std::string> g_reported_errors;
 std::string_view resolveName(const SA::Location &loc) {
   if (loc.filename && *loc.filename)
     return loc.filename;
-  if (file && file->filename && *file->filename)
+  if (file && !file->filename.empty())
     return file->filename;
   return "<input>";
 }
@@ -90,20 +90,4 @@ void syswarnView(std::string_view context) {
   isWarning = true;
   ++warn_no;
   SA::diag::printSys(SA_BOLD SA_YELLOW, SA_YELLOW, "system warning", context);
-}
-
-void panic(SA::Location loc, errc_t code, const char *detail) {
-  panicView(loc, code, detail ? detail : "");
-}
-
-void warn(SA::Location loc, warnc_t code, const char *detail) {
-  warnView(loc, code, detail ? detail : "");
-}
-
-void syserr(const char *context) {
-  syserrView(context ? context : "");
-}
-
-void syswarn(const char *context) {
-  syswarnView(context ? context : "");
 }

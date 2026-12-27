@@ -96,7 +96,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
     default:
       // 5. Arithmetic & Bitwise
       if (!isNumeric(lt->base) || !isNumeric(rt->base)) {
-        panic(n->loc, SEM_NUMOP_NEEDS_NUM, NULL);
+        panic(n->loc, SEM_NUMOP_NEEDS_NUM);
         n->type = SA::Type::poison();
         return n->type;
       }

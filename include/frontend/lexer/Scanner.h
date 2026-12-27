@@ -15,7 +15,6 @@
 #define VAL_TYPE_datatype DataTypes
 #define VAL(type, action) val->emplace<VAL_TYPE_##type>(action)
 
-extern bool nonStaticType;
 extern bool emitDesugaredSource;
 
 using Tokens = Parser::token;
@@ -33,7 +32,7 @@ struct LexRecord {
 class Scanner : public yyFlexLexer {
   Parser::semantic_type *val = nullptr;
   Parser::location_type *loc = nullptr;
-  SA::Location cursor{0, 0, 0, 0, 0, 0, nullptr};
+  SA::Location cursor{0, 0, 0, 0, 0, 0, ""};
   std::vector<SA::Location> openDelimPos;
   bool lexErrPending = false;
 

@@ -45,7 +45,7 @@ void Semantic::resolveTargetType(ASTNode *n, SA::Type *&type) {
   } else if (lhs->kind == AST_STATIC_MEMBER) {
     type = checkExpr(lhs);
   } else {
-    panic(n->loc, SEM_ASSIGN_TARGET_NOT_VAR, NULL);
+    panic(n->loc, SEM_ASSIGN_TARGET_NOT_VAR);
   }
 }
 
@@ -78,7 +78,7 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
   const bool dynamicDeclaration =
       n->assign.isDec && n->isDynamic;
   const bool dynamicReassignment =
-      nonStaticType && !n->assign.isDec &&
+      !n->assign.isDec &&
       n->assign.op == OP_ASSIGN && targetSymbol && targetSymbol->isAny;
 
   if (!dynamicDeclaration && !dynamicReassignment &&

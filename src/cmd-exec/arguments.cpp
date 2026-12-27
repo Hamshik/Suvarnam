@@ -12,21 +12,19 @@
 #include <unordered_map>
 #include <vector>
 
-std::vector<char *> importSources{};
-bool nonStaticType = false;
+std::vector<std::filesystem::path> importSources{};
 bool emitDesugaredSource = false;
 
 namespace {
 
-constexpr const char *usage =
+const std::string usage =
     "Usage: SA [source] [-o bin_path] [--emit-ir ir_path] "
     "[--emit-desugared source_path] [-I directory] [--non-static-mod]";
 
-bool readOptionValue(int argc, char **argv, int &index, const char *option,
+bool readOptionValue(int argc, char **argv, int &index, const std::string &option,
                      std::string *value) {
   if (index + 1 >= argc) {
-    syserr((std::string("Missing argument for ") + option + "\n" + usage)
-               .c_str());
+    syserr("Missing argument for " + option + "\n" + usage);
     return false;
   }
 
@@ -69,7 +67,6 @@ FILE *openFile(const char *filename, char **resolvedPathOut) {
 
 bool parseArguments(int argc, char **argv, Options *options) {
   *options = Options{};
-  nonStaticType = false;
   emitDesugaredSource = false;
 
   if (argc > 1 && argv[1][0] != '-')
@@ -127,13 +124,7 @@ bool parseArguments(int argc, char **argv, Options *options) {
            index += 2;
          }
          return addImportDirectory(path);
-       }},
-      {"--non-static-mod",
-       [](int &index, int, char **) {
-         nonStaticType = true;
-         ++index;
-         return true;
-       }},
+       }}
   };
 
   for (int index = options->inputFilename.empty() ? 1 : 2;
@@ -144,7 +135,7 @@ bool parseArguments(int argc, char **argv, Options *options) {
 
     const auto handler = optionHandlers.find(option);
     if (handler == optionHandlers.end()) {
-      syserr(logfMsg("Unknown argument: %s\n%s", argv[index], usage));
+      syserr(logfMsg("Unknown argument: %s\n%s", argv[index], usage.c_str()));
       return false;
     }
     if (!handler->second(index, argc, argv))

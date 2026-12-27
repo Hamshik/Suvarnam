@@ -51,7 +51,7 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
       return nullptr;
     std::string name =
         node->kind == AST_ASSIGN ? node->assign.lhs->var : node->var;
-    if(!node->ismut && n->unop.operand->ismut) panic(n->loc, SEM_ASSIGN_IMMUTABLE, name.c_str());
+    if(!node->ismut && n->unop.operand->ismut) panic(n->loc, SEM_ASSIGN_IMMUTABLE, name);
 
     // 🎯 Save reference capability right inside the pointer type layout layer
     n->type->ismut = n->unop.operand->ismut;
@@ -90,7 +90,7 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
   }
 
   if (t->kind != SA::PRIMITIVE || !Semantic::isNumeric(t->base)) {
-    panic(n->loc, SEM_UNARY_NEEDS_NUM, NULL);
+    panic(n->loc, SEM_UNARY_NEEDS_NUM);
     n->type = SA::Type::poison();
     return n->type;
   }

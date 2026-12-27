@@ -198,7 +198,7 @@
 
 <<EOF>>             {
     if (!openDelimPos.empty()) {
-        panic(*loc, PARSE_UNCLOSED_BRACE, NULL);
+        panic(*loc, PARSE_UNCLOSED_BRACE);
         lexMarkErr();
     }
     return 0;

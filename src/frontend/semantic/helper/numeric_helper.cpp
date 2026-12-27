@@ -117,7 +117,7 @@ SA::Type *Semantic::handleNum(ASTNode *n, SA::Type *&type) {
   }
 
   if (!Semantic::isNumeric(n->type->base))
-    panic(n->loc, SEM_NUMOP_NEEDS_NUM, nullptr);
+    panic(n->loc, SEM_NUMOP_NEEDS_NUM);
 
   return n->type;
 }

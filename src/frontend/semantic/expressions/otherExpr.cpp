@@ -56,7 +56,7 @@ SA::Type *Semantic::handleVar(ASTNode *n, SA::Type *&type) {
     return nullptr;
 
   case TYPE_MISMATCH:
-    if (!nonStaticType || !symbol || !symbol->isAny)
+    if (!symbol || !symbol->isAny)
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("variable type mismatch: %s", n->var));
     else

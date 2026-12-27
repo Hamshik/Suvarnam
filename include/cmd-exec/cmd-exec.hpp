@@ -10,11 +10,6 @@
 
 class Importer;
 
-/*------------external fn declaration -----------------------------------*/
-void syserr(const char *);
-void panic(SA::Location, errc_t, const char *);
-char *logfMsg(const char *, ...);
-
 /* Program options structure */
 struct Options {
   std::string inputFilename;

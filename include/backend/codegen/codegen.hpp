@@ -10,9 +10,7 @@ extern File *file;
 
 unsigned __int128 SA_parse_u128(const char *s, int *ok);
 __int128 SA_parse_i128(const char *s, int *ok);
-void panic(SA::Location loc, errc_t code, const char *detail);
-void syserr(const char *context);
-
+#include "utils/error_handler/error.h"
 int codegen(HIRNode *, const std::string &, std::string &);
 enum class Utf8Error {
   None = 0,

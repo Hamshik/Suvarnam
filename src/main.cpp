@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <vector>
 
-extern std::vector<char *> importSources;
+extern std::vector<std::filesystem::path> importSources;
 
 ASTNode* root{};
 File *file{};
@@ -28,12 +28,7 @@ int main(int argc, char **argv) {
     int status = 0;
     auto importer = new Importer(file->source);
 
-    // Build include-path vector from -I arguments and hand it to the importer
-    static std::vector<std::filesystem::path> includeDirs;
-    includeDirs.clear();
-    for (auto *p : importSources)
-        includeDirs.emplace_back(p);
-    importer->updatePaths(&includeDirs);
+    importer->updatePaths(&importSources);
 
     importer->getCtx()->setup(importer);
     root = importer->parseFile();
@@ -44,9 +39,6 @@ int main(int argc, char **argv) {
     
     if (file->source != stdin)
         fclose(file->source);
-    if (!opts.inputFilename.empty() && file->filename &&
-        file->filename != opts.inputFilename.c_str())
-        free(file->filename);
 
     return status;
 }

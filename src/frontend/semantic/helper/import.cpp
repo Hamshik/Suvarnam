@@ -99,7 +99,7 @@ void Importer::ensureSemantic(ASTMod *m) {
 SA::Type *Importer::handleImport(ASTNode *n) {
   char *path = n->importNode.path;
   bool already_imported = false;
-  ASTMod *mod = ctx->sym.loadMod(path, file->filename, already_imported);
+  ASTMod *mod = ctx->sym.loadMod(path, file->filename.c_str(), already_imported);
   if (!mod) {
     panic(n->loc, SEM_IMPORT_FILE_NOT_FOUND, path);
     ctx->semantic.importParseFailed = true;

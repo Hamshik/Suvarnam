@@ -10,7 +10,7 @@
 #include <string>
 
 struct File {
-  char *filename;
+  std::string filename;
   FILE *source;
 };
 
@@ -45,7 +45,7 @@ struct Location {
   size_t lastPos; /* 0-based byte offset */
   /* Source file that produced this location. Kept as a path because imported
      source streams are closed after parsing. */
-  const char *filename = nullptr;
+  std::string filename;
 
 };
 
@@ -57,7 +57,7 @@ inline Location operator+(const Location& a, const Location& b) {
       .lastLn = b.lastLn,
       .lastCol = b.lastCol,
       .lastPos = b.lastPos,
-      .filename = a.filename ? a.filename : b.filename
+      .filename = a.filename.empty() ? a.filename : b.filename
     };
 }
 

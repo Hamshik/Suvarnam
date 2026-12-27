@@ -131,7 +131,7 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
       (!classPointerArray && !pointerElementArray &&
        target_base->kind == SA::PRIMITIVE &&
        target_base->base != LIST && target_base->base != STRINGS)) {
-    panic(n->index.target->loc, SEM_INDEX_NOT_ARRAY, NULL);
+    panic(n->index.target->loc, SEM_INDEX_NOT_ARRAY);
     return nullptr;
   }
 
@@ -157,7 +157,7 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
     SA::Type *idx_type = checkExpr(expr);
 
     if (!idx_type || (idx_type->base != I32 && idx_type->base != I64)) 
-      panic( expr->loc, SEM_INDEX_NOT_INT, NULL);
+      panic( expr->loc, SEM_INDEX_NOT_INT);
     
 
     // 3. Move to the next dimension in the linked list
@@ -253,7 +253,7 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
     SA::Type *indexType = checkExpr(indexNode);
     if (!indexType || !Semantic::isNumeric(indexType->base) ||
         is_float(indexNode)) {
-      panic(indexNode->loc, SEM_INDEX_NOT_INT, NULL);
+      panic(indexNode->loc, SEM_INDEX_NOT_INT);
       return;
     }
 
@@ -278,7 +278,7 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
     SA::Type *itype = checkExpr(curr_idx->exprNode); 
 
     if (!itype || !Semantic::isNumeric(itype->base) || is_float(curr_idx->exprNode)) {
-      panic( curr_idx->exprNode->loc, SEM_INDEX_NOT_INT, NULL);
+      panic( curr_idx->exprNode->loc, SEM_INDEX_NOT_INT);
       break;
     }
 

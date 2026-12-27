@@ -133,7 +133,7 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS)
     ctx->sym.classDeclare(structName, n);
   else if (ctx->sym.structDefinition(structName) != n) {
-    panic(n->loc, SEM_VAR_REDECL, structName.c_str());
+    panic(n->loc, SEM_VAR_REDECL, structName);
     return nullptr;
   }
 
@@ -219,7 +219,7 @@ const Fields *Semantic::resolveStructInitField(
       return nullptr;
     }
     if (!initialized.insert(fieldName).second) {
-      panic(entry->loc, SEM_VAR_REDECL, fieldName.c_str());
+      panic(entry->loc, SEM_VAR_REDECL, fieldName);
       return nullptr;
     }
     value = entry->field.defaultField;
@@ -292,7 +292,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
 
   const std::string structName = n->classInit.name;
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS) {
-    panic(n->loc, SEM_VAR_UNDECL, structName.c_str());
+    panic(n->loc, SEM_VAR_UNDECL, structName);
     return nullptr;
   }
 

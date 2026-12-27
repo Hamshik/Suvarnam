@@ -210,7 +210,7 @@ bool emitOnceOnLine(SyntaxDiagState &state, size_t line,
                     const SA::Location &loc, const std::string &message) {
   if (!state.shouldEmit(static_cast<int>(line)))
     return false;
-  panic(loc, PARSE_SYNTAX, message.c_str());
+  panic(loc, PARSE_SYNTAX, message);
   return true;
 }
 
@@ -261,7 +261,7 @@ bool tryReportUnclosedParen(const Scanner &scanner, SyntaxDiagState &state,
 } // namespace
 
 void yy::Parser::error(const location_type &loc, const std::string &msg) {
-  panic(loc, PARSE_SYNTAX, msg.c_str());
+  panic(loc, PARSE_SYNTAX, msg);
 }
 
 std::string readableLexeme(const yy::Parser::context &ctx) {

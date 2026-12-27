@@ -58,7 +58,7 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
   const bool declaredAny =
       n->type && n->type->kind == SA::PRIMITIVE && n->type->base == ANY;
   n->isDynamic =
-      nonStaticType && n->type &&
+      n->type &&
       n->type->kind == SA::PRIMITIVE &&
       n->type->base == ANY;
 
@@ -68,7 +68,7 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
   } else if (n->assign.isDec && declaredAny &&
              !(rhs_t->kind == SA::PRIMITIVE && rhs_t->base == ANY)) {
     lhs_t = rhs_t;
-  } else if (n->assign.isDec && nonStaticType && lhs_t &&
+  } else if (n->assign.isDec && lhs_t &&
              lhs_t->kind == SA::PRIMITIVE && lhs_t->base == ANY) {
     lhs_t = rhs_t;
   }

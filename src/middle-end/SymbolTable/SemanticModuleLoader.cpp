@@ -86,7 +86,7 @@ ASTMod *SemanticSymTable::loadMod(char *requested_path,
 
   FILE *source = fopen(canonical_path.c_str(), "r");
   if (!source) {
-    panic((SA::Location){0}, SEM_IMPORT_FILE_NOT_FOUND, canonical_path.c_str());
+    panic((SA::Location){0}, SEM_IMPORT_FILE_NOT_FOUND, canonical_path);
     return nullptr;
   }
 

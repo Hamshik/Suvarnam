@@ -17,7 +17,7 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
 
 void SemanticSymTable::classDeclare(std::string &name, ASTNode *node) {
   if (structExists(name) == exitcode::SUCCESS){
-    panic(node->loc, SEM_VAR_REDECL, name.c_str());
+    panic(node->loc, SEM_VAR_REDECL, name);
     return;
   }
 
@@ -92,7 +92,7 @@ exitcode_t SemanticSymTable::declareEnum(std::string name, ASTNode *n) {
 
     for (const auto &[variantName, field] : variants) {
       if (fields->second->find(variantName) != fields->second->end()) {
-        panic(n->loc, SEM_VAR_REDECL, variantName.c_str());
+        panic(n->loc, SEM_VAR_REDECL, variantName);
         return REDECLARATION;
       }
     }

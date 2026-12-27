@@ -1,4 +1,5 @@
 #include "codegen/codegen.hpp"
+#include "utils/error_handler/error.h"
 #include "utils/utf-8_lib/utf8/unchecked.hpp"
 #include <cstring>
 
@@ -99,7 +100,7 @@ ret:
 
 llvm::Value *StrHelper::emitChar(HIRNode *n) {
   if (!n->val.chars) {
-    panic(n->loc, INVAILD_UTF8_CHAR, nullptr);
+    panic(n->loc, INVAILD_UTF8_CHAR);
     return nullptr;
   }
 

@@ -128,7 +128,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     }
   }
   if (ctx->sym.structExists(className) != SUCCESS) {
-    panic(n->loc, SEM_VAR_UNDECL, className.c_str());
+    panic(n->loc, SEM_VAR_UNDECL, className);
     return nullptr;
   }
 

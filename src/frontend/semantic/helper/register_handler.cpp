@@ -27,7 +27,7 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
       if (ctx->sym.structExists(className) != SUCCESS)
         ctx->sym.classDeclare(className, classNode);
       else if (ctx->sym.structDefinition(className) != classNode)
-        panic(n->loc, SEM_VAR_REDECL, className.c_str());
+        panic(n->loc, SEM_VAR_REDECL, className);
     }
     regGlobalVarAndFn(classNode->classDecl.methods);
     return;

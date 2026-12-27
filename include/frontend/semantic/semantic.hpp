@@ -14,7 +14,6 @@ extern size_t err_no;
 extern size_t warn_no;
 extern bool isWarning;
 extern ASTNode *root;
-extern bool nonStaticType;
 extern bool emitDesugaredSource;
 
 struct ResolvedSig {
