@@ -67,7 +67,7 @@ ASTNode *normalizeEnumFields(ASTNode *node, const SA::Location &fallbackLoc,
   }
 
   if (node->kind == AST_ENUM_IDENT) {
-    ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
+    ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename.empty() ? node->loc : fallbackLoc, node->type);
     field->field.defaultField = hasConstructor ? nullptr : node->assign.rhs;
     field->field.name =  new std::string(node->assign.lhs->var);
     field->field.isStatic = true;
@@ -77,7 +77,7 @@ ASTNode *normalizeEnumFields(ASTNode *node, const SA::Location &fallbackLoc,
   }
   if (node->kind == AST_ENUM_WITH_ARGS_IDENT && node->call.name && node->type &&
       node->type->kind == SA::USER_DEFINED && node->type->objType) {
-    ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
+    ASTNode *field = makeASTNode(AST_FIELD, node->loc.filename.empty() ? node->loc : fallbackLoc, node->type);
     field->field.defaultField =
         hasConstructor
             ? nullptr

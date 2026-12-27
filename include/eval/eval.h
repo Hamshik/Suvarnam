@@ -108,7 +108,7 @@ SA::TypedVal eval_call(ASTNode *node, bool g_returning, SA::TypedVal g_return_va
 SA::TypedVal eval_for(ASTNode *node, bool g_returning, SA::TypedVal g_return_value);
 
 /*------------- external function declaration --------------------*/
-void panic(SA::Location loc, errc_t code, const char *detail);
+#include "utils/error_handler/error.h"
 SA::Type* make_type(DataTypes base, SA::Type* inner);
 
 /*for eval.c*/

@@ -51,7 +51,6 @@ static inline ASTNode *makeDerefMember(ASTNode *target, const char *member_name,
 extern File *file;
 /* ----------------- external function declaration --------------------------*/
 
-void panic(SA::Location, errc_t, const char *);
 unsigned __int128 SA_parse_u128(const char *, int *);
 
 #define checkAccessModifier(currMod, loc)                                      \

@@ -23,7 +23,7 @@ bool g_suppressed_notice_printed = false;
 std::unordered_set<std::string> g_reported_errors;
 
 std::string_view resolveName(const SA::Location &loc) {
-  if (loc.filename && *loc.filename)
+  if (!loc.filename.empty())
     return loc.filename;
   if (file && !file->filename.empty())
     return file->filename;

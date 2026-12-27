@@ -21,8 +21,7 @@
 <COMMENT3><<EOF>>             {
     panic(
         getCursor(),
-        LEX_UNCLOSED_COMMENT,
-        NULL);
+        LEX_UNCLOSED_COMMENT);
     lexMarkErr();
     return 0;
 }

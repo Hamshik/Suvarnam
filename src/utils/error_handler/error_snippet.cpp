@@ -18,6 +18,12 @@ namespace {
 
 constexpr size_t kFlippedConnectorCols = 3; // " ─╯"
 
+struct DiagPalette {
+  std::string_view bold;
+  std::string_view plain;
+  std::string_view connector;
+};
+
 struct SnippetSpan {
   size_t line = 1;
   size_t col = 1;
@@ -32,16 +38,20 @@ void writeView(std::string_view sv) {
     std::fwrite(sv.data(), 1, sv.size(), stderr);
 }
 
-void writeColored(std::string_view color, std::string_view text) {
-  writeView(color);
+void writeColored(std::string_view style, std::string_view text) {
+  writeView(style);
   writeView(text);
   writeView(SA_RESET);
 }
 
+std::string makeBold(std::string_view color) {
+  return color.empty() ? std::string{} : std::format("{}{}", SA_BOLD, color);
+}
+
 std::string_view sourcePath(const SA::Location &loc) {
-  if (loc.filename && *loc.filename)
+  if (!loc.filename.empty())
     return loc.filename;
-  if (file && file->filename && *file->filename)
+  if (file && !file->filename.empty())
     return file->filename;
   return {};
 }
@@ -146,60 +156,82 @@ SnippetSpan computeSpan(std::string_view src, const SA::Location &loc) {
   return out;
 }
 
-std::string buildLabel(std::string_view msg, std::string_view detail) {
-  if (!msg.empty() && !detail.empty())
-    return detail.starts_with(msg) ? std::string(detail)
-                                    : std::format("{}: {}", msg, detail);
-  return std::string(!detail.empty() ? detail : msg);
+std::string_view extraDetail(std::string_view msg, std::string_view detail) {
+  if (detail.empty())
+    return {};
+  if (!msg.empty() && detail.starts_with(msg)) {
+    std::string_view rest = detail.substr(msg.size());
+    while (!rest.empty() && (rest.front() == ':' || rest.front() == ' '))
+      rest.remove_prefix(1);
+    return rest;
+  }
+  return detail;
+}
+
+std::string buildPlainLabel(std::string_view msg, std::string_view detail) {
+  const std::string_view extra = extraDetail(msg, detail);
+  if (!msg.empty() && !extra.empty())
+    return std::format("{}: {}", msg, extra);
+  return std::string(!extra.empty() ? extra : msg);
+}
+
+void writeStyledLabelText(const DiagPalette &palette, std::string_view msg,
+                          std::string_view detail) {
+  const std::string_view extra = extraDetail(msg, detail);
+  if (!msg.empty())
+    writeColored(palette.bold, msg);
+  if (!msg.empty() && !extra.empty())
+    writeColored(palette.bold, ": ");
+  if (!extra.empty())
+    writeColored(palette.plain, extra);
 }
 
 void printCaret(std::string_view src, const SnippetSpan &span, int ln_width,
-                std::string_view bold_color) {
+                const DiagPalette &palette) {
   printGutter(ln_width, -1, true);
   SA::printSourcePadding(src.data(), span.line_start, span.caret_pos);
 
-  std::string underline = "▲";
-  underline.append(span.span_width > 1 ? span.span_width - 1 : 0, ' ');
-  // Replace trailing spaces with box-drawing dashes to keep UTF-8 clean.
   std::string marks = "▲";
   for (size_t i = 1; i < span.span_width; ++i)
     marks += "─";
-  writeColored(bold_color, marks);
+  writeColored(palette.connector, marks);
   std::fputc('\n', stderr);
 }
 
 void printLabel(std::string_view src, const SnippetSpan &span, int ln_width,
-                std::string_view bold_color, std::string_view plain_color,
-                std::string_view label) {
-  if (label.empty())
+                const DiagPalette &palette, std::string_view msg,
+                std::string_view detail) {
+  const std::string plain_label = buildPlainLabel(msg, detail);
+  if (plain_label.empty())
     return;
 
   const size_t caret_col =
       SA::sourceDisplayWidth(src.data(), span.line_start, span.caret_pos);
   const size_t label_cols =
-      SA::sourceDisplayWidth(label.data(), 0, label.size());
+      SA::sourceDisplayWidth(plain_label.data(), 0, plain_label.size());
 
   printGutter(ln_width, -1, true);
   if (caret_col >= label_cols + kFlippedConnectorCols) {
     writeView(std::string(caret_col - (label_cols + kFlippedConnectorCols), ' '));
-    writeColored(plain_color, label);
+    writeStyledLabelText(palette, msg, detail);
     std::fputc(' ', stderr);
-    writeColored(bold_color, "─╯");
+    writeColored(palette.connector, "─╯");
     std::fputc('\n', stderr);
     return;
   }
 
   SA::printSourcePadding(src.data(), span.line_start, span.caret_pos);
-  writeColored(bold_color, "╰─ ");
-  writeColored(std::format("{}{}", bold_color, SA_BOLD), label);
+  writeColored(palette.connector, "╰─ ");
+  writeStyledLabelText(palette, msg, detail);
   std::fputc('\n', stderr);
 }
 
 } // namespace
 
 void printHeader(std::string_view bold_color, std::string_view kind, int code) {
+  const std::string bold = makeBold(bold_color);
   writeView("  ");
-  writeColored(bold_color, kind);
+  writeColored(bold, kind);
   writeView(" ");
   writeColored(SA_DIM, std::format("[SA{:04d}]", code));
   std::fputc('\n', stderr);
@@ -208,6 +240,9 @@ void printHeader(std::string_view bold_color, std::string_view kind, int code) {
 void printSnippet(const SA::Location &loc, std::string_view bold_color,
                   std::string_view plain_color, std::string_view msg,
                   std::string_view detail) {
+  const std::string bold = makeBold(bold_color);
+  const DiagPalette palette{bold, plain_color, bold};
+
   const auto path = sourcePath(loc);
   const std::string_view filename = path.empty() ? "<input>" : path;
   const auto src = loadSource(loc);
@@ -229,9 +264,8 @@ void printSnippet(const SA::Location &loc, std::string_view bold_color,
                                  span.line_end - span.line_start);
   std::fputc('\n', stderr);
 
-  printCaret(*src, span, ln_width, bold_color);
-  printLabel(*src, span, ln_width, bold_color, plain_color,
-             buildLabel(msg, detail));
+  printCaret(*src, span, ln_width, palette);
+  printLabel(*src, span, ln_width, palette, msg, detail);
   std::fputc('\n', stderr);
 }
 
@@ -247,8 +281,9 @@ void printLocation(std::string_view filename, size_t line, size_t col) {
 void printSys(std::string_view bold_color, std::string_view plain_color,
               std::string_view label, std::string_view ctx) {
   const int saved_errno = errno;
+  const std::string bold = makeBold(bold_color);
   writeView("Suvarnam: ");
-  writeColored(bold_color, label);
+  writeColored(bold, label);
   writeView(": ");
   writeColored(plain_color, ctx.empty() ? "unknown" : ctx);
   std::fputc('\n', stderr);

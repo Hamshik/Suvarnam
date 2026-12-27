@@ -15,7 +15,7 @@
 #include <memory>
 #include <vector>
 
-extern std::vector<char *> importSources;
+extern std::vector<std::filesystem::path> importSources;
 
 namespace {
 
@@ -37,11 +37,8 @@ ASTMod *SemanticSymTable::loadMod(char *requested_path,
   already_imported = false;
   std::vector<fs::path> *import_vec = new std::vector<fs::path>{
       fs::path(requested_path), fs::path(importer_file_path)};
-
-  for (const auto *importSource : importSources) {
-    import_vec->push_back(fs::path(importSource));
-  }
-
+  for(auto i : importSources)
+    import_vec->push_back(i);
   fs::path parent_path =
       importer_file_path ? fs::path(importer_file_path) : fs::current_path();
 
@@ -91,7 +88,7 @@ ASTMod *SemanticSymTable::loadMod(char *requested_path,
   }
 
   FILE *previous_source = file ? file->source : nullptr;
-  char *previous_filename = file ? file->filename : nullptr;
+  const std::string& previous_filename = file ? file->filename : "";
   if (file) {
     file->source = source;
     file->filename = raw->path;

@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 
-void panic(SA::Location loc, errc_t code, const char *detail);
+#include "utils/error_handler/error.h"
 unsigned __int128 SA_parse_u128(const char *str, int *ok);
 __int128 SA_parse_i128(const char *str, int *ok);
 SA::Value handle_num(ASTNode *node);

@@ -10,7 +10,7 @@
 #include <cstring>
 #include <memory>
 
-extern std::vector<char *> importSources;
+extern std::vector<std::filesystem::path> importSources;
 
 namespace {
 
