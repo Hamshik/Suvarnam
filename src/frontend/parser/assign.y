@@ -3,7 +3,7 @@ assignment:
     VAR types IDENTIFIER[id] {
         ASTNode* id = $id;
         $$ = newAssign(id, newNull(@$), $types, true, @$, OP_ASSIGN);
-        $$->assign.isDec = true;
+        $$->as<ASTAssign>().isDec = true;
     }
     |
     LET types IDENTIFIER[id] ASSIGN expr {
@@ -13,26 +13,26 @@ assignment:
             panic(@$, PARSE_SYNTAX, "assigning nullptr to immuatble variable, makes variable useless");
         ASTNode* id = $id;
         $$ = newAssign(id, $expr, $types, false, @$, OP_ASSIGN);
-        $$->assign.isDec = true;
+        $$->as<ASTAssign>().isDec = true;
     }
     | VAR types IDENTIFIER[id] ASSIGN expr {
         ASTNode* id = $id;
         $$ = newAssign(id, $expr, $types, true, @$, OP_ASSIGN);
-        $$->assign.isDec = true;
+        $$->as<ASTAssign>().isDec = true;
     }
     | LET IDENTIFIER[id] ASSIGN expr {
         if($expr->kind == AST_NULL)
             panic(@$, PARSE_SYNTAX, "assigning nullptr to immuatble variable, makes variable useless");
         ASTNode* id = $id;
         $$ = newAssign(id, $expr, nullptr, false, @$, OP_ASSIGN);
-        $$->assign.isDec = true;
+        $$->as<ASTAssign>().isDec = true;
     }
     | VAR IDENTIFIER[id] ASSIGN expr {
         if($expr->kind == AST_NULL)
             panic(@$, SEM_OTHER_ERROR, "assigning variable to nullptr is ambigous");
         ASTNode* id = $id;
         $$ = newAssign(id, $expr, nullptr, true, @$, OP_ASSIGN);
-        $$->assign.isDec = true;
+        $$->as<ASTAssign>().isDec = true;
     }
 ;
 
@@ -52,7 +52,7 @@ assign_expr:
     expr[target] assign_op expr[value] {
         OP_kind_t op = $assign_op;
         if ($target->kind == AST_INDEX)
-            $target->index.islhs = true;
+            $target->as<ASTIndex>().islhs = true;
         $$ = newAssign($target, $value, nullptr, false, @$, op);
     }  %prec ASSIGN 
 ;

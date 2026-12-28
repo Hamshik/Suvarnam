@@ -37,21 +37,23 @@ bool Writer::writeExpression(const HIRNode *node) {
   if (!node)
     return false;
   switch (node->kind) {
-  case AST_ASSIGN:
-    if (!writeExpression(node->assign.target))
+  case AST_ASSIGN: {
+    const auto &assign = node->as<HIRAssign>();
+    if (!writeExpression(assign.target))
       return false;
     text(" = ");
-    if (!writeExpression(node->assign.value))
+    if (!writeExpression(assign.value))
       return false;
     return true;
+  }
   case AST_NUM:
     return writeNumber(node);
   case AST_STR:
-    return writeEscaped(out_, node->val.chars, '"');
+    return writeEscaped(out_, node->as<SA::Value>().chars, '"');
   case AST_CHAR:
-    return writeEscaped(out_, node->val.chars, '\'');
+    return writeEscaped(out_, node->as<SA::Value>().chars, '\'');
   case AST_BOOL:
-    text(node->val.bval ? "true" : "false");
+    text(node->as<SA::Value>().bval ? "true" : "false");
     return true;
   case AST_NULL:
     text("null");
@@ -62,55 +64,62 @@ bool Writer::writeExpression(const HIRNode *node) {
       return false;
     character(')');
     return true;
-  case AST_VAR:
-    if (!node->name)
+  case AST_VAR: {
+    const std::string &name = node->as<std::string>();
+    if (name.empty())
       return false;
-    if(node->isglobal)
+    if (node->isglobal)
       character('@');
-    writeName(std::string(node->name).c_str());
+    writeName(name.c_str());
     return true;
-  case AST_FUNCTION_REF:
-    if (!node->name)
+  }
+  case AST_FUNCTION_REF: {
+    const std::string &name = node->as<std::string>();
+    if (name.empty())
       return false;
-    writeName(node->name);
+    writeName(name.c_str());
     return true;
+  }
   case AST_BINOP: {
-    const char *op = operatorName(node->binary.op);
+    const auto &binary = node->as<HIRBinary>();
+    const char *op = operatorName(binary.op);
     if (!op)
       return false;
     character('(');
-    if (!writeExpression(node->binary.left))
+    if (!writeExpression(binary.left))
       return false;
     character(' ');
     text(op);
     character(' ');
-    if (!writeExpression(node->binary.right))
+    if (!writeExpression(binary.right))
       return false;
     character(')');
     return true;
   }
   case AST_UNOP: {
-    const char *op = operatorName(node->binary.op);
+    const auto &binary = node->as<HIRBinary>();
+    const char *op = operatorName(binary.op);
     if (!op)
       return false;
-    if (node->binary.op == OP_INC || node->binary.op == OP_DEC) {
-      if (!writeExpression(node->binary.left))
+    if (binary.op == OP_INC || binary.op == OP_DEC) {
+      if (!writeExpression(binary.left))
         return false;
       text(op);
       return true;
     }
     text(op);
-    return writeExpression(node->binary.left);
+    return writeExpression(binary.left);
   }
-  case AST_CALL:
-    if (!node->call.targetFb || !node->call.args)
+  case AST_CALL: {
+    const auto &call = node->as<HIRCall>();
+    if (call.targetFb.empty() || !call.args)
       return false;
-    writeName(node->call.targetFb);
+    writeName(call.targetFb.c_str());
     character('(');
     {
       size_t fixedParamCount = 0;
       const bool isBuiltinVararg =
-          getBuiltinVarargFixedCount(node->call.targetFb, fixedParamCount);
+          getBuiltinVarargFixedCount(call.targetFb.c_str(), fixedParamCount);
       bool firstArg = true;
       auto writeArg = [&](const HIRNode *arg) {
         if (!firstArg)
@@ -119,13 +128,16 @@ bool Writer::writeExpression(const HIRNode *node) {
         return writeExpression(arg);
       };
 
-      for (size_t i = 0; i < node->call.args->size(); ++i) {
-        const HIRNode *arg = (*node->call.args)[i];
+      for (size_t i = 0; i < call.args->size(); ++i) {
+        const HIRNode *arg = (*call.args)[i];
         if (isBuiltinVararg && i == fixedParamCount && arg &&
-            arg->kind == AST_LIST && arg->element.elements) {
-          for (const HIRNode *packedArg : *arg->element.elements) {
-            if (!writeArg(packedArg))
-              return false;
+            arg->kind == AST_LIST) {
+          const auto &list = arg->as<HIRElement>();
+          if (list.elements) {
+            for (const HIRNode *packedArg : *list.elements) {
+              if (!writeArg(packedArg))
+                return false;
+            }
           }
         } else if (!writeArg(arg)) {
           return false;
@@ -134,53 +146,61 @@ bool Writer::writeExpression(const HIRNode *node) {
     }
     character(')');
     return true;
-  case AST_LIST:
-    if (!node->element.elements)
+  }
+  case AST_LIST: {
+    const auto &list = node->as<HIRElement>();
+    if (!list.elements)
       return false;
     character('[');
-    for (size_t i = 0; i < node->element.elements->size(); ++i) {
+    for (size_t i = 0; i < list.elements->size(); ++i) {
       if (i)
         text(", ");
-      if (!writeExpression((*node->element.elements)[i]))
+      if (!writeExpression((*list.elements)[i]))
         return false;
     }
     character(']');
     return true;
+  }
   case AST_INDEX:
   case AST_PTR_INDEX:
-  case AST_PTR_SLOT_INDEX:
-    if (!writeExpression(node->index.target) || !node->index.idx)
+  case AST_PTR_SLOT_INDEX: {
+    const auto &indexNode = node->as<HIRIndex>();
+    if (!writeExpression(indexNode.target) || !indexNode.idx)
       return false;
-    for (const HIRNode *index : *node->index.idx) {
+    for (const HIRNode *index : *indexNode.idx) {
       character('[');
       if (!writeExpression(index))
         return false;
       character(']');
     }
     return true;
-  case AST_MEMBER:
-    if (node->memberAccess.target &&
-        node->memberAccess.target->kind == AST_UNOP &&
-        node->memberAccess.target->binary.op == OP_DEREF) {
-      if (!writeExpression(node->memberAccess.target->binary.left))
+  }
+  case AST_MEMBER: {
+    const auto &memberAccess = node->as<HIRMemberAccess>();
+    if (memberAccess.target &&
+        memberAccess.target->kind == AST_UNOP &&
+        memberAccess.target->as<HIRBinary>().op == OP_DEREF) {
+      if (!writeExpression(memberAccess.target->as<HIRBinary>().left))
         return false;
       text("->");
     } else {
-      if (!writeExpression(node->memberAccess.target))
+      if (!writeExpression(memberAccess.target))
         return false;
       character('.');
     }
-    writeName(node->memberAccess.name.c_str());
+    writeName(memberAccess.name.c_str());
     return true;
-  case AST_CLASS_INIT:
-    if (!node->classInit.name || !node->classInit.fields)
+  }
+  case AST_CLASS_INIT: {
+    const auto &init = node->as<HIRClassInit>();
+    if (init.name.empty() || !init.fields)
       return false;
-    writeName(node->classInit.name);
+    writeName(init.name.c_str());
     text(" { ");
-    for (size_t i = 0; i < node->classInit.fields->size(); ++i) {
+    for (size_t i = 0; i < init.fields->size(); ++i) {
       if (i)
         text(", ");
-      const Fields *field = (*node->classInit.fields)[i];
+      const Fields *field = (*init.fields)[i];
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode)
         return false;
@@ -191,30 +211,35 @@ bool Writer::writeExpression(const HIRNode *node) {
     }
     text(" }");
     return true;
-  case AST_RANGE:
-    if (!writeExpression(node->range.start))
+  }
+  case AST_RANGE: {
+    const auto &range = node->as<HIRRange>();
+    if (!writeExpression(range.start))
       return false;
     text("..");
-    if (!writeExpression(node->range.end))
+    if (!writeExpression(range.end))
       return false;
-    if (node->range.step) {
+    if (range.step) {
       text("..");
-      if (!writeExpression(node->range.step))
+      if (!writeExpression(range.step))
         return false;
     }
     return true;
-  case AST_IF:
+  }
+  case AST_IF: {
+    const auto &ifStmt = node->as<HIRIf>();
     text("(");
-    if (!writeExpression(node->ifStmt.cond))
+    if (!writeExpression(ifStmt.cond))
       return false;
     text(" ? ");
-    if (!writeExpression(node->ifStmt.thenBranch))
+    if (!writeExpression(ifStmt.thenBranch))
       return false;
     text(" : ");
-    if (!writeExpression(node->ifStmt.elseBranch))
+    if (!writeExpression(ifStmt.elseBranch))
       return false;
     character(')');
     return true;
+  }
   default:
     return false;
   }

@@ -42,15 +42,16 @@ TargetMachine *IRGen::setupTarget() {
 }
 
 void FnHelper::preDecAllUserFns(HIRNode *n) {
-  if (!n || !n->blockStmts)
+  auto *block = n && n->kind == AST_BLOCK ? n->tryAs<HIRBlock>() : nullptr;
+  if (!block || !block->stmts)
     return;
 
-  for (auto stmt : *n->blockStmts) {
+  for (auto stmt : *block->stmts) {
     // Capture user function definitions and build empty declarations
     if (stmt->kind == AST_FN) {
       getOrAddPrototypes(stmt);
     } else if (stmt->kind == AST_IMPORT) {
-      auto imported_mod = SA::HIR_SymbolTable::getMod(stmt->name);
+      auto imported_mod = SA::HIR_SymbolTable::getMod(stmt->as<std::string>());
       if (imported_mod && imported_mod->hirNode) {
         preDecAllUserFns(imported_mod->hirNode);
       }
@@ -67,8 +68,8 @@ void FnHelper::emitFns(HIRNode *root) {
     if (!n)
       return;
     if (n->kind == AST_BLOCK) {
-      if (n->blockStmts) {
-        for (auto stmt : *n->blockStmts)
+      if (auto *block = n->tryAs<HIRBlock>(); block && block->stmts) {
+        for (auto stmt : *block->stmts)
           walk(stmt);
       }
     } else if (n->kind == AST_FN) {
@@ -116,20 +117,22 @@ bool IRGen::emitIR(const std::string &path, std::string &out) {
 }
 
 void IRGen::preDecImportStmts(HIRNode *root, const std::string &outPath) {
-  if (!root || !root->blockStmts)
+  auto *block = root && root->kind == AST_BLOCK ? root->tryAs<HIRBlock>() : nullptr;
+  if (!block || !block->stmts)
     return;
 
-  for (auto stmt : *root->blockStmts) {
+  for (auto stmt : *block->stmts) {
     if (stmt->kind != AST_IMPORT)
       continue;
 
-    const std::filesystem::path importedSource(stmt->name);
+    const std::string &importName = stmt->as<std::string>();
+    const std::filesystem::path importedSource(importName);
     std::filesystem::path importedFilename = importedSource.filename();
     importedFilename.replace_extension(".ll");
     const std::filesystem::path outputDirectory =
         std::filesystem::path(outPath).parent_path();
     const std::string name = (outputDirectory / importedFilename).string();
-    auto imported_mod = SA::HIR_SymbolTable::getMod(stmt->name);
+    auto imported_mod = SA::HIR_SymbolTable::getMod(importName);
     if (imported_mod && imported_mod->hirNode) {
       std::string importedIr;
       codegen(imported_mod->hirNode, name, importedIr);

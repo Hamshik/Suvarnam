@@ -22,51 +22,49 @@ void partitionClassMembers(std::vector<ASTNode*> *members,
         if (!member)
             continue;
         if (member->kind == AST_ACCESS_LABEL) {
-            lists.fieldAccess = member->accessLabel.access;
-            lists.methodAccess = member->accessLabel.access;
-            free(member);
+            const auto &accessLabel = member->as<ASTAccessLabel>();
+            lists.fieldAccess = accessLabel.access;
+            lists.methodAccess = accessLabel.access;
+            delete member;
             continue;
         }
         if (member->kind == AST_FIELD) {
-            if (!member->field.hasExplicitAccess)
-                member->field.access = lists.fieldAccess;
-            appendClassMember(member->field.isStatic ? lists.staticFields
-                                                     : lists.fields,
+            auto &field = member->as<ASTField>();
+            if (!field.hasExplicitAccess)
+                field.access = lists.fieldAccess;
+            appendClassMember(field.isStatic ? lists.staticFields
+                                             : lists.fields,
                               member);
             continue;
         }
         if (member->kind != AST_FN)
             continue;
 
-        if (member->fn_def.declaredClassName) {
-            if (strcmp(member->fn_def.declaredClassName, className) != 0)
+        auto &fn_def = member->as<ASTFnDef>();
+        if (!fn_def.declaredClassName.empty()) {
+            if (fn_def.declaredClassName != className)
                 panic(member->loc, PARSE_SYNTAX,
                       "Constructor or destructor name must match its class");
-            free(member->fn_def.declaredClassName);
-            member->fn_def.declaredClassName = nullptr;
+            fn_def.declaredClassName.clear();
         }
 
-        if (!member->fn_def.hasExplicitAccess)
-            member->fn_def.access = lists.methodAccess;
-        member->fn_def.owner = strdup(className);
-        free(member->fn_def.symbolName);
-        const size_t symbolLength = strlen(className) + strlen(member->fn_def.name) + 3;
-        member->fn_def.symbolName = (char *)malloc(symbolLength);
-        snprintf(member->fn_def.symbolName, symbolLength, "%s::%s", className,
-                 member->fn_def.name);
+        if (!fn_def.hasExplicitAccess)
+            fn_def.access = lists.methodAccess;
+        fn_def.owner = className ? className : "";
+        fn_def.symbolName = fn_def.owner + "::" + fn_def.name;
 
-        if (!member->fn_def.isStatic) {
-            const int oldCount = member->fn_def.paramCount;
+        if (!fn_def.isStatic) {
+            const int oldCount = fn_def.paramCount;
             auto *params = (SA::Param *)calloc((size_t)oldCount + 1,
                                                 sizeof(SA::Param));
             params[0].name = strdup("self");
             auto *classType = new SA::Type(new std::string(className), nullptr);
             params[0].type = new SA::Type(PTR, classType);
             for (int index = 0; index < oldCount; ++index)
-                params[index + 1] = member->fn_def.params[index];
-            free(member->fn_def.params);
-            member->fn_def.params = params;
-            member->fn_def.paramCount = oldCount + 1;
+                params[index + 1] = fn_def.params[index];
+            free(fn_def.params);
+            fn_def.params = params;
+            fn_def.paramCount = oldCount + 1;
         }
         appendClassMember(lists.methods, member);
     }
@@ -74,25 +72,26 @@ void partitionClassMembers(std::vector<ASTNode*> *members,
 }
 
 ASTNode* newEnum(ASTNode* name, std::vector<ASTNode*>* enumArgs, SA::Location loc, bool isClass, std::vector<ASTNode*>* classMembers){
-    ASTNode* node = new ASTNode;
-    node->kind = AST_ENUM;
-    node->enums.name = name;
-    node->enums.fields = enumArgs ? enumArgs : new std::vector<ASTNode*>();
-    node->enums.isClass = isClass;
-    node->enums.classNode =
-        isClass && name && name->var ? newClass(name->var, classMembers, loc)
-                                     : nullptr;
+    ASTNode* node = new ASTNode(AST_ENUM);
+    auto &enums = node->as<ASTEnum>();
+    enums.name = name;
+    enums.fields = enumArgs ? enumArgs : new std::vector<ASTNode*>();
+    enums.isClass = isClass;
+    enums.classNode =
+        isClass && name && name->kind == AST_VAR && !name->as<std::string>().empty()
+            ? newClass(name->as<std::string>().c_str(), classMembers, loc)
+            : nullptr;
     node->loc = loc;
     return node;
 }
 
 ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc){
-    ASTNode *node = new ASTNode;
-    node->kind = AST_ENUM_IDENT;
-    node->assign.lhs = name;
-    node->assign.rhs = value;
-    node->assign.op = OP_ASSIGN;
-    node->assign.isDec = true;
+    ASTNode *node = new ASTNode(AST_ENUM_IDENT);
+    auto &assign = node->as<ASTAssign>();
+    assign.lhs = name;
+    assign.rhs = value;
+    assign.op = OP_ASSIGN;
+    assign.isDec = true;
     node->ismut = false;
     node->type = nullptr;
     node->loc = loc;
@@ -100,11 +99,11 @@ ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc){
 }
 
 ASTNode* newEnumClassIdent(ASTNode* name, std::vector<ASTNode*>* args, SA::Location loc){
-    ASTNode* node = new ASTNode;
-    node->kind = AST_ENUM_WITH_ARGS_IDENT;
+    ASTNode* node = new ASTNode(AST_ENUM_WITH_ARGS_IDENT);
     node->type = new SA::Type(UNKNOWN, NULL);
-    node->call.args = args;
-    node->call.name = name->literal.raw;
+    auto &call = node->as<ASTCall>();
+    call.args = args;
+    call.name = name->as<ASTLiteral>().raw;
     node->loc = loc;
     return node;
 }

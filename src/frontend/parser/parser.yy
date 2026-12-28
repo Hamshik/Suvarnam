@@ -171,7 +171,7 @@ expr_stmts:
 import_stmt:
     IMPORT STRING_LITERAL
       {
-          $$ = newImport($STRING_LITERAL->literal.raw, @$);
+          $$ = newImport($STRING_LITERAL->as<ASTLiteral>().raw.c_str(), @$);
       }
 ;
 
@@ -191,7 +191,7 @@ types:
         $$ = new SA::Type($DATATYPES, nullptr); 
     }
     | IDENTIFIER[id] {
-        $$ = new SA::Type(new std::string($id->var), nullptr);
+        $$ = new SA::Type(new std::string($id->as<std::string>()), nullptr);
         ast_free($id);
     }
     | types[innerType] LSQUARE optLsSize RSQUARE {

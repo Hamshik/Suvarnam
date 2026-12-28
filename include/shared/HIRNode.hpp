@@ -1,124 +1,103 @@
 #pragma once
 #include "enums.h"
 #include "structs.h"
-#include <vector>
-#include <cstring>
 #include <string>
+#include <variant>
+#include "HIRNodeStructs.hpp"
 
-class HIRNode;
 
-struct Fields {
-    enum class NodePtrKind {
-        AST,
-        HIR
-    };
-
-    union NodePointer {
-        ASTNode *astNode;
-        HIRNode *hirNode;
-
-        NodePointer() : astNode(nullptr) {}
-    } nodePtr;
-
-    NodePtrKind nodePtrKind = NodePtrKind::HIR;
-    std::string name;
-    size_t index = 0;
-    bool isMut = false;
-    bool isStatic = false;
-    AccessLevel access = ACCESS_PUBLIC;
-    SA::Type *type = nullptr;
-};
+using HIRPayload = std::variant<
+    std::monostate,
+    HIRBlock,
+    std::string,     // variable names, function refs, import paths
+    SA::Value,       // literals (AST_NUM, AST_STR, AST_CHAR, AST_BOOL)
+    HIRAssign,
+    HIRBinary,       // AST_BINOP, AST_UNOP
+    HIRRange,
+    HIRIf,           // AST_IF, AST_TERNARY
+    HIRWhile,
+    HIRCall,
+    HIRElement,
+    HIRIndex,        // AST_INDEX, AST_PTR_INDEX, AST_PTR_SLOT_INDEX
+    HIRFn,
+    HIRRet,
+    HIRClassInit,
+    HIRStructDec,
+    HIRMemberAccess
+>;
 
 class HIRNode {
-    public:
+public:
     ASTKind kind;
-    SA::Type *type;      // Every mid-end node is strictly typed
-    SA::Location loc;
-    bool isglobal;
-    bool isDynamic;
-    bool isMutable;
-    bool hasMutableInfo;
-    bool isSlice;
+    SA::Type *type = nullptr; // Every mid-end node is strictly typed
+    SA::Location loc{};
+    bool isglobal = false;
+    bool isDynamic = false;
+    bool isMutable = false;
+    bool hasMutableInfo = false;
+    bool isSlice = false;
 
-    // Tracks sequential statements inside a MASTKind::BLOCK node.
-    // This must stay OUTSIDE the union to prevent memory corruption.
-    
-    union{
-        std::vector<HIRNode*> *blockStmts;
-        // Primitive Literals & Identifiers
-        const char *name; // Reused for variable names and function targets & import paths
-        
-        SA::Value val;
+    HIRPayload data;
 
-        // Assignment (e.g., i = i + 1)
-        struct {
-            HIRNode *target, *value;
-            bool isDec;
-        } assign;
+    template <typename T>
+    T &as() { return std::get<T>(data); }
 
-        // Math & Logic Ops (e.g., i < __end)
-        struct {
-            OP_kind_t op; // "+", "-", "<", ">=", "=="
-            HIRNode *left, *right; //right can be nullptr,so treating it as unop instead
-        } binary;
+    template <typename T>
+    const T &as() const { return std::get<T>(data); }
 
-        // RANGE
-        struct { HIRNode *start, *end, *step;} range;
+    template <typename T>
+    T *tryAs() { return std::get_if<T>(&data); }
 
-        // Structured If/Else Engine
-        struct {
-            HIRNode *cond, *thenBranch, *elseBranch; // Can be nullptr
-        } ifStmt;
+    template <typename T>
+    const T *tryAs() const { return std::get_if<T>(&data); }
 
-        // THE UNIVERSAL LOOP ENGINE
-        // This single structure replaces Range loops, Array loops, and For-loops!
-        struct {
-            HIRNode *cond;   // Simple binary check (e.g., i < __end)
-            HIRNode *body;        // Sequential block containing loop instructions
-            HIRNode *expr;
-        } whileLoop;
-
-        // Function Calls (e.g., printlni(i))
-        struct {
-            const char *targetFb;
-            std::vector<HIRNode*> *args;
-            const char *initFunction = nullptr;
-            SA::Type *initElementType = nullptr;
-            bool initAggregate = false;
-        } call;
-
-        struct {
-            std::vector<HIRNode*> *elements;
-        } element;
-
-        struct {
-            struct HIRNode* target; // The thing being indexed (e.g., the variable 'list')
-            std::vector<HIRNode*>* idx;      // The position (e.g., the number '0' or expr 'i+1')
-            bool islhs;
-        } index;
-
-        struct {
-            std::vector<HIRNode*>* body;
-            std::vector<SA::Param*>* params;
-            size_t paramCount;
-            const char* name;
-            bool isInternal;
-        } fn;
-
-        struct { struct HIRNode *value; } ret;
-
-        struct { char *name; std::vector<struct Fields*> *fields; } classInit;
-        struct { char* name; std::vector<struct Fields*> *fields; } structDec;
-        struct {
-            HIRNode *target;
-            size_t index;
-            std::string name;
-        } memberAccess;
-    }; 
-
-    // Clean Constructor Initialization Tracker
-    HIRNode(ASTKind k)
-        : kind(k), type(nullptr), isglobal(false), isDynamic(false),
-          isMutable(false), hasMutableInfo(false), isSlice(false) {
+    static HIRPayload defaultPayload(ASTKind k) {
+        switch (k) {
+        case AST_BLOCK:
+            return HIRBlock{};
+        case AST_VAR:
+        case AST_IMPORT:
+        case AST_FUNCTION_REF:
+            return std::string{};
+        case AST_NUM:
+        case AST_STR:
+        case AST_CHAR:
+        case AST_BOOL:
+            return SA::Value{};
+        case AST_ASSIGN:
+            return HIRAssign{};
+        case AST_BINOP:
+        case AST_UNOP:
+            return HIRBinary{};
+        case AST_RANGE:
+            return HIRRange{};
+        case AST_IF:
+        case AST_TERNARY:
+            return HIRIf{};
+        case AST_WHILE:
+            return HIRWhile{};
+        case AST_CALL:
+            return HIRCall{};
+        case AST_LIST:
+            return HIRElement{};
+        case AST_INDEX:
+        case AST_PTR_INDEX:
+        case AST_PTR_SLOT_INDEX:
+            return HIRIndex{};
+        case AST_FN:
+            return HIRFn{};
+        case AST_RETURN:
+            return HIRRet{};
+        case AST_CLASS_INIT:
+            return HIRClassInit{};
+        case AST_CLASS:
+            return HIRStructDec{};
+        case AST_MEMBER:
+            return HIRMemberAccess{};
+        default:
+            return std::monostate{};
+        }
     }
+
+    explicit HIRNode(ASTKind k) : kind(k), data(defaultPayload(k)) {}
 };

@@ -33,9 +33,11 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   }
 
   case AST_UNOP: {
+    const auto &unop = node->as<ASTUnop>();
     HIRNode *m_node = new HIRNode(ASTKind::AST_UNOP);
-    m_node->binary.op = node->unop.op;
-    m_node->binary.left = generate(node->unop.operand);
+    auto &binary = m_node->as<HIRBinary>();
+    binary.op = unop.op;
+    binary.left = generate(unop.operand);
     m_node->type = node->type;
     m_node->loc = node->loc;
     return m_node;
@@ -43,7 +45,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_STR: {
     HIRNode *m_node =
-        createLiteral((SA::Value){.chars = node->literal.raw}, node->type, ASTKind::AST_STR);
+        createLiteral((SA::Value){.chars = const_cast<char *>(node->as<ASTLiteral>().raw.c_str())}, node->type, ASTKind::AST_STR);
     if (m_node)
       m_node->loc = node->loc;
     return m_node;
@@ -51,15 +53,16 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_CHAR: {
     HIRNode *m_node =
-        createLiteral((SA::Value){.chars = node->literal.raw}, node->type, ASTKind::AST_CHAR);
+        createLiteral((SA::Value){.chars = const_cast<char *>(node->as<ASTLiteral>().raw.c_str())}, node->type, ASTKind::AST_CHAR);
     if (m_node)
       m_node->loc = node->loc;
     return m_node;
   }
 
   case AST_BOOL: {
+    const auto &raw = node->as<ASTLiteral>().raw;
     HIRNode *m_node = createLiteral(
-        (SA::Value){.bval = node->literal.raw[0] == 't' ? true : false},
+        (SA::Value){.bval = !raw.empty() && raw[0] == 't'},
         node->type, ASTKind::AST_BOOL);
     if (m_node)
       m_node->loc = node->loc;
@@ -74,42 +77,48 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   }
 
   case AST_TERNARY: {
+    const auto &ternary = node->as<ASTTernary>();
     HIRNode *ifNode = new HIRNode(ASTKind::AST_IF);
-    ifNode->ifStmt.cond = generate(node->ternary.cond);
-    ifNode->ifStmt.thenBranch = generate(node->ternary.thenExpr);
-    ifNode->ifStmt.elseBranch = generate(node->ternary.elseExpr);
+    auto &ifStmt = ifNode->as<HIRIf>();
+    ifStmt.cond = generate(ternary.cond);
+    ifStmt.thenBranch = generate(ternary.thenExpr);
+    ifStmt.elseBranch = generate(ternary.elseExpr);
     ifNode->type = nullptr;
     ifNode->loc = node->loc;
     return ifNode;
   }
 
   case AST_RANGE: {
+    const auto &srcRange = node->as<ASTRange>();
     HIRNode *m_node = new HIRNode(ASTKind::AST_RANGE);
-    m_node->range.start = generate(node->range.start);
-    m_node->range.end = generate(node->range.end);
-    m_node->range.step =
-        node->range.step ? generate(node->range.step) : nullptr;
+    auto &range = m_node->as<HIRRange>();
+    range.start = generate(srcRange.start);
+    range.end = generate(srcRange.end);
+    range.step =
+        srcRange.step ? generate(srcRange.step) : nullptr;
     m_node->type = node->type;
     m_node->loc = node->loc;
     return m_node;
   }
 
   case AST_IMPORT: {
+    const std::string &importPath = node->as<std::string>();
     HIRNode *m_node = new HIRNode(ASTKind::AST_IMPORT);
-    m_node->name = strdup(node->importNode.path);
+    m_node->as<std::string>() = importPath;
     m_node->type = node->type;
     m_node->loc = node->loc;
-    auto module = ctx->sym.getMod(node->importNode.path);
+    auto module = ctx->sym.getMod(importPath.c_str());
     
     HIRNode *imported_node = generateModule(module->ast);
-    SA::HIR_SymbolTable::loadOrCreateMod(m_node->name, imported_node);
+    SA::HIR_SymbolTable::loadOrCreateMod(m_node->as<std::string>().c_str(), imported_node);
     
     return m_node;
   }
 
   case AST_BINOP: {
-    HIRNode *m_node = createBinOp(node->bin.op, generate(node->bin.left),
-                                       generate(node->bin.right), node->type);
+    const auto &bin = node->as<ASTBinop>();
+    HIRNode *m_node = createBinOp(bin.op, generate(bin.left),
+                                  generate(bin.right), node->type);
     if (m_node)
       m_node->loc = node->loc;
     return m_node;
@@ -120,12 +129,13 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_LIST: {
     HIRNode *elements = new HIRNode(ASTKind::AST_LIST);
-    elements->element.elements = new std::vector<HIRNode *>();
-    lowerStatements(node->list.elements, elements->element.elements);
+    auto *list = new std::vector<HIRNode *>();
+    elements->as<HIRElement>().elements = list;
+    lowerStatements(node->as<ASTList>().elements, list);
 
     elements->type = node->type;
     if (elements->type)
-      elements->type->size = elements->element.elements->size();
+      elements->type->size = list->size();
     elements->isSlice = true;
     elements->loc = node->loc;
     return elements;
@@ -138,14 +148,12 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return emitStructMember(node);
 
   case AST_STATIC_MEMBER: {
+    const auto &sm = node->as<ASTStaticMember>();
     HIRNode *variable = new HIRNode(ASTKind::AST_VAR);
-    const std::string loweredName =
-        std::string(node->staticMember.className) + "::" +
-        *node->staticMember.name;
-    variable->name = strdup(loweredName.c_str());
+    variable->as<std::string>() = sm.className + "::" + sm.name;
     variable->type = node->type;
     variable->isglobal = true;
-    variable->isMutable = node->staticMember.is_mutable;
+    variable->isMutable = sm.is_mutable;
     variable->hasMutableInfo = true;
     variable->loc = node->loc;
     return variable;
@@ -158,11 +166,13 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return emitWhileLoop(node);
 
   case AST_IF: {
+    const auto &srcIf = node->as<ASTIf>();
     HIRNode *if_node = new HIRNode(ASTKind::AST_IF);
-    if_node->ifStmt.cond = generate(node->ifnode.cond);
-    if_node->ifStmt.thenBranch = generate(node->ifnode.thenBranch);
-    if_node->ifStmt.elseBranch =
-        node->ifnode.elseBranch ? generate(node->ifnode.elseBranch) : nullptr;
+    auto &ifStmt = if_node->as<HIRIf>();
+    ifStmt.cond = generate(srcIf.cond);
+    ifStmt.thenBranch = generate(srcIf.thenBranch);
+    ifStmt.elseBranch =
+        srcIf.elseBranch ? generate(srcIf.elseBranch) : nullptr;
     if_node->type = node->type;
     if_node->loc = node->loc;
     return if_node;
@@ -170,8 +180,9 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_BLOCK: {
     HIRNode *block = new HIRNode(ASTKind::AST_BLOCK);
-    block->blockStmts = new std::vector<HIRNode *>();
-    lowerStatements(node->blockStmts, block->blockStmts);
+    auto *stmts = new std::vector<HIRNode *>();
+    block->as<HIRBlock>().stmts = stmts;
+    lowerStatements(node->as<ASTBlock>().stmts, stmts);
     block->loc = node->loc;
     return block;
   }
@@ -180,7 +191,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     HIRNode *return_node = new HIRNode(ASTKind::AST_RETURN);
     return_node->type = node->type;
     return_node->loc = node->loc;
-    return_node->ret.value = generate(node->ret.value);
+    return_node->as<HIRRet>().value = generate(node->as<ASTRet>().value);
     return return_node;
   }
 
@@ -233,24 +244,29 @@ ASTKind literalKindForType(const SA::Type *type) {
 } // namespace
 
 void HIRGenerator::classifyGlobals(HIRNode *module) {
-  if (!module || module->kind != AST_BLOCK || !module->blockStmts)
+  auto *block = module && module->kind == AST_BLOCK ? module->tryAs<HIRBlock>() : nullptr;
+  if (!block || !block->stmts)
     return;
 
   std::vector<HIRNode *> initStmts;
 
-  for (HIRNode *stmt : *module->blockStmts) {
+  for (HIRNode *stmt : *block->stmts) {
     if (!stmt)
       continue;
 
-    if (stmt->kind != AST_ASSIGN || !stmt->isglobal || !stmt->assign.isDec)
+    if (stmt->kind != AST_ASSIGN || !stmt->isglobal)
+      continue;
+    auto &assign = stmt->as<HIRAssign>();
+    if (!assign.isDec)
       continue;
 
-    HIRNode *target = stmt->assign.target;
-    if (!target || target->kind != AST_VAR || !target->name ||
-        target->name[0] == '\0')
+    HIRNode *target = assign.target;
+    if (!target || target->kind != AST_VAR)
+      continue;
+    const std::string &name = target->as<std::string>();
+    if (name.empty())
       continue;
 
-    const std::string name(target->name);
     SA::Type *valueType = stmt->type ? stmt->type : target->type;
     auto makeNullNode = [&]() {
       auto *nullInit = new HIRNode(ASTKind::AST_NULL);
@@ -259,27 +275,27 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
       return nullInit;
     };
 
-    if (!stmt->assign.value) {
+    if (!assign.value) {
       nonConstVar[name] = stmt;
-      stmt->assign.value = makeNullNode();
+      assign.value = makeNullNode();
       continue;
     }
 
-    ConstValue result = isConst(stmt->assign.value, constGlobalVars);
+    ConstValue result = isConst(assign.value, constGlobalVars);
     if (result.isConst) {
       constGlobalVars[name] = result;
       ASTKind litKind = literalKindForType(result.type);
-      if (litKind != AST_NULL && stmt->assign.value->kind != litKind) {
+      if (litKind != AST_NULL && assign.value->kind != litKind) {
         HIRNode *folded = createLiteral(result.value, result.type, litKind);
-        folded->loc = stmt->assign.value->loc;
-        stmt->assign.value = folded;
+        folded->loc = assign.value->loc;
+        assign.value = folded;
       }
       continue;
     }
 
     nonConstVar[name] = stmt;
-    HIRNode *origValue = stmt->assign.value;
-    stmt->assign.value = makeNullNode();
+    HIRNode *origValue = assign.value;
+    assign.value = makeNullNode();
 
     HIRNode *initTarget = cloneNode(target);
     initTarget->isglobal = true;
@@ -300,21 +316,24 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
     pendingGlobalInits.clear();
   }
 
-  if (initStmts.empty() || !sharedGlobalInit || !sharedGlobalInit->fn.body)
+  if (initStmts.empty() || !sharedGlobalInit)
     return;
-  sharedGlobalInit->fn.body->insert(sharedGlobalInit->fn.body->end(),
-                                    initStmts.begin(), initStmts.end());
+  auto &initFn = sharedGlobalInit->as<HIRFn>();
+  if (!initFn.body)
+    return;
+  initFn.body->insert(initFn.body->end(), initStmts.begin(), initStmts.end());
 }
 
 HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   const bool isRootModule = moduleGenerationDepth == 0;
   if (isRootModule) {
     sharedGlobalInit = new HIRNode(ASTKind::AST_FN);
-    sharedGlobalInit->fn.name = strdup("globalInit");
-    sharedGlobalInit->fn.params = new std::vector<SA::Param *>();
-    sharedGlobalInit->fn.body = new std::vector<HIRNode *>();
-    sharedGlobalInit->fn.paramCount = 0;
-    sharedGlobalInit->fn.isInternal = true;
+    auto &initFn = sharedGlobalInit->as<HIRFn>();
+    initFn.name = "globalInit";
+    initFn.params = new std::vector<SA::Param *>();
+    initFn.body = new std::vector<HIRNode *>();
+    initFn.paramCount = 0;
+    initFn.isInternal = true;
     sharedGlobalInit->type = new SA::Type(VOID, nullptr);
     if (node)
       sharedGlobalInit->loc = node->loc;
@@ -326,9 +345,10 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   HIRNode *module = lowered;
   if (!module || module->kind != AST_BLOCK) {
     module = new HIRNode(ASTKind::AST_BLOCK);
-    module->blockStmts = new std::vector<HIRNode *>();
+    auto *stmts = new std::vector<HIRNode *>();
+    module->as<HIRBlock>().stmts = stmts;
     if (lowered)
-      module->blockStmts->push_back(lowered);
+      stmts->push_back(lowered);
     if (node)
       module->loc = node->loc;
   }
@@ -336,20 +356,25 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   classifyGlobals(module);
 
   --moduleGenerationDepth;
-  if (isRootModule && sharedGlobalInit && sharedGlobalInit->fn.body &&
-      !sharedGlobalInit->fn.body->empty()) {
-    module->blockStmts->insert(module->blockStmts->begin(), sharedGlobalInit);
-    for (HIRNode *stmt : *module->blockStmts) {
-      if (!stmt || stmt->kind != AST_FN || !stmt->fn.name ||
-          strcmp(stmt->fn.name, "main") != 0)
-        continue;
-      if (!stmt->fn.body)
-        stmt->fn.body = new std::vector<HIRNode *>();
-      HIRNode *initCall = createCall("globalInit", new std::vector<HIRNode *>(),
-                                     new SA::Type(VOID, nullptr));
-      initCall->loc = stmt->loc;
-      stmt->fn.body->insert(stmt->fn.body->begin(), initCall);
-      break;
+  if (isRootModule && sharedGlobalInit) {
+    auto &initFn = sharedGlobalInit->as<HIRFn>();
+    auto &moduleBlock = module->as<HIRBlock>();
+    if (initFn.body && !initFn.body->empty()) {
+      moduleBlock.stmts->insert(moduleBlock.stmts->begin(), sharedGlobalInit);
+      for (HIRNode *stmt : *moduleBlock.stmts) {
+        if (!stmt || stmt->kind != AST_FN)
+          continue;
+        auto &fn = stmt->as<HIRFn>();
+        if (fn.name != "main")
+          continue;
+        if (!fn.body)
+          fn.body = new std::vector<HIRNode *>();
+        HIRNode *initCall = createCall("globalInit", new std::vector<HIRNode *>(),
+                                       new SA::Type(VOID, nullptr));
+        initCall->loc = stmt->loc;
+        fn.body->insert(fn.body->begin(), initCall);
+        break;
+      }
     }
   }
   if (isRootModule)

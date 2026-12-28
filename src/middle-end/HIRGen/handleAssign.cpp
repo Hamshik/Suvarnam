@@ -2,36 +2,37 @@
 #include "middle-end/HIRGen/HIRGen.hpp"
 
 HIRNode *HIRGenerator::handleAssign(ASTNode* node) {
+  const auto &assign = node->as<ASTAssign>();
   HIRNode *target = nullptr;
 
-  switch (node->assign.lhs->kind) {
+  switch (assign.lhs->kind) {
   case AST_VAR: {
-    target = generate(node->assign.lhs);
-    target->isglobal = node->assign.lhs->isglobal;
+    target = generate(assign.lhs);
+    target->isglobal = assign.lhs->isglobal;
     break;
   }
 
   case AST_INDEX: {
-    node->assign.lhs->index.islhs = true;
-    target = generate(node->assign.lhs);
+    assign.lhs->as<ASTIndex>().islhs = true;
+    target = generate(assign.lhs);
     break;
   }
 
   case AST_MEMBER: {
-    target = generate(node->assign.lhs);
+    target = generate(assign.lhs);
     break;
   }
 
   case AST_STATIC_MEMBER: {
-    target = generate(node->assign.lhs);
+    target = generate(assign.lhs);
     break;
   }
 
   case AST_UNOP: {
-    if (node->assign.lhs->unop.op != OP_DEREF)
+    if (assign.lhs->as<ASTUnop>().op != OP_DEREF)
       break;
 
-    target = generate(node->assign.lhs);
+    target = generate(assign.lhs);
     break;
   }
 
@@ -40,33 +41,36 @@ HIRNode *HIRGenerator::handleAssign(ASTNode* node) {
   default:
     fprintf(stderr,
             "[HIRGen] Error: Unhandled Assignment LHS kind %d at line %zu\n",
-            node->assign.lhs->kind, (size_t)node->loc.firstLn);
+            assign.lhs->kind, (size_t)node->loc.firstLn);
     return nullptr;
   }
 
-  if (node->assign.rhs && node->assign.rhs->kind == AST_TERNARY &&
-      node->assign.op == OP_ASSIGN && node->assign.lhs->kind == AST_VAR) {
+  if (assign.rhs && assign.rhs->kind == AST_TERNARY &&
+      assign.op == OP_ASSIGN && assign.lhs->kind == AST_VAR) {
+    const auto &ternary = assign.rhs->as<ASTTernary>();
     auto *block = new HIRNode(ASTKind::AST_BLOCK);
-    block->blockStmts = new std::vector<HIRNode *>();
+    auto *stmts = new std::vector<HIRNode *>();
+    block->as<HIRBlock>().stmts = stmts;
     block->type = node->type;
     block->loc = node->loc;
 
     HIRNode *nullValue = new HIRNode(ASTKind::AST_NULL);
     nullValue->type = node->type;
-    nullValue->loc = node->assign.rhs->loc;
+    nullValue->loc = assign.rhs->loc;
     HIRNode *initialize =
-        createAssign(target, nullValue, OP_ASSIGN, node->assign.isDec);
+        createAssign(target, nullValue, OP_ASSIGN, assign.isDec);
     initialize->isglobal = node->isglobal;
     initialize->isDynamic = node->isDynamic;
     initialize->isMutable = node->ismut;
     initialize->hasMutableInfo = true;
     initialize->loc = node->loc;
-    block->blockStmts->push_back(initialize);
+    stmts->push_back(initialize);
 
     HIRNode *ifNode = new HIRNode(ASTKind::AST_IF);
-    ifNode->ifStmt.cond = generate(node->assign.rhs->ternary.cond);
+    auto &ifStmt = ifNode->as<HIRIf>();
+    ifStmt.cond = generate(ternary.cond);
     ifNode->type = nullptr;
-    ifNode->loc = node->assign.rhs->loc;
+    ifNode->loc = assign.rhs->loc;
     auto makeBranchAssign = [&](ASTNode *value) {
       HIRNode *branchTarget = cloneNode(target);
       HIRNode *branchValue = generate(value);
@@ -76,18 +80,18 @@ HIRNode *HIRGenerator::handleAssign(ASTNode* node) {
       branch->loc = value->loc;
       return branch;
     };
-    ifNode->ifStmt.thenBranch =
-        makeBranchAssign(node->assign.rhs->ternary.thenExpr);
-    ifNode->ifStmt.elseBranch =
-        makeBranchAssign(node->assign.rhs->ternary.elseExpr);
-    block->blockStmts->push_back(ifNode);
-    block->blockStmts->push_back(cloneNode(target));
+    ifStmt.thenBranch =
+        makeBranchAssign(ternary.thenExpr);
+    ifStmt.elseBranch =
+        makeBranchAssign(ternary.elseExpr);
+    stmts->push_back(ifNode);
+    stmts->push_back(cloneNode(target));
     return block;
   }
 
-  HIRNode *value = generate(node->assign.rhs);
+  HIRNode *value = generate(assign.rhs);
 
-  auto n = createAssign(target, value, node->assign.op, node->assign.isDec);
+  auto n = createAssign(target, value, assign.op, assign.isDec);
 
   n->isglobal = node->isglobal;
   n->isDynamic = node->isDynamic;

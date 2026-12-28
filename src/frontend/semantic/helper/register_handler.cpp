@@ -11,40 +11,42 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     return;
 
   if (n->kind == AST_BLOCK) {
-    if (n->blockStmts) {
-      for (ASTNode *stmt : *n->blockStmts)
+    const auto &block = n->as<ASTBlock>();
+    if (block.stmts) {
+      for (ASTNode *stmt : *block.stmts)
         regGlobalVarAndFn(stmt);
     }
     return;
   }
 
-  if (n->kind == AST_ENUM && n->enums.isClass &&
-      n->enums.classNode &&
-      n->enums.classNode->kind == AST_CLASS) {
-    ASTNode *classNode = n->enums.classNode;
-    std::string className =
-        classNode->classDecl.name ? classNode->classDecl.name : "";
-    if (!className.empty()) {
-      if (ctx->sym.structExists(className) != SUCCESS)
-        ctx->sym.classDeclare(className, classNode);
-      else if (ctx->sym.structDefinition(className) != classNode)
-        panic(n->loc, SEM_VAR_REDECL, className);
+  if (n->kind == AST_ENUM) {
+    const auto &enums = n->as<ASTEnum>();
+    if (enums.isClass && enums.classNode && enums.classNode->kind == AST_CLASS) {
+      ASTNode *classNode = enums.classNode;
+      const auto &classDecl = classNode->as<ASTClassDecl>();
+      const std::string &className = classDecl.name;
+      if (!className.empty()) {
+        if (ctx->sym.structExists(className) != SUCCESS)
+          ctx->sym.classDeclare(const_cast<std::string &>(className), classNode);
+        else if (ctx->sym.structDefinition(className) != classNode)
+          panic(n->loc, SEM_VAR_REDECL, className);
+      }
+      if (classDecl.methods) {
+        for (ASTNode *method : *classDecl.methods)
+          regGlobalVarAndFn(method);
+      }
+      return;
     }
-    if (classNode->classDecl.methods) {
-      for (ASTNode *method : *classNode->classDecl.methods)
-        regGlobalVarAndFn(method);
-    }
-    return;
   }
 
   if (n->kind == AST_CLASS) {
-    std::string struct_name = n->classDecl.name ? n->classDecl.name : "";
-    ctx->sym.classDeclare(struct_name, n);
+    const auto &classDecl = n->as<ASTClassDecl>();
+    ctx->sym.classDeclare(const_cast<std::string &>(classDecl.name), n);
     // Methods use the existing function registry for now. This makes their
     // signatures visible before any function body is checked, like top-level
     // functions. HIR lowering can later turn them into ordinary functions.
-    if (n->classDecl.methods) {
-      for (ASTNode *method : *n->classDecl.methods)
+    if (classDecl.methods) {
+      for (ASTNode *method : *classDecl.methods)
         regGlobalVarAndFn(method);
     }
     return;
@@ -52,8 +54,9 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
 
   // Capture every function signature early
   if (n->kind == AST_FN) {
-    const char *fn_name = n->fn_def.symbolName ? n->fn_def.symbolName
-                                               : n->fn_def.name;
+    const auto &fn_def = n->as<ASTFnDef>();
+    const char *fn_name = !fn_def.symbolName.empty() ? fn_def.symbolName.c_str()
+                                                     : fn_def.name.c_str();
 
     // Ensure the function isn't duplicated
     if (ctx->sym.fnFind(fn_name) != nullptr) {
@@ -61,10 +64,10 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     }
 
     bool is_illegal = false;
-    for (int i = 0; i < n->fn_def.paramCount; ++i) {
-      if (n->fn_def.params[i].is_variadic) {
-        bool paramTyAreEq = i+1 < n->fn_def.paramCount &&
-            typesAreEqual(n->fn_def.params[i].type->inner, n->fn_def.params[i+1].type->inner);
+    for (int i = 0; i < fn_def.paramCount; ++i) {
+      if (fn_def.params[i].is_variadic) {
+        bool paramTyAreEq = i+1 < fn_def.paramCount &&
+            typesAreEqual(fn_def.params[i].type->inner, fn_def.params[i+1].type->inner);
         if(paramTyAreEq)
           panic(n->loc, SEM_OTHER_ERROR, "both datatype of same kind is ambigous for varg param");
         
@@ -78,11 +81,11 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     FnSymbol *f = new FnSymbol;
     f->name = strdup(fn_name);
     f->ret = n->type; // e.g., I32, VOID, PTR
-    f->paramCount = n->fn_def.paramCount;
+    f->paramCount = fn_def.paramCount;
 
     // Transfer parameter types to symbol record
     f->params = (SA::Param *)calloc((size_t)f->paramCount, sizeof(SA::Param));
-    SA::Param *curr_p = n->fn_def.params;
+    SA::Param *curr_p = fn_def.params;
     for (int i = 0; i < f->paramCount && curr_p; ++i) {
       f->params[i] = curr_p[i];
     }
@@ -101,15 +104,17 @@ void Semantic::registerGlobalVariables(ASTNode *n) {
     return;
 
   if (n->kind == AST_BLOCK) {
-    if (n->blockStmts) {
-      for (ASTNode *stmt : *n->blockStmts)
+    const auto &block = n->as<ASTBlock>();
+    if (block.stmts) {
+      for (ASTNode *stmt : *block.stmts)
         registerGlobalVariables(stmt);
     }
     return;
   }
 
-  if (n->kind == AST_ASSIGN && n->assign.isDec) {
-    if (n->assign.lhs && n->assign.lhs->kind == AST_VAR) {
+  if (n->kind == AST_ASSIGN) {
+    const auto &assignNode = n->as<ASTAssign>();
+    if (assignNode.isDec && assignNode.lhs && assignNode.lhs->kind == AST_VAR) {
       n->isglobal = true;
       assign(n);
     }

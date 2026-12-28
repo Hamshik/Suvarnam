@@ -131,10 +131,11 @@ exitcode_t SemanticSymTable::exists(ASTNode *n) {
   if (n->kind != AST_VAR)
     return NOT_DECLARED;
 
+  const std::string &varName = n->as<std::string>();
   SemanticSymbolRecord *symbol =
-      n->isglobal ? getTopScope(n->var) : findSym(n->var);
+      n->isglobal ? getTopScope(varName.c_str()) : findSym(varName.c_str());
   if (!symbol) {
-    if (n->isglobal && findSym(n->var)) {
+    if (n->isglobal && findSym(varName.c_str())) {
       return NOT_DEC_AT_GLOB_SCOPE;
     }
     return NOT_DECLARED;
@@ -219,7 +220,7 @@ void SemanticSymTable::pop() {
 void SemanticSymTable::clearSym() { top()->symbols.clear(); }
 
 bool SemanticSymTable::fnDeclare(ASTNode *node_ptr) {
-  return fnDeclareAs(node_ptr, node_ptr->fn_def.name);
+  return fnDeclareAs(node_ptr, node_ptr->as<ASTFnDef>().name.c_str());
 }
 
 bool SemanticSymTable::fnDeclareAs(ASTNode *node_ptr, const char *name) {
@@ -236,8 +237,9 @@ bool SemanticSymTable::fnDeclareAs(ASTNode *node_ptr, const char *name) {
   if (!fn->name) {
     die_allocation("strdup");
   }
-  fn->params = node_ptr->fn_def.params;
-  fn->paramCount = node_ptr->fn_def.paramCount;
+  const auto &fn_def = node_ptr->as<ASTFnDef>();
+  fn->params = fn_def.params;
+  fn->paramCount = fn_def.paramCount;
   fn->ret = node_ptr->type;
   fn->isReturned = false;
   fn->node_ptr = node_ptr;

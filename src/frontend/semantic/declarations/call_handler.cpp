@@ -52,9 +52,10 @@ UserParameterInfo inspectUserParameters(FnSymbol *function,
 } // namespace
 
 bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
-  if (n->call.receiver && n->call.receiver->kind == AST_VAR &&
-      n->call.receiver->var) {
-    const std::string receiverName = n->call.receiver->var;
+  auto &call = n->as<ASTCall>();
+  if (call.receiver && call.receiver->kind == AST_VAR &&
+      !call.receiver->as<std::string>().empty()) {
+    const std::string &receiverName = call.receiver->as<std::string>();
     const bool staticSelf =
         currFnStatic && !currClass.empty() && receiverName == "self" &&
         !ctx->sym.findSym("self");
@@ -63,40 +64,40 @@ bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
         !ctx->sym.findSym(receiverName.c_str());
     if (staticSelf || classReceiver) {
       const std::string owner = staticSelf ? currClass : receiverName;
-      const std::string methodName = owner + "::" + n->call.name;
+      const std::string methodName = owner + "::" + call.name;
       FnSymbol *method = ctx->sym.fnFind(methodName.c_str());
       if (method) {
-        if (!method->node_ptr || !method->node_ptr->fn_def.isStatic) {
+        if (!method->node_ptr || !method->node_ptr->as<ASTFnDef>().isStatic) {
           panic(n->loc, SEM_OTHER_ERROR,
                 "Instance methods require an object receiver");
           return false;
         }
-        n->call.staticOwner = strdup(owner.c_str());
-        ast_free(n->call.receiver);
-        n->call.receiver = nullptr;
+        call.staticOwner = owner;
+        ast_free(call.receiver);
+        call.receiver = nullptr;
       }
     }
   }
 
-  lookupName = n->call.name;
-  if (n->call.staticOwner) {
-    lookupName = std::string(n->call.staticOwner) + "::" + n->call.name;
-    if (!n->call.resolvedName)
-      n->call.resolvedName = strdup(lookupName.c_str());
+  lookupName = call.name;
+  if (!call.staticOwner.empty()) {
+    lookupName = call.staticOwner + "::" + call.name;
+    if (call.resolvedName.empty())
+      call.resolvedName = lookupName;
   }
-  if (!n->call.receiver && !currClass.empty()) {
-    const std::string classMethodName = currClass + "::" + n->call.name;
+  if (!call.receiver && !currClass.empty()) {
+    const std::string classMethodName = currClass + "::" + call.name;
     FnSymbol *method = ctx->sym.fnFind(classMethodName.c_str());
     if (method) {
       lookupName = classMethodName;
-      if (!n->call.resolvedName)
-        n->call.resolvedName = strdup(lookupName.c_str());
-      if (method->node_ptr && !method->node_ptr->fn_def.isStatic)
-        n->call.receiver = newVar("self", UNKNOWN, n->loc);
+      if (call.resolvedName.empty())
+        call.resolvedName = lookupName;
+      if (method->node_ptr && !method->node_ptr->as<ASTFnDef>().isStatic)
+        call.receiver = newVar("self", UNKNOWN, n->loc);
     }
   }
-  if (n->call.receiver) {
-    SA::Type *receiverType = checkExpr(n->call.receiver);
+  if (call.receiver) {
+    SA::Type *receiverType = checkExpr(call.receiver);
     if (!receiverType || receiverType->isPoisonTy())
       return false;
     if (receiverType->kind != SA::USER_DEFINED || !receiverType->objType) {
@@ -104,23 +105,24 @@ bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
             "Method calls require an instance of a class");
       return false;
     }
-    lookupName = *receiverType->objType + "::" + n->call.name;
+    lookupName = *receiverType->objType + "::" + call.name;
     FnSymbol *method = ctx->sym.fnFind(lookupName.c_str());
-    if (method && method->node_ptr->fn_def.isStatic) {
+    if (method && method->node_ptr->as<ASTFnDef>().isStatic) {
       warn(n->loc, (warnc_t)SEM_OTHER_ERROR,
             "Static methods must be called with Class::method, the function called will be droped");
     }
-    if (!n->call.resolvedName)
-      n->call.resolvedName = strdup(lookupName.c_str());
+    if (call.resolvedName.empty())
+      call.resolvedName = lookupName;
   }
   return true;
 }
 
 bool Semantic::checkCallArguments(ASTNode *n, const ResolvedSig &sig,
                                   FnSymbol *f, int parameterOffset) {
+  const auto &call = n->as<ASTCall>();
   BuiltinFunction *builtin =
-      n->call.receiver ? nullptr
-                       : BuiltinRegistry::instance().lookup(n->call.name);
+      call.receiver ? nullptr
+                    : BuiltinRegistry::instance().lookup(call.name.c_str());
   const UserParameterInfo userParameters =
       inspectUserParameters(f, parameterOffset);
 
@@ -142,7 +144,7 @@ bool Semantic::checkCallArgument(ASTNode *call, ASTNode *argument,
     return false;
   if (expected && expected->base != UNKNOWN &&
       !typesAreCompatible(actual, expected)) {
-    panic(call->loc, SEM_ARG_TYPE_MISMATCH, call->call.name);
+    panic(call->loc, SEM_ARG_TYPE_MISMATCH, call->as<ASTCall>().name);
     return false;
   }
   return true;
@@ -152,17 +154,18 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
                                              const ResolvedSig &sig,
                                              FnSymbol *f,
                                              int parameterOffset) {
-  const int argc = countCallArguments(n->call.args);
+  const auto &call = n->as<ASTCall>();
+  const int argc = countCallArguments(call.args);
   if (argc != (int)sig.paramCount) {
-    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    panic(n->loc, SEM_ARGC_MISMATCH, call.name);
     return false;
   }
 
   BuiltinFunction *b =
-      n->call.receiver ? nullptr
-                       : BuiltinRegistry::instance().lookup(n->call.name);
+      call.receiver ? nullptr
+                    : BuiltinRegistry::instance().lookup(call.name.c_str());
   for (int i = 0; i < sig.paramCount; ++i) {
-    ASTNode *current = (*n->call.args)[i];
+    ASTNode *current = (*call.args)[i];
     SA::Type *expected = nullptr;
     if (f && i + parameterOffset < f->paramCount) {
       expected = f->params[i + parameterOffset].type;
@@ -177,8 +180,9 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
 }
 
 bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
+  const auto &call = n->as<ASTCall>();
   BuiltinFunction *builtin =
-      BuiltinRegistry::instance().lookup(n->call.name);
+      BuiltinRegistry::instance().lookup(call.name.c_str());
   if (!builtin)
     return false;
 
@@ -189,14 +193,14 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
     ++fixedParamCount;
   }
 
-  const size_t argc = n->call.args ? n->call.args->size() : 0;
+  const size_t argc = call.args ? call.args->size() : 0;
   if (argc < fixedParamCount) {
-    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    panic(n->loc, SEM_ARGC_MISMATCH, call.name);
     return false;
   }
 
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, (*n->call.args)[i],
+    if (!checkCallArgument(n, (*call.args)[i],
                            builtin->param_types[i]->type))
       return false;
   }
@@ -205,7 +209,7 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
                                ? nullptr
                                : builtin->param_types.back()->type;
   for (size_t i = fixedParamCount; i < argc; ++i) {
-    if (!checkCallArgument(n, (*n->call.args)[i], variadicType))
+    if (!checkCallArgument(n, (*call.args)[i], variadicType))
       return false;
   }
   return true;
@@ -214,6 +218,7 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
 bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
                                                int parameterOffset,
                                                size_t fixedParamCount) {
+  const auto &call = n->as<ASTCall>();
   std::vector<SA::Type *> variadicTypes;
   for (int i = fixedParamCount + parameterOffset; i < f->paramCount; ++i) {
     if (f->params[i].is_variadic) {
@@ -222,14 +227,14 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
     }
   }
 
-  const int argc = countCallArguments(n->call.args);
+  const int argc = countCallArguments(call.args);
   if (argc < (int)fixedParamCount) {
-    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    panic(n->loc, SEM_ARGC_MISMATCH, call.name);
     return false;
   }
 
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, (*n->call.args)[i],
+    if (!checkCallArgument(n, (*call.args)[i],
                            f->params[i + parameterOffset].type))
       return false;
   }
@@ -237,7 +242,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
   size_t currentGroup = 0;
   std::vector<bool> groupHasArgument(variadicTypes.size(), false);
   for (int i = static_cast<int>(fixedParamCount); i < argc; ++i) {
-    ASTNode *currentArgument = (*n->call.args)[i];
+    ASTNode *currentArgument = (*call.args)[i];
     SA::Type *noHint = nullptr;
     SA::Type *actual = checkExpr(currentArgument, noHint);
     if (!actual || actual->isPoisonTy())
@@ -251,7 +256,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
         break;
     }
     if (variadicTypes.empty()) {
-      panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+      panic(n->loc, SEM_ARGC_MISMATCH, call.name);
       return false;
     }
     if (group >= variadicTypes.size())
@@ -260,7 +265,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
     SA::Type *expected = variadicTypes[group];
     if (expected && expected->base == LIST) {
       if (!typesAreCompatible(actual, expected)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
+        panic(n->loc, SEM_ARG_TYPE_MISMATCH, call.name);
         return false;
       }
     } else {
@@ -272,7 +277,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
         return false;
       if (expected && expected->base != UNKNOWN && expected->base != ANY &&
           !typesAreCompatible(checked, expected)) {
-        panic(n->loc, SEM_ARG_TYPE_MISMATCH, n->call.name);
+        panic(n->loc, SEM_ARG_TYPE_MISMATCH, call.name);
         return false;
       }
     }
@@ -284,7 +289,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
   if (variadicTypes.size() > 1) {
     if (!std::all_of(groupHasArgument.begin(), groupHasArgument.end(),
                      [](bool hasArgument) { return hasArgument; })) {
-      panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+      panic(n->loc, SEM_ARGC_MISMATCH, call.name);
       return false;
     }
   }
@@ -292,7 +297,10 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
 }
 
 SA::Type *Semantic::call(ASTNode *n) {
-  if (!n || !n->call.name)
+  if (!n)
+    return nullptr;
+  auto &call = n->as<ASTCall>();
+  if (call.name.empty())
     return nullptr;
 
   std::string lookupName;
@@ -300,12 +308,12 @@ SA::Type *Semantic::call(ASTNode *n) {
     return nullptr;
 
   // Special handling for built-in 'len' property
-  if (!n->call.receiver && strcmp(n->call.name, "len") == 0) {
-    if (!n->call.args || n->call.args->size() != 1) {
+  if (!call.receiver && call.name == "len") {
+    if (!call.args || call.args->size() != 1) {
       panic(n->loc, SEM_ARGC_MISMATCH, "len");
       return nullptr;
     }
-    SA::Type *argType = checkExpr((*n->call.args)[0]);
+    SA::Type *argType = checkExpr((*call.args)[0]);
     if (!argType || argType->isPoisonTy())
       return argType;
     if (argType->base != LIST) {
@@ -318,11 +326,12 @@ SA::Type *Semantic::call(ASTNode *n) {
 
   ResolvedSig sig = getCallSig(lookupName.c_str());
   FnSymbol *f = ctx->sym.fnFind(lookupName.c_str());
-  if (f && f->node_ptr && f->node_ptr->fn_def.owner) {
-    const auto &method = f->node_ptr->fn_def;
-    if (n->call.staticOwner && !method.isStatic) {
+  if (f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().owner.empty()) {
+    const auto &method = f->node_ptr->as<ASTFnDef>();
+    if (!call.staticOwner.empty() && !method.isStatic) {
       panic(n->loc, SEM_OTHER_ERROR,
-            logfMsg("Instance method '%s' reqiures instance of object '%s'", n->call.name, n->call.staticOwner));
+            logfMsg("Instance method '%s' reqiures instance of object '%s'",
+                    call.name.c_str(), call.staticOwner.c_str()));
       return nullptr;
     }
     if (method.access != ACCESS_PUBLIC && currClass != method.owner) {
@@ -331,13 +340,13 @@ SA::Type *Semantic::call(ASTNode *n) {
     }
   }
   const int parameterOffset =
-      n->call.receiver && f && f->node_ptr && f->node_ptr->fn_def.owner &&
-              !f->node_ptr->fn_def.isStatic
+      call.receiver && f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().owner.empty() &&
+              !f->node_ptr->as<ASTFnDef>().isStatic
           ? 1 : 0;
   sig.paramCount -= parameterOffset;
 
   if (!sig.exists) {
-    panic(n->loc, SEM_CALL_UNDEF_FN, n->call.name);
+    panic(n->loc, SEM_CALL_UNDEF_FN, call.name);
     return nullptr;
   }
 

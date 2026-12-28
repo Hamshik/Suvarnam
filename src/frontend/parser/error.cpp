@@ -112,7 +112,9 @@ std::string extractLookaheadLexeme(const Parser::context &ctx) {
   switch (kind) {
   case SymbolKind::S_IDENTIFIER: {
     ASTNode *node = val.as<ASTNode *>();
-    return (node && node->var) ? std::string(node->var) : tokenToLabel(kind);
+    return (node && node->kind == AST_VAR && !node->as<std::string>().empty())
+               ? node->as<std::string>()
+               : tokenToLabel(kind);
   }
   case SymbolKind::S_NUMBER:
   case SymbolKind::S_STRING_LITERAL:
@@ -120,8 +122,8 @@ std::string extractLookaheadLexeme(const Parser::context &ctx) {
   case SymbolKind::S_CHAR_LITERAL:
   case SymbolKind::S_NULL_LITERAL: {
     ASTNode *node = val.as<ASTNode *>();
-    return (node && node->literal.raw) ? std::string(node->literal.raw)
-                                       : tokenToLabel(kind);
+    const auto *lit = node ? node->tryAs<ASTLiteral>() : nullptr;
+    return (lit && !lit->raw.empty()) ? lit->raw : tokenToLabel(kind);
   }
   default:
     return tokenToLabel(kind);

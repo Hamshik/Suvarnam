@@ -97,16 +97,16 @@ void Importer::ensureSemantic(ASTMod *m) {
 }
 
 SA::Type *Importer::handleImport(ASTNode *n) {
-  char *path = n->importNode.path;
+  std::string &path = n->as<std::string>();
   bool already_imported = false;
-  ASTMod *mod = ctx->sym.loadMod(path, file->filename->c_str(), already_imported);
+  ASTMod *mod = ctx->sym.loadMod((char*)path.c_str(), (char*)file->filename->c_str(), already_imported);
   if (!mod) {
     panic(n->loc, SEM_IMPORT_FILE_NOT_FOUND, path);
     ctx->semantic.importParseFailed = true;
     return nullptr;
   }
 
-  n->importNode.path = mod->path; // path is already resloved in loadMod fn
+  path = mod->path ? mod->path : ""; // path is already resloved in loadMod fn
 
   if (!mod->parsed) {
     ctx->semantic.importParseFailed = true;

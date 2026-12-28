@@ -1,27 +1,25 @@
 #include "shared/nodes.h"
 
 ASTNode* newRange(ASTNode* start, ASTNode* end, ASTNode* step, bool isexslusive) {
-    ASTNode* node = new ASTNode();
-    node->kind = AST_RANGE;
-    node->range.start = start;
-    node->range.end = end;
-    node->range.step = step; // Will be NULL if no step is provided
+    ASTNode* node = new ASTNode(AST_RANGE);
+    auto &range = node->as<ASTRange>();
+    range.start = start;
+    range.end = end;
+    range.step = step; // Will be NULL if no step is provided
     node->type = new SA::Type(RANGE, NULL); // Initial type, semantic analysis will confirm
-    node->range.isexslusive = isexslusive;
+    range.isexslusive = isexslusive;
     return node;
 }
 
 ASTNode* newBreak(SA::Location loc) {
-    ASTNode *node = new ASTNode;
-    node->kind = AST_BREAK;
+    ASTNode *node = new ASTNode(AST_BREAK);
     node->type = NULL;
     node->loc = loc;
     return node;
 }
 
 ASTNode* newCont(SA::Location loc){
-    ASTNode* node = new ASTNode;
-    node->kind = AST_CONTINUE;
+    ASTNode* node = new ASTNode(AST_CONTINUE);
     node->type = NULL;
     node->loc = loc;
     return node;
@@ -29,23 +27,23 @@ ASTNode* newCont(SA::Location loc){
 
 
 ASTNode* newFor(const char* var, ASTNode *interable, ASTNode *body, SA::Location loc, bool ismut) {
-    ASTNode *node = new ASTNode;
-    node->kind = AST_FOR;
-    node->fornode.iterable = interable;
-    node->fornode.body = body;
-    node->fornode.iterator_var_name = strdup(var);
+    ASTNode *node = new ASTNode(AST_FOR);
+    auto &fornode = node->as<ASTFor>();
+    fornode.iterable = interable;
+    fornode.body = body;
+    fornode.iterator_var_name = var ? var : "";
     node->type = NULL;
-    node->fornode.isVarMut = ismut;
+    fornode.isVarMut = ismut;
     node->loc = loc;
     return node;
 }
 
 ASTNode* newWhile(ASTNode *cond, ASTNode *body, ASTNode* expr, SA::Location loc) {
-    ASTNode *node = new ASTNode;
-    node->kind = AST_WHILE;
-    node->whilenode.cond = cond;
-    node->whilenode.body = body;
-    node->whilenode.expr = expr;
+    ASTNode *node = new ASTNode(AST_WHILE);
+    auto &whilenode = node->as<ASTWhile>();
+    whilenode.cond = cond;
+    whilenode.body = body;
+    whilenode.expr = expr;
     node->type = NULL;
     node->loc = loc;
     return node;

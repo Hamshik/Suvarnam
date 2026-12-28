@@ -16,8 +16,9 @@ void Semantic::resloveNestedNumeric(ASTNode *n, SA::Type *t) {
     return;
   }
   if (n->kind == AST_LIST && t->kind == SA::PRIMITIVE && t->base == LIST) {
-    if (n->list.elements) {
-      for (ASTNode *elem : *n->list.elements) {
+    const auto &list = n->as<ASTList>();
+    if (list.elements) {
+      for (ASTNode *elem : *list.elements) {
         resloveNestedNumeric(elem, t->inner);
       }
     }
@@ -31,30 +32,32 @@ ASTNode *Semantic::getBaseVarNode(ASTNode *n) {
   if (n->kind == AST_VAR)
     return n;
   if (n->kind == AST_MEMBER)
-    return getBaseVarNode(n->member.target);
-  if (n->kind == AST_UNOP && n->unop.op == OP_DEREF)
-    return getBaseVarNode(n->unop.operand);
+    return getBaseVarNode(n->as<ASTMember>().target);
+  if (n->kind == AST_UNOP && n->as<ASTUnop>().op == OP_DEREF)
+    return getBaseVarNode(n->as<ASTUnop>().operand);
   if (n->kind == AST_INDEX)
-    return getBaseVarNode(n->index.target);
+    return getBaseVarNode(n->as<ASTIndex>().target);
   return nullptr;
 }
 
 // Helper to safely extract a variable name from raw variables or deref pointers
 const char *Semantic::getSafeName(ASTNode *lhs) {
   ASTNode *base = getBaseVarNode(lhs);
-  if (base && base->var)
-    return base->var;
+  if (base && base->kind == AST_VAR && !base->as<std::string>().empty())
+    return base->as<std::string>().c_str();
 
-  return lhs && lhs->kind == AST_UNOP && lhs->unop.op == OP_DEREF ? "ptr_target"
-                                                                  : "unknown";
+  return lhs && lhs->kind == AST_UNOP && lhs->as<ASTUnop>().op == OP_DEREF
+             ? "ptr_target"
+             : "unknown";
 }
 
 // 2. RESPONSIBILITY: Handle SA::Type Inference and Symbol Registration
 void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
-  ASTNode *rhs = n->assign.rhs;
-  if (rhs && rhs->kind == AST_NEW && rhs->newExpr.isMutable)
+  auto &assignNode = n->as<ASTAssign>();
+  ASTNode *rhs = assignNode.rhs;
+  if (rhs && rhs->kind == AST_NEW && rhs->as<ASTNewExpr>().isMutable)
     n->ismut = true;
-  const char *var_name = getSafeName(n->assign.lhs);
+  const char *var_name = getSafeName(assignNode.lhs);
   const bool declaredAny =
       n->type && n->type->kind == SA::PRIMITIVE && n->type->base == ANY;
   n->isDynamic =
@@ -62,13 +65,13 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
       n->type->kind == SA::PRIMITIVE &&
       n->type->base == ANY;
 
-  if (n->assign.isDec &&
+  if (assignNode.isDec &&
       (!lhs_t || (lhs_t->kind == SA::PRIMITIVE && lhs_t->base == UNKNOWN))) {
     lhs_t = rhs_t;
-  } else if (n->assign.isDec && declaredAny &&
+  } else if (assignNode.isDec && declaredAny &&
              !(rhs_t->kind == SA::PRIMITIVE && rhs_t->base == ANY)) {
     lhs_t = rhs_t;
-  } else if (n->assign.isDec && lhs_t &&
+  } else if (assignNode.isDec && lhs_t &&
              lhs_t->kind == SA::PRIMITIVE && lhs_t->base == ANY) {
     lhs_t = rhs_t;
   }
@@ -108,8 +111,10 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
 
   // Base Case: If we hit a raw variable container
   if (n->kind == AST_VAR) {
+    const std::string &varName = n->as<std::string>();
     symbol =
-        n->isglobal ? ctx->sym.getTopScope(n->var) : ctx->sym.findSym(n->var);
+        n->isglobal ? ctx->sym.getTopScope(varName.c_str())
+                    : ctx->sym.findSym(varName.c_str());
     // Look up the symbol definition record from the Symbol Table
     // (Replace 'getTopScope' or your local scope lookup as needed)
     if (symbol) {
@@ -120,43 +125,46 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
   }
 
   if (n->kind == AST_MEMBER) {
-    if (n->member.is_static)
-      return n->member.is_mutable;
+    const auto &member = n->as<ASTMember>();
+    if (member.is_static)
+      return member.is_mutable;
 
-    ASTNode *target = n->member.target;
+    ASTNode *target = member.target;
     const bool isMutableReceiver =
         !currClass.empty() && !currFnStatic && target &&
-        target->kind == AST_VAR && target->var &&
-        strcmp(target->var, "self") == 0;
-    return n->member.is_mutable &&
+        target->kind == AST_VAR && target->as<std::string>() == "self";
+    return member.is_mutable &&
            (isMutableReceiver || verifyExprPathIsMut(target));
   }
 
   if (n->kind == AST_STATIC_MEMBER)
-    return n->staticMember.is_mutable;
+    return n->as<ASTStaticMember>().is_mutable;
 
   // Dereference Case: e.g., *i1, **i2, ***i3
-  if (n->kind == AST_UNOP && n->unop.op == OP_DEREF) {
+  if (n->kind == AST_UNOP && n->as<ASTUnop>().op == OP_DEREF) {
+    const auto &unop = n->as<ASTUnop>();
     // 🎯 RUST RULE: To write through a pointer (*i = x),
     // the POINTER TYPE LAYER itself must be a mutable pointer type.
     // Check if the inner operand's type structure is marked mutable.
-    if (n->unop.operand && n->unop.operand->type) {
-      if (n->unop.operand->type->base == PTR && n->unop.operand->var && n->unop.operand->kind == AST_VAR) {
-        n->unop.operand->ismut =
+    if (unop.operand && unop.operand->type) {
+      if (unop.operand->type->base == PTR && unop.operand->kind == AST_VAR &&
+          !unop.operand->as<std::string>().empty()) {
+        const std::string &opName = unop.operand->as<std::string>();
+        unop.operand->ismut =
             n->isglobal
-                ? ctx->sym.getTopScope(n->unop.operand->var)->is_mutable
-                : ctx->sym.findSym(n->unop.operand->var)->is_mutable;
-        n->type->ismut = n->unop.operand->ismut;
-        return n->unop.operand->ismut;
+                ? ctx->sym.getTopScope(opName.c_str())->is_mutable
+                : ctx->sym.findSym(opName.c_str())->is_mutable;
+        n->type->ismut = unop.operand->ismut;
+        return unop.operand->ismut;
       }
     }
     // Recurse down to ensure the base pointer container path is valid
-    return verifyExprPathIsMut(n->unop.operand);
+    return verifyExprPathIsMut(unop.operand);
   }
 
   // Array Index Case: e.g., arr[0]
   if (n->kind == AST_INDEX) {
-    return verifyExprPathIsMut(n->index.target);
+    return verifyExprPathIsMut(n->as<ASTIndex>().target);
   }
 
   return false;
@@ -164,6 +172,7 @@ bool Semantic::verifyExprPathIsMut(ASTNode *n) {
 
 // 3. RESPONSIBILITY: Final SA::Type & Pointer Consistency
 bool Semantic::validateAssign(ASTNode *n, SA::Type *lhs_t, SA::Type *rhs_t) {
+  auto &assignNode = n->as<ASTAssign>();
   if (!lhs_t || !rhs_t)
     return false;
   if (lhs_t->isPoisonTy() || rhs_t->isPoisonTy())
@@ -179,8 +188,8 @@ bool Semantic::validateAssign(ASTNode *n, SA::Type *lhs_t, SA::Type *rhs_t) {
 
   // Structural type validation
   if (!typesAreEqual(lhs_t, rhs_t) && !isnum) {
-    panic(n->assign.rhs->loc, SEM_ASSIGN_TYPE_MISMATCH,
-          getSafeName(n->assign.lhs));
+    panic(assignNode.rhs->loc, SEM_ASSIGN_TYPE_MISMATCH,
+          getSafeName(assignNode.lhs));
     n->type = SA::Type::poison();
     return false;
   }
@@ -201,7 +210,7 @@ bool Semantic::validateAssign(ASTNode *n, SA::Type *lhs_t, SA::Type *rhs_t) {
 
     while (l_curr->base == LIST && r_curr->base == LIST) {
       if (l_curr->size != r_curr->size) {
-        if (n->assign.isDec && l_curr->size == 0) {
+        if (assignNode.isDec && l_curr->size == 0) {
           l_curr->size = r_curr->size;
         } else {
           panic(n->loc, SEM_LIST_SIZE_MISMATCH, "Dimension size mismatch");

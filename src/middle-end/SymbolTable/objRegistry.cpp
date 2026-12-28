@@ -76,7 +76,7 @@ exitcode_t SemanticSymTable::declareEnum(std::string name, ASTNode *n) {
   if (!n || n->kind != AST_ENUM)
     return TYPE_MISMATCH;
 
-  if (n->enums.isClass) {
+  if (n->as<ASTEnum>().isClass) {
     if (structExists(name) != SUCCESS)
       return TYPE_MISMATCH;
 

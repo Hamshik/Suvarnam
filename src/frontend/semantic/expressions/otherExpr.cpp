@@ -7,8 +7,10 @@
 #include "utils/error_handler/error.h"
 
 SA::Type *Semantic::handleVar(ASTNode *n, SA::Type *&type) {
+  const std::string &varName = n->as<std::string>();
   SemanticSymbolRecord *symbol =
-      n->isglobal ? ctx->sym.getTopScope(n->var) : ctx->sym.findSym(n->var);
+      n->isglobal ? ctx->sym.getTopScope(varName.c_str())
+                  : ctx->sym.findSym(varName.c_str());
   if (!n->isglobal && symbol && symbol->isGlobal)
     n->isglobal = true;
 
@@ -20,45 +22,43 @@ SA::Type *Semantic::handleVar(ASTNode *n, SA::Type *&type) {
 
   switch (exit_code) {
   case NOT_DECLARED:
-    if (currFnStatic && !currClass.empty() && strcmp(n->var, "self") == 0) {
+    if (currFnStatic && !currClass.empty() && varName == "self") {
       panic(n->loc, SEM_OTHER_ERROR,
             "'self' cannot be used in a static method");
       return nullptr;
     }
-    if (!currClass.empty() && ctx->sym.staticField(currClass, n->var)) {
-      ASTNode *fieldAccess = newStaticMember(currClass.c_str(), n->var, n->loc);
+    if (!currClass.empty() && ctx->sym.staticField(currClass, varName)) {
+      ASTNode *fieldAccess = newStaticMember(currClass.c_str(), varName.c_str(), n->loc);
       SA::Type *inferredType = n->type;
-      *n = *fieldAccess;
+      *n = std::move(*fieldAccess);
       n->type = inferredType;
-      free(fieldAccess);
+      delete fieldAccess;
       return checkStaticMember(n);
     }
-    if (!currClass.empty() && ctx->sym.structField(currClass, n->var)) {
+    if (!currClass.empty() && ctx->sym.structField(currClass, varName)) {
       if (currFnStatic) {
         panic(n->loc, SEM_OTHER_ERROR,
               "Static methods cannot access instance fields without an object");
         return nullptr;
       }
-      char *fieldName = strdup(n->var);
-      free(n->var);
+      std::string fieldName = varName;
       ASTNode *fieldAccess =
-          newMember(newVar("self", UNKNOWN, n->loc), fieldName, n->loc);
-      free(fieldName);
+          newMember(newVar("self", UNKNOWN, n->loc), fieldName.c_str(), n->loc);
       SA::Type *inferredType = n->type;
-      *n = *fieldAccess;
+      *n = std::move(*fieldAccess);
       n->type = inferredType;
-      free(fieldAccess);
+      delete fieldAccess;
       return checkStructMember(n);
     }
-    if (ctx->sym.structExists(n->var) != SUCCESS)
-      panic(n->loc, SEM_VAR_UNDECL, n->var);
+    if (ctx->sym.structExists(varName) != SUCCESS)
+      panic(n->loc, SEM_VAR_UNDECL, varName);
 
     return nullptr;
 
   case TYPE_MISMATCH:
     if (!symbol || !symbol->isAny)
       panic(n->loc, SEM_OTHER_ERROR,
-            logfMsg("variable type mismatch: %s", n->var));
+            logfMsg("variable type mismatch: %s", varName.c_str()));
     else
       return type;
     n->type = SA::Type::poison();
@@ -66,7 +66,7 @@ SA::Type *Semantic::handleVar(ASTNode *n, SA::Type *&type) {
 
   case NOT_DEC_AT_GLOB_SCOPE:
     panic(n->loc, SEM_OTHER_ERROR,
-          logfMsg("variable is not declared at global scope: %s", n->var));
+          logfMsg("variable is not declared at global scope: %s", varName.c_str()));
     n->type = SA::Type::poison();
     return n->type;
   case SUCCESS:
@@ -105,24 +105,25 @@ bool sameBranchType(const SA::Type *left, const SA::Type *right) {
 } // namespace
 
 SA::Type *Semantic::handleIf(ASTNode *n) {
-  SA::Type *ct = checkExpr(n->ifnode.cond);
+  auto &ifnode = n->as<ASTIf>();
+  SA::Type *ct = checkExpr(ifnode.cond);
   if (ct && !ct->isPoisonTy() && ct->kind == SA::PRIMITIVE &&
       ct->base != BOOL) {
     panic(n->loc, SEM_OTHER_ERROR, "if condition must be boolean");
-    n->ifnode.cond->type = SA::Type::poison();
+    ifnode.cond->type = SA::Type::poison();
   }
 
   const std::vector<SemanticTypeState> before = ctx->sym.snapshotTypes();
   ctx->sym.push();
-  checkExpr(n->ifnode.thenBranch);
+  checkExpr(ifnode.thenBranch);
   ctx->sym.pop();
   const std::vector<SemanticTypeState> thenTypes = ctx->sym.snapshotTypes();
 
   ctx->sym.restoreTypes(before);
   std::vector<SemanticTypeState> elseTypes = before;
-  if (n->ifnode.elseBranch) {
+  if (ifnode.elseBranch) {
     ctx->sym.push();
-    checkExpr(n->ifnode.elseBranch);
+    checkExpr(ifnode.elseBranch);
     ctx->sym.pop();
     elseTypes = ctx->sym.snapshotTypes();
   }
@@ -151,11 +152,12 @@ SA::Type *Semantic::handleIf(ASTNode *n) {
 }
 
 SA::Type *Semantic::ternary(ASTNode *n, SA::Type *& type) {
-  SA::Type *conditionType = checkExpr(n->ternary.cond);
+  auto &ternary = n->as<ASTTernary>();
+  SA::Type *conditionType = checkExpr(ternary.cond);
   if (!conditionType || conditionType->isPoisonTy())
     return conditionType;
   if (conditionType->kind != SA::PRIMITIVE || conditionType->base != BOOL) {
-    panic(n->ternary.cond->loc, SEM_OTHER_ERROR,
+    panic(ternary.cond->loc, SEM_OTHER_ERROR,
           "ternary condition must be boolean");
     return SA::Type::poison();
   }
@@ -166,16 +168,16 @@ SA::Type *Semantic::ternary(ASTNode *n, SA::Type *& type) {
   SA::Type *thenType = nullptr;
   SA::Type *elseType = nullptr;
 
-  if (n->ternary.thenExpr->kind == AST_NULL &&
-      n->ternary.elseExpr->kind != AST_NULL) {
-    elseType = checkExpr(n->ternary.elseExpr, expected);
+  if (ternary.thenExpr->kind == AST_NULL &&
+      ternary.elseExpr->kind != AST_NULL) {
+    elseType = checkExpr(ternary.elseExpr, expected);
     SA::Type *nullExpected = expected ? expected : elseType;
-    thenType = checkExpr(n->ternary.thenExpr, nullExpected);
+    thenType = checkExpr(ternary.thenExpr, nullExpected);
   } else {
     SA::Type *thenExpected = expected;
-    thenType = checkExpr(n->ternary.thenExpr, thenExpected);
+    thenType = checkExpr(ternary.thenExpr, thenExpected);
     SA::Type *elseExpected = expected ? expected : thenType;
-    elseType = checkExpr(n->ternary.elseExpr, elseExpected);
+    elseType = checkExpr(ternary.elseExpr, elseExpected);
   }
 
   if (!thenType || !elseType || thenType->isPoisonTy() ||

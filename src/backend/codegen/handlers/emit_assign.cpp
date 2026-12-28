@@ -10,7 +10,8 @@ llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
   if (!member || member->kind != AST_MEMBER)
     return nullptr;
 
-  HIRNode *target = member->memberAccess.target;
+  const auto &memberAccess = member->as<HIRMemberAccess>();
+  HIRNode *target = memberAccess.target;
   if (!target)
     return nullptr;
 
@@ -18,10 +19,10 @@ llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
   if (target->kind == AST_MEMBER) {
     targetPtr = generateStructFieldPtr(target, locals);
   } else if (target->kind == AST_UNOP &&
-             target->binary.op == OP_DEREF) {
-    targetPtr = emitExpr(target->binary.left, locals);
+             target->as<HIRBinary>().op == OP_DEREF) {
+    targetPtr = emitExpr(target->as<HIRBinary>().left, locals);
   } else if (target->kind == AST_VAR) {
-    const char *name = target->name ? target->name : "";
+    const std::string &name = target->as<std::string>();
     Module *module = b.GetInsertBlock()->getModule();
     targetPtr = target->isglobal ? module->getGlobalVariable(name, true)
                                  : locals.lookup(name);
@@ -39,7 +40,7 @@ llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
   auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
       irType(objectType));
   if (!structType || structType->isOpaque() ||
-      member->memberAccess.index >= structType->getNumElements())
+      memberAccess.index >= structType->getNumElements())
     return nullptr;
 
   if (target->type && target->type->kind == SA::PRIMITIVE &&
@@ -60,13 +61,13 @@ llvm::Value *IRGen::generateStructFieldPtr(HIRNode *member,
 
   return b.CreateStructGEP(
       structType, targetPtr,
-      static_cast<unsigned>(member->memberAccess.index),
-      member->memberAccess.name + ".ptr");
+      static_cast<unsigned>(memberAccess.index),
+      memberAccess.name + ".ptr");
 }
 
 llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
-
-  HIRNode *lhs = n->assign.target;
+  const auto &assign = n->as<HIRAssign>();
+  HIRNode *lhs = assign.target;
   if (!lhs)
     return nullptr;
 
@@ -80,14 +81,10 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
   HIRNode *inner_expression = nullptr;
 
   // Track if the LHS is an explicit pointer dereference operation
-  if (lhs->kind == AST_UNOP && lhs->binary.op == OP_DEREF) {
+  if (lhs->kind == AST_UNOP && lhs->as<HIRBinary>().op == OP_DEREF) {
       is_deref = true;
-      inner_expression = lhs->binary.left; // The expression right below the top deref
+      inner_expression = lhs->as<HIRBinary>().left; // The expression right below the top deref
   } 
-  else if (lhs->kind == AST_UNOP && lhs->binary.op == OP_DEREF) {
-      is_deref = true;
-      inner_expression = lhs->binary.left;
-  }
 
   if (is_deref && inner_expression) {      
       // 🎯 THE FIX: Evaluate the sub-tree expression directly. 
@@ -99,7 +96,8 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
    * 2. STANDARD VARIABLE STORAGE
    * ----------------------------------------------------------------- */
   else if (lhs->kind == AST_VAR) {
-    const char *name = lhs->name ? lhs->name : "tmp_assign";
+    const std::string &rawName = lhs->as<std::string>();
+    const std::string name = !rawName.empty() ? rawName : "tmp_assign";
     auto isUnknownType = [](const SA::Type *type) {
       return !type ||
              (type->kind == SA::PRIMITIVE && type->base == UNKNOWN);
@@ -107,19 +105,19 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
     SA::Type *valueType = n->type;
     if (isUnknownType(valueType))
       valueType = lhs->type;
-    if (isUnknownType(valueType) && n->assign.value)
-      valueType = n->assign.value->type;
+    if (isUnknownType(valueType) && assign.value)
+      valueType = assign.value->type;
     llvm::Type *llvmValueType = irType(valueType);
-    if (n->assign.isDec && !llvmValueType)
+    if (assign.isDec && !llvmValueType)
       return nullptr;
 
-    if (n->assign.isDec) {
+    if (assign.isDec) {
       if (n->isglobal) {
         targetPtr = m->getGlobalVariable(name, true);
         if (!targetPtr) {
           GlobalValue::LinkageTypes linkage =
-              (strcmp(name, "main") == 0) ? GlobalValue::ExternalLinkage
-                                          : GlobalValue::InternalLinkage;
+              (name == "main") ? GlobalValue::ExternalLinkage
+                               : GlobalValue::InternalLinkage;
 
           targetPtr =
               new GlobalVariable(*m, llvmValueType, false, linkage,
@@ -152,15 +150,16 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
     targetPtr = generateStructFieldPtr(lhs, locals);
   }
 
-  if (!targetPtr && lhs->kind == AST_VAR && lhs->name && semanticSymbols &&
-      b.GetInsertBlock()) {
+  if (!targetPtr && lhs->kind == AST_VAR && !lhs->as<std::string>().empty() &&
+      semanticSymbols && b.GetInsertBlock()) {
     Function *currentFn = b.GetInsertBlock()->getParent();
     const std::string fnName = currentFn->getName().str();
     const size_t separator = fnName.rfind("::");
     llvm::Value *selfStorage = locals.lookup("self");
     if (separator != std::string::npos && selfStorage) {
       const std::string owner = fnName.substr(0, separator);
-      const Fields *field = semanticSymbols->structField(owner, lhs->name);
+      const Fields *field =
+          semanticSymbols->structField(owner, lhs->as<std::string>());
       if (field) {
         llvm::Value *selfPtr = selfStorage;
         if (auto *alloca = llvm::dyn_cast<AllocaInst>(selfStorage))
@@ -185,7 +184,7 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
   /* -----------------------------------------------------------------
    * 4. EVALUATE VALUE & EMIT STORE (2000)
    * ----------------------------------------------------------------- */
-  llvm::Value *rhs = emitExpr(n->assign.value, locals);
+  llvm::Value *rhs = emitExpr(assign.value, locals);
   if (!rhs)
     return nullptr;
 
@@ -198,12 +197,12 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
   if (valueType && valueType->kind == SA::PRIMITIVE &&
       valueType->base == STRINGS)
     result = strHelper.toI8Ptr(result);
-  else if (valueType && n->assign.value && n->assign.value->type &&
+  else if (valueType && assign.value && assign.value->type &&
            valueType->kind == SA::PRIMITIVE &&
-           n->assign.value->type->kind == SA::PRIMITIVE &&
+           assign.value->type->kind == SA::PRIMITIVE &&
            Semantic::isNumeric(valueType->base) &&
-           Semantic::isNumeric(n->assign.value->type->base)) {
-    result = coerceValue(result, n->assign.value->type, valueType);
+           Semantic::isNumeric(assign.value->type->base)) {
+    result = coerceValue(result, assign.value->type, valueType);
     if (!result)
       return nullptr;
   }
@@ -216,26 +215,28 @@ llvm::Value *IRGen::emitAssign(HIRNode *n, Codegen::Scope &locals) {
 
 
 void IRGen::emitGlobVar(HIRNode *n) {
-  if (!n)
-    return;
-
+  auto *rootBlock = n && n->kind == AST_BLOCK ? n->tryAs<HIRBlock>() : nullptr;
   // Recursive global emission must only stay in the top-level block.
   // We do not traverse into AST_FN nodes here.
-  if (n->kind != AST_BLOCK || !n->blockStmts)
+  if (!rootBlock || !rootBlock->stmts)
     return;
 
-  for (auto *stmt : *n->blockStmts) {
-    if (stmt->kind == AST_ASSIGN && stmt->assign.isDec) {
-      HIRNode *target = stmt->assign.target;
-      if (!target || !target->name || target->name[0] == '\0') {
+  for (auto *stmt : *rootBlock->stmts) {
+    if (stmt->kind == AST_ASSIGN && stmt->as<HIRAssign>().isDec) {
+      const auto &assign = stmt->as<HIRAssign>();
+      HIRNode *target = assign.target;
+      if (!target || target->kind != AST_VAR) {
         continue; // Guard against "no symbol" linker errors
       }
-      std::string name = target->name;
+      const std::string &name = target->as<std::string>();
+      if (name.empty()) {
+        continue;
+      }
       SA::Type *valueType = stmt->type;
       if (!valueType ||
           (valueType->kind == SA::PRIMITIVE &&
            valueType->base == UNKNOWN))
-        valueType = stmt->assign.target->type;
+        valueType = assign.target->type;
       if (!valueType)
         continue;
       if (mod.getGlobalVariable(name))
@@ -251,14 +252,14 @@ void IRGen::emitGlobVar(HIRNode *n) {
               ? llvm::ArrayType::get(llvm::Type::getInt8Ty(ctx), 32)
               : irType(valueType);
       llvm::Constant *initializer =
-          stmt->isDynamic || !stmt->assign.value
+          stmt->isDynamic || !assign.value
               ? llvm::Constant::getNullValue(storageType)
-              : tryEmitConst(stmt->assign.value);
+              : tryEmitConst(assign.value);
       if (!initializer)
         panic(n->loc, INTERNAL_ERROR,
               "Failed to emit constant initializer for global variable");
 
-      if (stmt->assign.value && stmt->assign.value->kind != AST_NULL &&
+      if (assign.value && assign.value->kind != AST_NULL &&
           valueType->kind == SA::PRIMITIVE && valueType->base == LIST) {
         if (!initializer || !initializer->getType()->isArrayTy()) {
           panic(n->loc, INTERNAL_ERROR,
@@ -302,8 +303,8 @@ void IRGen::emitGlobVar(HIRNode *n) {
   std::function<void(HIRNode *)> declareInitGlobals = [&](HIRNode *node) {
     if (!node)
       return;
-    if (node->kind == AST_VAR && node->isglobal && node->name) {
-      const std::string name = node->name;
+    if (node->kind == AST_VAR && node->isglobal) {
+      const std::string &name = node->as<std::string>();
       if (!name.empty() && !mod.getGlobalVariable(name, true)) {
         SA::Type *valueType = node->type;
         llvm::Type *storageType = irType(valueType);
@@ -315,47 +316,56 @@ void IRGen::emitGlobVar(HIRNode *n) {
 
     switch (node->kind) {
     case AST_BLOCK:
-      if (node->blockStmts)
-        for (HIRNode *child : *node->blockStmts)
+      if (auto *block = node->tryAs<HIRBlock>(); block && block->stmts)
+        for (HIRNode *child : *block->stmts)
           declareInitGlobals(child);
       break;
-    case AST_FN:
-      if (node->fn.body)
-        for (HIRNode *child : *node->fn.body)
+    case AST_FN: {
+      const auto &fn = node->as<HIRFn>();
+      if (fn.body)
+        for (HIRNode *child : *fn.body)
           declareInitGlobals(child);
       break;
-    case AST_ASSIGN:
-      declareInitGlobals(node->assign.target);
-      declareInitGlobals(node->assign.value);
+    }
+    case AST_ASSIGN: {
+      const auto &assign = node->as<HIRAssign>();
+      declareInitGlobals(assign.target);
+      declareInitGlobals(assign.value);
       break;
-    case AST_CALL:
-      if (node->call.args)
-        for (HIRNode *child : *node->call.args)
+    }
+    case AST_CALL: {
+      const auto &call = node->as<HIRCall>();
+      if (call.args)
+        for (HIRNode *child : *call.args)
           declareInitGlobals(child);
       break;
+    }
     case AST_UNOP:
-      declareInitGlobals(node->binary.left);
+      declareInitGlobals(node->as<HIRBinary>().left);
       break;
-    case AST_BINOP:
-      declareInitGlobals(node->binary.left);
-      declareInitGlobals(node->binary.right);
+    case AST_BINOP: {
+      const auto &binary = node->as<HIRBinary>();
+      declareInitGlobals(binary.left);
+      declareInitGlobals(binary.right);
       break;
+    }
     case AST_MEMBER:
-      declareInitGlobals(node->memberAccess.target);
+      declareInitGlobals(node->as<HIRMemberAccess>().target);
       break;
-    case AST_INDEX:
-      declareInitGlobals(node->index.target);
-      if (node->index.idx)
-        for (HIRNode *child : *node->index.idx)
+    case AST_INDEX: {
+      const auto &idx = node->as<HIRIndex>();
+      declareInitGlobals(idx.target);
+      if (idx.idx)
+        for (HIRNode *child : *idx.idx)
           declareInitGlobals(child);
       break;
+    }
     default:
       break;
     }
   };
-  for (auto *stmt : *n->blockStmts) {
-    if (stmt && stmt->kind == AST_FN && stmt->fn.name &&
-        std::string(stmt->fn.name) == "globalInit")
+  for (auto *stmt : *rootBlock->stmts) {
+    if (stmt && stmt->kind == AST_FN && stmt->as<HIRFn>().name == "globalInit")
       declareInitGlobals(stmt);
   }
 }

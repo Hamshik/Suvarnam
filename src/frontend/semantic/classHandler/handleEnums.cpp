@@ -16,37 +16,42 @@ namespace {
 std::optional<int64_t> enumIntegerValue(ASTNode *node) {
   if (!node)
     return std::nullopt;
-  if (node->kind == AST_NUM && node->literal.raw) {
+  if (node->kind == AST_NUM) {
+    const auto &raw = node->as<ASTLiteral>().raw;
+    if (raw.empty())
+      return std::nullopt;
     int64_t value;
-    const char *end = node->literal.raw + std::char_traits<char>::length(
-                                               node->literal.raw);
-    auto [parsedEnd, error] =
-        std::from_chars(node->literal.raw, end, value);
+    const char *begin = raw.data();
+    const char *end = begin + raw.size();
+    auto [parsedEnd, error] = std::from_chars(begin, end, value);
     if (error == std::errc{} && parsedEnd == end)
       return value;
     return std::nullopt;
   }
-  if (node->kind == AST_UNOP &&
-      (node->unop.op == OP_POS || node->unop.op == OP_NEG)) {
-    const auto value = enumIntegerValue(node->unop.operand);
-    if (!value)
-      return std::nullopt;
-    if (node->unop.op == OP_POS)
-      return value;
-    if (*value == std::numeric_limits<int64_t>::min())
-      return std::nullopt;
-    return -*value;
+  if (node->kind == AST_UNOP) {
+    const auto &unop = node->as<ASTUnop>();
+    if (unop.op == OP_POS || unop.op == OP_NEG) {
+      const auto value = enumIntegerValue(unop.operand);
+      if (!value)
+        return std::nullopt;
+      if (unop.op == OP_POS)
+        return value;
+      if (*value == std::numeric_limits<int64_t>::min())
+        return std::nullopt;
+      return -*value;
+    }
   }
   if (node->kind != AST_BINOP)
     return std::nullopt;
 
-  const auto left = enumIntegerValue(node->bin.left);
-  const auto right = enumIntegerValue(node->bin.right);
+  const auto &bin = node->as<ASTBinop>();
+  const auto left = enumIntegerValue(bin.left);
+  const auto right = enumIntegerValue(bin.right);
   if (!left || !right)
     return std::nullopt;
 
   int64_t value;
-  switch (node->bin.op) {
+  switch (bin.op) {
   case OP_ADD:
     if (!__builtin_add_overflow(*left, *right, &value))
       return value;
@@ -78,18 +83,25 @@ std::optional<int64_t> enumIntegerValue(ASTNode *node) {
 const char *enumVariantName(ASTNode *variant) {
   if (!variant)
     return nullptr;
-  if (variant->kind == AST_ENUM_WITH_ARGS_IDENT)
-    return variant->call.name;
-  if (variant->kind == AST_ENUM_IDENT && variant->assign.lhs &&
-      variant->assign.lhs->kind == AST_VAR)
-    return variant->assign.lhs->var;
+  if (variant->kind == AST_ENUM_WITH_ARGS_IDENT) {
+    const auto &name = variant->as<ASTCall>().name;
+    return name.empty() ? nullptr : name.c_str();
+  }
+  if (variant->kind == AST_ENUM_IDENT) {
+    const auto &assign = variant->as<ASTAssign>();
+    if (assign.lhs && assign.lhs->kind == AST_VAR) {
+      const auto &name = assign.lhs->as<std::string>();
+      return name.empty() ? nullptr : name.c_str();
+    }
+  }
   return nullptr;
 }
 
 bool checkEnumPayload(Semantic &semantic, ASTNode *variant) {
-  if (!variant->call.args)
+  const auto &call = variant->as<ASTCall>();
+  if (!call.args)
     return true;
-  for (ASTNode *argument : *variant->call.args) {
+  for (ASTNode *argument : *call.args) {
     if (!argument)
       continue;
     SA::Type *argumentType = semantic.checkExpr(argument);
@@ -103,11 +115,11 @@ bool checkEnumPayload(Semantic &semantic, ASTNode *variant) {
 
 bool Semantic::registerEnumDeclaration(ASTNode *node,
                                        const std::string &enumName) {
-  ASTNode *enumClass = node->enums.classNode;
-  if (node->enums.isClass) {
+  const auto &enums = node->as<ASTEnum>();
+  ASTNode *enumClass = enums.classNode;
+  if (enums.isClass) {
     if (!enumClass || enumClass->kind != AST_CLASS ||
-        !enumClass->classDecl.name ||
-        enumName != enumClass->classDecl.name) {
+        enumClass->as<ASTClassDecl>().name != enumName) {
       panic(node->loc, SEM_OTHER_ERROR,
             "Enum class members must form a class declaration");
       return false;
@@ -133,7 +145,7 @@ bool Semantic::checkEnumClassConstructor(const std::string &enumName,
   if (!constructor)
     return true;
   if (!constructor->node_ptr || constructor->node_ptr->kind != AST_FN ||
-      constructor->node_ptr->fn_def.isStatic) {
+      constructor->node_ptr->as<ASTFnDef>().isStatic) {
     panic(constructor->node_ptr ? constructor->node_ptr->loc
                                 : SA::Location{},
           SEM_OTHER_ERROR,
@@ -155,7 +167,7 @@ bool Semantic::checkEnumClassVariant(ASTNode *variant, SA::Type *enumType,
                                      FnSymbol *constructor,
                                      const ResolvedSig &signature) {
   std::vector<ASTNode *> *args = variant->kind == AST_ENUM_WITH_ARGS_IDENT
-                                     ? variant->call.args
+                                     ? variant->as<ASTCall>().args
                                      : nullptr;
   if (!constructor) {
     if (args && !args->empty()) {
@@ -163,11 +175,10 @@ bool Semantic::checkEnumClassVariant(ASTNode *variant, SA::Type *enumType,
       return false;
     }
   } else {
-    std::string callName = "init";
-    ASTNode callNode{};
-    callNode.kind = AST_CALL;
-    callNode.call.name = callName.data();
-    callNode.call.args = args;
+    ASTNode callNode(AST_CALL);
+    auto &call = callNode.as<ASTCall>();
+    call.name = "init";
+    call.args = args;
     callNode.loc = variant->loc;
     if (!checkCallArguments(&callNode, signature, constructor, 1))
       return false;
@@ -180,13 +191,14 @@ SA::Type *Semantic::checkPlainEnumVariantValue(ASTNode *variant,
                                                const char *name,
                                                const std::string &enumName,
                                                EnumValueState &state) {
-  if (variant->assign.rhs) {
-    SA::Type *valueType = checkExpr(variant->assign.rhs);
+  auto &assign = variant->as<ASTAssign>();
+  if (assign.rhs) {
+    SA::Type *valueType = checkExpr(assign.rhs);
     if (!valueType || valueType->isPoisonTy())
       return valueType;
 
     variant->type = valueType;
-    const auto explicitValue = enumIntegerValue(variant->assign.rhs);
+    const auto explicitValue = enumIntegerValue(assign.rhs);
     if (valueType->kind == SA::PRIMITIVE && isInt(valueType->base) &&
         explicitValue &&
         *explicitValue != std::numeric_limits<int64_t>::max()) {
@@ -207,7 +219,7 @@ SA::Type *Semantic::checkPlainEnumVariantValue(ASTNode *variant,
   }
 
   const std::string value = std::to_string(state.nextValue);
-  variant->assign.rhs = newNum(value.c_str(), state.type->base, variant->loc);
+  assign.rhs = newNum(value.c_str(), state.type->base, variant->loc);
   variant->type = state.type;
   if (state.nextValue == std::numeric_limits<int64_t>::max())
     state.hasNextValue = false;
@@ -220,9 +232,10 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
   if (!n || n->kind != AST_ENUM)
     return SA::Type::poison();
 
+  const auto &enums = n->as<ASTEnum>();
   std::string enumName =
-      n->enums.name && n->enums.name->kind == AST_VAR && n->enums.name->var
-          ? n->enums.name->var
+      enums.name && enums.name->kind == AST_VAR
+          ? enums.name->as<std::string>()
           : "";
   if (enumName.empty()) {
     panic(n->loc, SEM_OTHER_ERROR, "Enum declaration has no name");
@@ -234,7 +247,7 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
 
   FnSymbol *constructor = nullptr;
   ResolvedSig constructorSig{};
-  if (n->enums.isClass &&
+  if (enums.isClass &&
       !checkEnumClassConstructor(enumName, constructor, constructorSig))
     return nullptr;
 
@@ -246,7 +259,7 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
   valueState.type = new SA::Type(I32, nullptr);
   const std::vector<ASTNode *> emptyVariants;
   const std::vector<ASTNode *> &variants =
-      n->enums.fields ? *n->enums.fields : emptyVariants;
+      enums.fields ? *enums.fields : emptyVariants;
 
   for (ASTNode *variant : variants) {
     const bool hasArgs = variant->kind == AST_ENUM_WITH_ARGS_IDENT;
@@ -263,7 +276,7 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
       return nullptr;
     }
 
-    if (n->enums.isClass) {
+    if (enums.isClass) {
       if (!checkEnumClassVariant(variant, enumType, constructor,
                                  constructorSig))
         return nullptr;
@@ -284,8 +297,8 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
   if (ctx->sym.declareEnum(enumName, n) != SUCCESS)
     return nullptr;
 
-  if (n->enums.isClass) {
-    ASTNode *enumClass = n->enums.classNode;
+  if (enums.isClass) {
+    ASTNode *enumClass = enums.classNode;
     SA::Type *classType = nullptr;
     checkExpr(enumClass, classType);
   }

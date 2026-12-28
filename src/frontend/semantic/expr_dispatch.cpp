@@ -29,13 +29,13 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_STR:
     if (!n->type || n->type->base == UNKNOWN)
       n->type = new SA::Type(STRINGS, NULL);
-    n->type->size = n->literal.len;
+    n->type->size = n->as<ASTLiteral>().len;
     return n->type;
 
   case AST_CHAR:
     if (!n->type || n->type->base == UNKNOWN)
       n->type = new SA::Type(CHARACTER, NULL);
-    n->type->size = n->literal.len;
+    n->type->size = n->as<ASTLiteral>().len;
     return n->type;
 
   case AST_VAR:
@@ -52,8 +52,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
   case AST_BLOCK: {
     SA::Type *last = nullptr;
-    if (n->blockStmts) {
-      for (ASTNode *stmt : *n->blockStmts) {
+    const auto &block = n->as<ASTBlock>();
+    if (block.stmts) {
+      for (ASTNode *stmt : *block.stmts) {
         last = checkExpr(stmt, type);
         if (importParseFailed)
           return nullptr;
@@ -108,8 +109,9 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_CLASS: {
     Semantic::globalVarAllowed = false;
     SA::Type *classType = checkStruct(n, type);
-    if (n->classDecl.methods) {
-      for (ASTNode *method : *n->classDecl.methods) {
+    const auto &classDecl = n->as<ASTClassDecl>();
+    if (classDecl.methods) {
+      for (ASTNode *method : *classDecl.methods) {
         checkExpr(method, type);
       }
     }

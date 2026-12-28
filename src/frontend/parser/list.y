@@ -24,5 +24,5 @@ index_stmt:
 
 optLsSize:
     /* empty */                 { $$ = 0; } 
-    | NUMBER                    { $$ = (size_t)SA_parse_u128($NUMBER->literal.raw, NULL); }
+    | NUMBER                    { $$ = (size_t)SA_parse_u128($NUMBER->as<ASTLiteral>().raw.c_str(), NULL); }
 ;

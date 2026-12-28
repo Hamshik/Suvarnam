@@ -12,7 +12,7 @@ HIRNode *HIRGenerator::createLiteral(SA::Value value, SA::Type *type, ASTKind ki
 
   HIRNode *node = new HIRNode(kind);
 
-  node->val = value;
+  node->as<SA::Value>() = value;
   node->type = type ? type : new SA::Type(base, nullptr);
   if (node->type && node->type->base == UNKNOWN)
     node->type->base = base;
@@ -23,9 +23,10 @@ HIRNode *HIRGenerator::createLiteral(SA::Value value, SA::Type *type, ASTKind ki
 HIRNode *HIRGenerator::createBinOp(OP_kind_t op, HIRNode *left, HIRNode *right,
                            SA::Type *result_type) {
   HIRNode *node = new HIRNode(ASTKind::AST_BINOP);
-  node->binary.op = op;
-  node->binary.left = left;
-  node->binary.right = right;
+  auto &binary = node->as<HIRBinary>();
+  binary.op = op;
+  binary.left = left;
+  binary.right = right;
   node->type = result_type;
   return node;
 }
@@ -46,31 +47,43 @@ HIRNode *HIRGenerator::cloneNode(const HIRNode *src) {
     switch (src->kind) {
         case AST_VAR:
         case AST_FUNCTION_REF:
-            dst->name = strdup(src->name);
+            dst->as<std::string>() = src->as<std::string>();
             break;
 
-        case AST_UNOP:
-            dst->binary.op = src->binary.op;
-            dst->binary.left = cloneNode(src->binary.left);
+        case AST_UNOP: {
+            const auto &srcBin = src->as<HIRBinary>();
+            auto &dstBin = dst->as<HIRBinary>();
+            dstBin.op = srcBin.op;
+            dstBin.left = cloneNode(srcBin.left);
             break;
+        }
 
-        case AST_INDEX:
-            dst->index.target = cloneNode(src->index.target);
-            dst->index.idx = &*(src->index.idx);
-            dst->index.islhs = src->index.islhs;
+        case AST_INDEX: {
+            const auto &srcIdx = src->as<HIRIndex>();
+            auto &dstIdx = dst->as<HIRIndex>();
+            dstIdx.target = cloneNode(srcIdx.target);
+            dstIdx.idx = srcIdx.idx;
+            dstIdx.islhs = srcIdx.islhs;
             break;
+        }
 
-        case AST_MEMBER:
-            dst->memberAccess.target = cloneNode(src->memberAccess.target);
-            dst->memberAccess.index = src->memberAccess.index;
-            dst->memberAccess.name = src->memberAccess.name;
+        case AST_MEMBER: {
+            const auto &srcMem = src->as<HIRMemberAccess>();
+            auto &dstMem = dst->as<HIRMemberAccess>();
+            dstMem.target = cloneNode(srcMem.target);
+            dstMem.index = srcMem.index;
+            dstMem.name = srcMem.name;
             break;
+        }
 
-        case AST_BINOP:
-            dst->binary.op = src->binary.op;
-            dst->binary.left = cloneNode(src->binary.left);
-            dst->binary.right = cloneNode(src->binary.right);
+        case AST_BINOP: {
+            const auto &srcBin = src->as<HIRBinary>();
+            auto &dstBin = dst->as<HIRBinary>();
+            dstBin.op = srcBin.op;
+            dstBin.left = cloneNode(srcBin.left);
+            dstBin.right = cloneNode(srcBin.right);
             break;
+        }
 
         // Add other node kinds as needed.
 
@@ -88,13 +101,14 @@ HIRNode *HIRGenerator::createAssign(HIRNode *target,
                                          OP_kind_t op,
                                          bool isDec) {
     HIRNode *node = new HIRNode(ASTKind::AST_ASSIGN);
+    auto &assign = node->as<HIRAssign>();
 
-    node->assign.target = target;
-    node->assign.isDec = isDec;
+    assign.target = target;
+    assign.isDec = isDec;
   
   switch (op) {
     case OP_kind::OP_ASSIGN:
-      node->assign.value = value;
+      assign.value = value;
       break;
 
     assignCases(OP_PLUS_ASSIGN, OP_ADD);
@@ -109,15 +123,16 @@ HIRNode *HIRGenerator::createAssign(HIRNode *target,
     default: break;
   }
   node->type = target ? target->type : value->type;
-  node->assign.isDec = isDec;
+  assign.isDec = isDec;
   return node;
 }
 
 // Helper: Generate a Universal Loop (While)
 HIRNode *HIRGenerator::createWhileLoop(HIRNode *cond, HIRNode *body) {
   HIRNode *node = new HIRNode(ASTKind::AST_WHILE);
-  node->whileLoop.cond = cond;
-  node->whileLoop.body = body;
+  auto &whileLoop = node->as<HIRWhile>();
+  whileLoop.cond = cond;
+  whileLoop.body = body;
   // Loops typically don't have a value type (VOID)
   return node;
 }
@@ -125,58 +140,59 @@ HIRNode *HIRGenerator::createWhileLoop(HIRNode *cond, HIRNode *body) {
 // Helper: Generate a Block
 HIRNode *HIRGenerator::createBlock(std::vector<HIRNode *> *statements) {
   HIRNode *node = new HIRNode(ASTKind::AST_BLOCK);
-  if (statements) node->blockStmts = statements;
+  if (statements) node->as<HIRBlock>().stmts = statements;
   return node;
 }
 
 // Helper: Lower a function definition/declaration
 HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
-  const char *loweredName = node->fn_def.symbolName
-                                ? node->fn_def.symbolName
-                                : node->fn_def.name;
-  if (!node->fn_def.owner && strcmp(node->fn_def.name, "main") == 0 &&
+  const auto &fn_def = node->as<ASTFnDef>();
+  const std::string &loweredName =
+      !fn_def.symbolName.empty() ? fn_def.symbolName : fn_def.name;
+  if (fn_def.owner.empty() && fn_def.name == "main" &&
       (!node->type || !ctx->semantic.isNumeric(node->type->base))) {
     panic(node->loc, SEM_RETURN_TYPE_MISMATCH,
           "main requires return stmt or mumeric return datatype");
   }
   // Create the specific Function node
   HIRNode *fn_node = new HIRNode(ASTKind::AST_FN);
+  auto &fn = fn_node->as<HIRFn>();
 
   // Allocate the vectors now that they are pointers
-  fn_node->fn.params = new std::vector<SA::Param*>();
-  fn_node->fn.body = new std::vector<HIRNode*>();
+  fn.params = new std::vector<SA::Param*>();
+  fn.body = new std::vector<HIRNode*>();
 
-  fn_node->fn.name = strdup(loweredName);
-  fn_node->fn.isInternal = node->fn_def.isStatic && !node->fn_def.owner;
+  fn.name = loweredName;
+  fn.isInternal = fn_def.isStatic && fn_def.owner.empty();
   fn_node->type = node->type ? node->type : 
       new SA::Type(VOID, nullptr); // Function return type
-  fn_node->fn.paramCount = node->fn_def.paramCount;
+  fn.paramCount = fn_def.paramCount;
   fn_node->loc = node->loc;
 
   currParams.clear();
 
   // 1. Flatten Parameters: Convert frontend array to mid-end vector
-  for (int i = 0; i < node->fn_def.paramCount; i++) {
+  for (int i = 0; i < fn_def.paramCount; i++) {
     SA::Param* p = new SA::Param();
-    p->name = strdup(node->fn_def.params[i].name);
-    p->type = node->fn_def.params[i].type;
-    p->is_variadic = node->fn_def.params[i].is_variadic;
+    p->name = strdup(fn_def.params[i].name);
+    p->type = fn_def.params[i].type;
+    p->is_variadic = fn_def.params[i].is_variadic;
     currParams.insert(p->name);
     if (p->is_variadic && p->type && p->type->base == LIST) {
       p->type->size = 0;
-      fn_node->fn.params->push_back(p);
+      fn.params->push_back(p);
     } else {
-      fn_node->fn.params->push_back(p);
+      fn.params->push_back(p);
     }
   }
 
   // 2. Lower Body into linear vector
   const std::string savedSelfClass = currSelfClass;
-  currSelfClass = node->fn_def.owner && !node->fn_def.isStatic
-                      ? node->fn_def.owner
+  currSelfClass = !fn_def.owner.empty() && !fn_def.isStatic
+                      ? fn_def.owner
                       : "";
-  if (node->fn_def.body) {
-    lowerStatements(node->fn_def.body, fn_node->fn.body);
+  if (fn_def.body) {
+    lowerStatements(fn_def.body, fn.body);
   }
   currSelfClass = savedSelfClass;
 
@@ -187,11 +203,11 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
 HIRNode *HIRGenerator::createCall(const char *fn_name, std::vector<HIRNode *> *args,
                       SA::Type *ret_type) {
   HIRNode *node = new HIRNode(ASTKind::AST_CALL);
-  node->call.targetFb = strdup(fn_name);
-  node->call.args = args;
-  node->call.initFunction = nullptr;
-  node->call.initElementType = nullptr;
-  node->call.initAggregate = false;
+  auto &call = node->as<HIRCall>();
+  call.targetFb = fn_name ? fn_name : "";
+  call.args = args;
+  call.initElementType = nullptr;
+  call.initAggregate = false;
   node->type = ret_type;
   return node;
 }

@@ -11,7 +11,7 @@
 
 #define assignCases(assign_op, bin_op)                                         \
   case OP_kind::assign_op:                                                     \
-    node->assign.value =                                                       \
+    node->as<HIRAssign>().value =                                              \
         createBinOp(OP_kind::bin_op, cloneNode(target), value, value->type);   \
     break;
 class HIRGenerator {

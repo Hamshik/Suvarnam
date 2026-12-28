@@ -173,23 +173,24 @@ const char *operatorName(OP_kind_t op) {
 bool Writer::writeNumber(const HIRNode *node) {
   if (!node->type || node->type->kind != SA::PRIMITIVE)
     return false;
+  const SA::Value &val = node->as<SA::Value>();
   switch (node->type->base) {
-  case F32: out_ << node->val.f32; return true;
-  case F64: out_ << node->val.f64; return true;
-  case F128: out_ << node->val.f128; return true;
-  case UF32: out_ << node->val.f32; return true;
-  case UF64: out_ << node->val.f64; return true;
-  case UF128: out_ << node->val.f128; return true;
-  case U8: out_ << static_cast<unsigned>(node->val.u8); return true;
-  case U16: out_ << node->val.u16; return true;
-  case U32: out_ << node->val.u32; return true;
-  case U64: out_ << node->val.u64; return true;
-  case U128: out_ << uint128ToString(node->val.u128); return true;
-  case I128: out_ << int128ToString(node->val.i128); return true;
-  case I8: out_ << static_cast<int>(node->val.i8); return true;
-  case I16: out_ << node->val.i16; return true;
-  case I32: out_ << node->val.i32; return true;
-  case I64: out_ << node->val.i64; return true;
+  case F32: out_ << val.f32; return true;
+  case F64: out_ << val.f64; return true;
+  case F128: out_ << val.f128; return true;
+  case UF32: out_ << val.f32; return true;
+  case UF64: out_ << val.f64; return true;
+  case UF128: out_ << val.f128; return true;
+  case U8: out_ << static_cast<unsigned>(val.u8); return true;
+  case U16: out_ << val.u16; return true;
+  case U32: out_ << val.u32; return true;
+  case U64: out_ << val.u64; return true;
+  case U128: out_ << uint128ToString(val.u128); return true;
+  case I128: out_ << int128ToString(val.i128); return true;
+  case I8: out_ << static_cast<int>(val.i8); return true;
+  case I16: out_ << val.i16; return true;
+  case I32: out_ << val.i32; return true;
+  case I64: out_ << val.i64; return true;
   default: return false;
   }
 }

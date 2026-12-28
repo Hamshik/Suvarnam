@@ -36,7 +36,7 @@ struct RangeForLoop {
 
 inline HIRNode *makeVar(const char *name, SA::Type *type) {
   HIRNode *var = new HIRNode(ASTKind::AST_VAR);
-  var->name = strdup(name);
+  var->as<std::string>() = name ? name : "";
   var->type = type;
   return var;
 }
@@ -75,15 +75,16 @@ HIRNode *makeLoopStep(HIRGenerator &generator, const char *iteratorName,
 void appendAssignment(HIRGenerator &generator, HIRNode *block,
                       HIRNode *target, HIRNode *value, bool isDeclaration,
                       SA::Location loc) {
-  block->blockStmts->push_back(
+  block->as<HIRBlock>().stmts->push_back(
       makeAssignment(generator, target, value, isDeclaration, loc));
 }
 
 HIRNode *finishForLoop(HIRNode *rootBlock, HIRNode *whileNode,
                        HIRNode *condition, HIRNode *body) {
-  whileNode->whileLoop.cond = condition;
-  whileNode->whileLoop.body = body;
-  rootBlock->blockStmts->push_back(whileNode);
+  auto &whileLoop = whileNode->as<HIRWhile>();
+  whileLoop.cond = condition;
+  whileLoop.body = body;
+  rootBlock->as<HIRBlock>().stmts->push_back(whileNode);
   return rootBlock;
 }
 
@@ -91,17 +92,20 @@ HIRNode *makeForBody(HIRGenerator &generator, ASTNode *node,
                      HIRNode *prelude, const char *counterName,
                      SA::Type *counterType, HIRNode *step) {
   HIRNode *body = makeBlock(generator, node->loc);
+  auto *stmts = body->as<HIRBlock>().stmts;
   if (prelude)
-    body->blockStmts->push_back(prelude);
-  if (node->fornode.body)
-    generator.lowerStatements(node->fornode.body, body->blockStmts);
-  body->blockStmts->push_back(makeLoopStep(
+    stmts->push_back(prelude);
+  const auto &fornode = node->as<ASTFor>();
+  if (fornode.body)
+    generator.lowerStatements(fornode.body, stmts);
+  stmts->push_back(makeLoopStep(
       generator, counterName, counterType, step, node->loc));
   return body;
 }
 
 IterableForLoop makeIterableLoop(HIRGenerator &generator, ASTNode *node) {
-  ASTNode *iterable = node->fornode.iterable;
+  const auto &fornode = node->as<ASTFor>();
+  ASTNode *iterable = fornode.iterable;
   static int loopCounter = 0;
   int loopIndex = loopCounter++;
 
@@ -111,7 +115,7 @@ IterableForLoop makeIterableLoop(HIRGenerator &generator, ASTNode *node) {
       .rootBlock = makeBlock(generator, node->loc),
       .iterableExpr = generator.generate(iterable),
       .whileNode = makeWhileNode(generator, node),
-      .iteratorName = node->fornode.iterator_var_name,
+      .iteratorName = fornode.iterator_var_name,
       .indexName = "\003__idx__" + std::to_string(loopIndex),
       .arrayName = "\003__arr__" + std::to_string(loopIndex),
       .indexType = new SA::Type(I32, nullptr),
@@ -145,10 +149,11 @@ HIRNode *iterableCondition(HIRGenerator &generator, IterableForLoop &loop) {
 HIRNode *iterableBody(HIRGenerator &generator, IterableForLoop &loop) {
   HIRNode *indexExpr = new HIRNode(ASTKind::AST_INDEX);
   indexExpr->type = loop.elementType;
-  indexExpr->index.target = makeVar(loop.arrayName.c_str(), loop.iterable->type);
-  indexExpr->index.idx = new std::vector<HIRNode *>();
-  indexExpr->index.idx->push_back(makeVar(loop.indexName.c_str(), loop.indexType));
-  indexExpr->index.islhs = false;
+  auto &idx = indexExpr->as<HIRIndex>();
+  idx.target = makeVar(loop.arrayName.c_str(), loop.iterable->type);
+  idx.idx = new std::vector<HIRNode *>();
+  idx.idx->push_back(makeVar(loop.indexName.c_str(), loop.indexType));
+  idx.islhs = false;
 
   HIRNode *iteratorUpdate = makeAssignment(
       generator, makeVar(loop.iteratorName.c_str(), loop.elementType),
@@ -162,19 +167,20 @@ HIRNode *iterableBody(HIRGenerator &generator, IterableForLoop &loop) {
 
 RangeForLoop makeRangeLoop(HIRGenerator &generator, ASTNode *node,
                            ASTNode *rangeNode) {
-  HIRNode *startVal = generator.generate(rangeNode->range.start);
-  HIRNode *endVal = generator.generate(rangeNode->range.end);
+  const auto &range = rangeNode->as<ASTRange>();
+  HIRNode *startVal = generator.generate(range.start);
+  HIRNode *endVal = generator.generate(range.end);
   bool isDescending = startVal->kind == ASTKind::AST_NUM &&
                       endVal->kind == ASTKind::AST_NUM &&
-                      startVal->val.i64 > endVal->val.i64;
+                      startVal->as<SA::Value>().i64 > endVal->as<SA::Value>().i64;
 
   HIRNode *stepVal;
-  if (rangeNode->range.step) {
-    stepVal = generator.generate(rangeNode->range.step);
+  if (range.step) {
+    stepVal = generator.generate(range.step);
   } else {
     SA::Value stepValue = {0};
     stepValue.i64 = isDescending ? -1 : 1;
-    stepVal = generator.createLiteral(stepValue, rangeNode->range.start->type,
+    stepVal = generator.createLiteral(stepValue, range.start->type,
                                       ASTKind::AST_NUM);
   }
 
@@ -186,7 +192,7 @@ RangeForLoop makeRangeLoop(HIRGenerator &generator, ASTNode *node,
       .startVal = startVal,
       .endVal = endVal,
       .stepVal = stepVal,
-      .iteratorName = node->fornode.iterator_var_name,
+      .iteratorName = node->as<ASTFor>().iterator_var_name,
       .isDescending = isDescending};
 }
 
@@ -198,7 +204,7 @@ void initRangeLoop(HIRGenerator &generator, RangeForLoop &loop) {
 
 HIRNode *rangeCondition(HIRGenerator &generator, RangeForLoop &loop) {
   OP_kind_t conditionOp;
-  if (loop.rangeNode->range.isexslusive) {
+  if (loop.rangeNode->as<ASTRange>().isexslusive) {
     conditionOp = loop.isDescending ? OP_kind::OP_GE : OP_kind::OP_LE;
   } else {
     conditionOp = loop.isDescending ? OP_kind::OP_GT : OP_kind::OP_LT;
@@ -218,11 +224,14 @@ HIRNode *rangeBody(HIRGenerator &generator, RangeForLoop &loop) {
 } // namespace
 
 HIRNode *HIRGenerator::emitForRange(ASTNode *node) {
-  if (!node || !node->fornode.iterable)
+  if (!node)
     return nullptr;
-  ASTNode *rangeNode = node->fornode.iterable->kind == AST_VAR
-                           ? ctx->sym.findSym(node->fornode.iterable->var)->node_ptr
-                           : node->fornode.iterable;
+  const auto &fornode = node->as<ASTFor>();
+  if (!fornode.iterable)
+    return nullptr;
+  ASTNode *rangeNode = fornode.iterable->kind == AST_VAR
+                           ? ctx->sym.findSym(fornode.iterable->as<std::string>().c_str())->node_ptr
+                           : fornode.iterable;
 
   RangeForLoop loop = makeRangeLoop(*this, node, rangeNode);
   initRangeLoop(*this, loop);
@@ -231,16 +240,19 @@ HIRNode *HIRGenerator::emitForRange(ASTNode *node) {
 }
 
 HIRNode *HIRGenerator::emitForLoop(ASTNode *node) {
-  if (!node || !node->fornode.iterable)
+  if (!node)
     return nullptr;
-  if (node->fornode.iterable->kind == AST_RANGE)
+  const auto &fornode = node->as<ASTFor>();
+  if (!fornode.iterable)
+    return nullptr;
+  if (fornode.iterable->kind == AST_RANGE)
     return emitForRange(node);
 
   return emitForIterableObj(node);
 }
 
 HIRNode *HIRGenerator::emitForIterableObj(ASTNode *node) {
-  if (!node || !node->fornode.iterable)
+  if (!node || !node->as<ASTFor>().iterable)
     return nullptr;
 
   IterableForLoop loop = makeIterableLoop(*this, node);
@@ -253,17 +265,19 @@ HIRNode *HIRGenerator::emitForIterableObj(ASTNode *node) {
 HIRNode *HIRGenerator::emitWhileLoop(ASTNode *node) {
   if (!node)
     return nullptr;
+  const auto &whilenode = node->as<ASTWhile>();
 
-  HIRNode *cond = generate(node->whilenode.cond);
+  HIRNode *cond = generate(whilenode.cond);
   HIRNode *bodyBlock = new HIRNode(ASTKind::AST_BLOCK);
-  bodyBlock->blockStmts = new std::vector<HIRNode *>();
+  auto *stmts = new std::vector<HIRNode *>();
+  bodyBlock->as<HIRBlock>().stmts = stmts;
   bodyBlock->loc = node->loc;
 
-  if (node->whilenode.body)
-    lowerStatements(node->whilenode.body, bodyBlock->blockStmts);
+  if (whilenode.body)
+    lowerStatements(whilenode.body, stmts);
 
   HIRNode *whileNode = createWhileLoop(cond, bodyBlock);
   whileNode->loc = node->loc;
-  whileNode->whileLoop.expr = generate(node->whilenode.expr);
+  whileNode->as<HIRWhile>().expr = generate(whilenode.expr);
   return whileNode;
 }

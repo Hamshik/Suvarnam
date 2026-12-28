@@ -22,8 +22,8 @@ void Semantic::validateStructLayouts(ASTNode *root) {
     if (!fields)
       return nullptr;
     for (ASTNode *node : *fields) {
-      if (node && node->kind == AST_FIELD && node->field.name &&
-          *node->field.name == fieldName)
+      if (node && node->kind == AST_FIELD &&
+          node->as<ASTField>().name == fieldName)
         return node;
     }
     return nullptr;
@@ -69,7 +69,7 @@ void Semantic::validateStructLayouts(ASTNode *root) {
 
         ASTNode *definition = ctx->sym.structDefinition(name);
         ASTNode *fieldNode = definition
-                                 ? findFieldNode(definition->classDecl.fields,
+                                 ? findFieldNode(definition->as<ASTClassDecl>().fields,
                                                  field->name)
                                  : nullptr;
         const SA::Location location = fieldNode ? fieldNode->loc : root->loc;
@@ -90,13 +90,13 @@ void Semantic::validateStructLayouts(ASTNode *root) {
     if (!node)
       return;
     if (node->kind == AST_BLOCK) {
-      if (node->blockStmts) {
-        for (ASTNode *stmt : *node->blockStmts)
+      if (const auto *block = node->tryAs<ASTBlock>(); block && block->stmts) {
+        for (ASTNode *stmt : *block->stmts)
           visitDeclarations(stmt);
       }
-    } else if (node->kind == AST_CLASS && node->classDecl.name) {
-      const std::string name = node->classDecl.name;
-      if (states.find(name) == states.end())
+    } else if (node->kind == AST_CLASS) {
+      const std::string &name = node->as<ASTClassDecl>().name;
+      if (!name.empty() && states.find(name) == states.end())
         visit(name);
     }
   };
@@ -107,12 +107,13 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   if (!n)
     return nullptr;
 
-  std::string structName = n->classDecl.name ? n->classDecl.name : "";
+  const auto &classDecl = n->as<ASTClassDecl>();
+  const std::string &structName = classDecl.name;
   if (structName.empty())
     return nullptr;
 
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS)
-    ctx->sym.classDeclare(structName, n);
+    ctx->sym.classDeclare(const_cast<std::string &>(structName), n);
   else if (ctx->sym.structDefinition(structName) != n) {
     panic(n->loc, SEM_VAR_REDECL, structName);
     return nullptr;
@@ -125,19 +126,21 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
     if (!fields)
       return;
     for (ASTNode *fieldNode : *fields) {
-      if (!fieldNode || fieldNode->kind != AST_FIELD ||
-          !fieldNode->field.defaultField)
+      if (!fieldNode || fieldNode->kind != AST_FIELD)
+        continue;
+      auto &field = fieldNode->as<ASTField>();
+      if (!field.defaultField)
         continue;
       if (!fieldNode->type) {
-        SA::Type *inferredType = checkExpr(fieldNode->field.defaultField);
+        SA::Type *inferredType = checkExpr(field.defaultField);
         fieldNode->type = (!inferredType || inferredType->isPoisonTy())
                               ? SA::Type::poison()
                               : inferredType;
-        if (fieldNode->field.name) {
+        if (!field.name.empty()) {
           const Fields *symFieldConst =
-              fieldNode->field.isStatic
-                  ? ctx->sym.staticField(structName, *fieldNode->field.name)
-                  : ctx->sym.structField(structName, *fieldNode->field.name);
+              field.isStatic
+                  ? ctx->sym.staticField(structName, field.name)
+                  : ctx->sym.structField(structName, field.name);
           if (Fields *symField = const_cast<Fields *>(symFieldConst))
             symField->type = fieldNode->type;
         }
@@ -146,11 +149,11 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
 
       if (fieldNode->type->kind == SA::PRIMITIVE &&
           isNumeric(fieldNode->type->base))
-        forceNumericType(fieldNode->field.defaultField, fieldNode->type->base);
+        forceNumericType(field.defaultField, fieldNode->type->base);
 
       SA::Type *expectedType = fieldNode->type;
       SA::Type *actualType =
-          checkExpr(fieldNode->field.defaultField, expectedType);
+          checkExpr(field.defaultField, expectedType);
       if (!actualType || actualType->isPoisonTy())
         return;
 
@@ -159,14 +162,14 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
                                      isNumeric(fieldNode->type->base) &&
                                      isNumeric(actualType->base);
       if (!typesAreEqual(fieldNode->type, actualType) && !numericCompatible)
-        panic(fieldNode->field.defaultField->loc, SEM_OTHER_ERROR,
+        panic(field.defaultField->loc, SEM_OTHER_ERROR,
               logfMsg("default value type does not match class field '%s'",
-                      fieldNode->field.name ? fieldNode->field.name->c_str()
-                                            : "<unnamed>"));
+                      !field.name.empty() ? field.name.c_str()
+                                          : "<unnamed>"));
     }
   };
-  checkFieldDefaults(n->classDecl.fields);
-  checkFieldDefaults(n->classDecl.staticFields);
+  checkFieldDefaults(classDecl.fields);
+  checkFieldDefaults(classDecl.staticFields);
 
   if (!type || (type->kind == SA::PRIMITIVE && type->base == UNKNOWN))
     type = n->type;
@@ -182,14 +185,19 @@ const Fields *Semantic::resolveStructInitField(
   value = entry;
 
   if (named) {
-    if (!entry || entry->kind != AST_FIELD || !entry->field.name ||
-        !entry->field.defaultField) {
+    if (!entry || entry->kind != AST_FIELD) {
       panic(entry ? entry->loc : initializer->loc, SEM_OTHER_ERROR,
             "Do not mix named and positional struct fields");
       return nullptr;
     }
+    const auto &entryField = entry->as<ASTField>();
+    if (entryField.name.empty() || !entryField.defaultField) {
+      panic(entry->loc, SEM_OTHER_ERROR,
+            "Do not mix named and positional struct fields");
+      return nullptr;
+    }
 
-    const std::string &fieldName = *entry->field.name;
+    const std::string &fieldName = entryField.name;
     field = ctx->sym.structField(structName, fieldName);
     if (!field) {
       panic(entry->loc, SEM_OTHER_ERROR,
@@ -201,7 +209,7 @@ const Fields *Semantic::resolveStructInitField(
       panic(entry->loc, SEM_VAR_REDECL, fieldName);
       return nullptr;
     }
-    value = entry->field.defaultField;
+    value = entryField.defaultField;
   } else {
     if (entry && entry->kind == AST_FIELD) {
       panic(entry->loc, SEM_OTHER_ERROR,
@@ -266,10 +274,13 @@ bool Semantic::checkStructInitRequiredFields(
 }
 
 SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
-  if (!n || !n->classInit.name)
+  if (!n)
+    return nullptr;
+  const auto &classInit = n->as<ASTClassInit>();
+  if (classInit.name.empty())
     return nullptr;
 
-  const std::string structName = n->classInit.name;
+  const std::string &structName = classInit.name;
   if (ctx->sym.structExists(structName) != exitcode::SUCCESS) {
     panic(n->loc, SEM_VAR_UNDECL, structName);
     return nullptr;
@@ -290,7 +301,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
 
   const std::vector<ASTNode *> emptyEntries;
   const std::vector<ASTNode *> &entries =
-      n->classInit.fields ? *n->classInit.fields : emptyEntries;
+      classInit.fields ? *classInit.fields : emptyEntries;
   const bool named =
       !entries.empty() && entries.front() && entries.front()->kind == AST_FIELD;
   std::unordered_set<std::string> initialized;

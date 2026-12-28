@@ -102,8 +102,9 @@ ReturnInfo analyze_returns(ASTNode *n) {
 
   case AST_BLOCK: {
     bool all_fallthrough = true;
-    if (n->blockStmts) {
-      for (ASTNode *stmt : *n->blockStmts) {
+    const auto &block = n->as<ASTBlock>();
+    if (block.stmts) {
+      for (ASTNode *stmt : *block.stmts) {
         ReturnInfo info = analyze_returns(stmt);
         if (info.always_return)
           return (ReturnInfo){true, false};
@@ -115,10 +116,11 @@ ReturnInfo analyze_returns(ASTNode *n) {
   }
 
   case AST_IF: {
-    ReturnInfo then_info = analyze_returns(n->ifnode.thenBranch);
-    if (!n->ifnode.elseBranch)
+    const auto &ifnode = n->as<ASTIf>();
+    ReturnInfo then_info = analyze_returns(ifnode.thenBranch);
+    if (!ifnode.elseBranch)
       return (ReturnInfo){false, true};
-    ReturnInfo else_info = analyze_returns(n->ifnode.elseBranch);
+    ReturnInfo else_info = analyze_returns(ifnode.elseBranch);
     return (ReturnInfo){
         then_info.always_return && else_info.always_return,
         then_info.always_fallthrough && else_info.always_fallthrough};

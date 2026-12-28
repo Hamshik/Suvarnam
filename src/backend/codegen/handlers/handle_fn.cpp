@@ -36,8 +36,8 @@ Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
 
   FunctionType *type = FunctionType::get(return_type, params, false);
   const bool internal = symbol->node_ptr &&
-                        symbol->node_ptr->fn_def.isStatic &&
-                        !symbol->node_ptr->fn_def.owner;
+                        symbol->node_ptr->as<ASTFnDef>().isStatic &&
+                        symbol->node_ptr->as<ASTFnDef>().owner.empty();
   return Function::Create(type,
                           internal ? Function::InternalLinkage
                                    : Function::ExternalLinkage,
@@ -45,8 +45,9 @@ Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
 }
 
 Function *FnHelper::getOrAddPrototypes(HIRNode *fn_ast) {
+  const auto &fnNode = fn_ast->as<HIRFn>();
   std::vector<llvm::Type *> params;
-  for (auto *p : *fn_ast->fn.params) {
+  for (auto *p : *fnNode.params) {
     params.push_back(p->is_variadic && p->type && p->type->base == LIST
                          ? irGen.sliceType()
                          : irGen.irType(p->type));
@@ -56,17 +57,18 @@ Function *FnHelper::getOrAddPrototypes(HIRNode *fn_ast) {
       fn_ast->type->base == UNKNOWN)
     retTy = llvm::Type::getInt32Ty(ctx);
   FunctionType *ft = FunctionType::get(retTy, params, false);
-  Function *fn = mod.getFunction(fn_ast->fn.name);
+  Function *fn = mod.getFunction(fnNode.name);
   if (!fn) {
     fn = Function::Create(ft,
-                          fn_ast->fn.isInternal ? Function::InternalLinkage
-                                                : Function::ExternalLinkage,
-                          fn_ast->fn.name, mod);
+                          fnNode.isInternal ? Function::InternalLinkage
+                                            : Function::ExternalLinkage,
+                          fnNode.name, mod);
   }
   return fn;
 }
 
 void FnHelper::emitFn(HIRNode *fn_ast) {
+  const auto &fnNode = fn_ast->as<HIRFn>();
   Function *fn = getOrAddPrototypes(fn_ast);
   if (!fn)
     return;
@@ -84,7 +86,7 @@ void FnHelper::emitFn(HIRNode *fn_ast) {
   // Add function arguments to local scope if necessary
   size_t idx = 0;
   for (auto &arg : fn->args()) {
-    const SA::Param *param = (*fn_ast->fn.params)[idx];
+    const SA::Param *param = (*fnNode.params)[idx];
     const char *pname = param->name;
     if (param->is_variadic && param->type && param->type->base == LIST) {
       auto *dataStorage = entryBuilder.CreateAlloca(
@@ -100,7 +102,7 @@ void FnHelper::emitFn(HIRNode *fn_ast) {
     idx++;
   }
 
-  for (auto stmt : *fn_ast->fn.body)
+  for (auto stmt : *fnNode.body)
     // Process function body block
     irGen.emitExpr(stmt, locals);
 
@@ -115,12 +117,16 @@ void FnHelper::emitFn(HIRNode *fn_ast) {
 }
 
 static bool isVariadicBuiltin_call(const HIRNode *n) {
-  if (!n || !n->call.targetFb) {
+  if (!n || n->kind != AST_CALL) {
+    return false;
+  }
+  const auto &call = n->as<HIRCall>();
+  if (call.targetFb.empty()) {
     return false;
   }
 
   BuiltinFunction *builtin =
-      BuiltinRegistry::instance().lookup(n->call.targetFb);
+      BuiltinRegistry::instance().lookup(call.targetFb.c_str());
   if (!builtin) {
     return false;
   }
@@ -135,15 +141,15 @@ static bool isVariadicBuiltin_call(const HIRNode *n) {
 }
 
 llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
-
+  const auto &call = n->as<HIRCall>();
   argvec args;
 
   // 🔹 Evaluate arguments
-  if (n->call.args) {
-    for (HIRNode *arg_node : *n->call.args) {
+  if (call.args) {
+    for (HIRNode *arg_node : *call.args) {
       if (isVariadicBuiltin_call(n) && arg_node &&
           arg_node->kind == AST_LIST) {
-        for (HIRNode *packed_arg : *arg_node->element.elements) {
+        for (HIRNode *packed_arg : *arg_node->as<HIRElement>().elements) {
           llvm::Value *v = irGen.emitExpr(packed_arg, locals);
           if (!v)
             v = ConstantInt::get(llvm::Type::getInt32Ty(ctx), 0);
@@ -159,17 +165,17 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     }
   }
 
-  const char *fname = n->call.targetFb;
+  const std::string &fname = call.targetFb;
 
-  if (!fname || fname[0] == '\0') {
+  if (fname.empty()) {
     syserr("ERROR: function call with empty name\n");
   }
 
   // Build a small per-allocation callback, then let the runtime helper walk
   // the array and invoke it once for every element.
-  if (strcmp(fname, "init_all_elems") == 0 && n->call.initElementType &&
+  if (fname == "init_all_elems" && call.initElementType &&
       args.size() >= 2) {
-    llvm::Type *elementType = irGen.irType(n->call.initElementType);
+    llvm::Type *elementType = irGen.irType(call.initElementType);
     llvm::Value *count = args[1];
     if (!count->getType()->isIntegerTy(64))
       count = b.CreateIntCast(count, b.getInt64Ty(), false, "array.count");
@@ -185,7 +191,7 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     }
 
     std::string callbackName = "__initAllElemCallBack::" +
-                               *(n->call.initElementType->objType);
+                               *(call.initElementType->objType);
     auto *callbackType = llvm::FunctionType::get(
         b.getVoidTy(), {llvm::PointerType::getUnqual(ctx),
                         llvm::PointerType::getUnqual(ctx)}, false);
@@ -196,15 +202,15 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     auto callbackArg = callback->arg_begin();
     llvm::Value *element = &*callbackArg++;
     llvm::Value *callbackContext = &*callbackArg;
-    if (n->call.initAggregate) {
+    if (call.initAggregate) {
       llvm::Value *valuePtr = callbackBuilder.CreateStructGEP(contextType,
                                                                callbackContext, 0);
       callbackBuilder.CreateStore(callbackBuilder.CreateLoad(elementType, valuePtr),
                                   element);
-    } else if (n->call.initFunction) {
-      Function *constructor = mod.getFunction(n->call.initFunction);
+    } else if (!call.initFunction.empty()) {
+      Function *constructor = mod.getFunction(call.initFunction);
       if (!constructor)
-        constructor = getOrAddSymPrototype(n->call.initFunction);
+        constructor = getOrAddSymPrototype(call.initFunction);
       if (!constructor)
         return nullptr;
       argvec constructorArgs{element};
@@ -233,9 +239,9 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
   }
 
   // 🔹 Directly inject the list size as a constant for the 'len' built-in
-  if (fname && strcmp(fname, "len") == 0) {
-    if (n->call.args && !n->call.args->empty()) {
-      HIRNode *arg = n->call.args->front();
+  if (fname == "len") {
+    if (call.args && !call.args->empty()) {
+      HIRNode *arg = call.args->front();
       if (arg && arg->type && arg->type->base == LIST && !args.empty())
         return b.CreateTruncOrBitCast(
             b.CreateExtractValue(args.front(), 1, "list.length"),
@@ -243,7 +249,7 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
     }
   }
 
-  if (fname && strcmp(fname, "_SA_free_ptr_list") == 0 &&
+  if (fname == "_SA_free_ptr_list" &&
       args.size() == 2 && args[0]->getType()->isStructTy()) {
     llvm::Value *dataPtr = b.CreateExtractValue(args[0], 0, "list.data");
     llvm::Value *length = b.CreateExtractValue(args[0], 1, "list.length");
@@ -253,7 +259,7 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
 
   // Find the function (either builtin or user-defined)
   FunctionCallee callee;
-  if (BuiltinRegistry::instance().lookup(fname)) {
+  if (BuiltinRegistry::instance().lookup(fname.c_str())) {
     callee = getBuiltinFn(fname);
   } else {
     callee = mod.getFunction(fname);
@@ -264,7 +270,7 @@ llvm::Value *FnHelper::emitCall(HIRNode *n, Codegen::Scope &locals) {
   if (!callee.getCallee()) {
     fprintf(stderr,
             "Codegen Error: Call to undefined function '%s' at line %zu\n",
-            fname, (size_t)n->loc.firstLn);
+            fname.c_str(), (size_t)n->loc.firstLn);
     return nullptr;
   }
 

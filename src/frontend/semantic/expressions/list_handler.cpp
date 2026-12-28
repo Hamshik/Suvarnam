@@ -8,7 +8,7 @@
 
 static bool is_float(ASTNode *n) {
   if (!n) return false;
-  if (n->kind == AST_NUM && strchr(n->literal.raw, '.') != NULL) return true;
+  if (n->kind == AST_NUM && n->as<ASTLiteral>().raw.find('.') != std::string::npos) return true;
   if (n->type && (n->type->base == F32 || n->type->base == F64 || n->type->base == F128)) return true;
   return false;
 }
@@ -52,8 +52,9 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
   size_t actual_count = 0;
 
   // 2. Iterate through the elements
-  if (n->list.elements) {
-    for (ASTNode *element : *n->list.elements) {
+  auto &list = n->as<ASTList>();
+  if (list.elements) {
+    for (ASTNode *element : *list.elements) {
       if (!element)
         continue;
 
@@ -94,16 +95,17 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
   }
 
   // Sync the node metadata
-  n->list.count = actual_count;
+  list.count = actual_count;
   n->type = target_type;
 
   return target_type;
 }
 
 SA::Type *Semantic::idxHandle(ASTNode *n) {
+  auto &index = n->as<ASTIndex>();
   // 1. Check the TARGET
   // We pass UNKNOWN because we don't know the required type yet
-  SA::Type *target_base = checkExpr(n->index.target);
+  SA::Type *target_base = checkExpr(index.target);
   if (!target_base)
     return nullptr;
   if (target_base->isPoisonTy()) {
@@ -128,12 +130,12 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
       (!classPointerArray && !pointerElementArray &&
        target_base->kind == SA::PRIMITIVE &&
        target_base->base != LIST && target_base->base != STRINGS)) {
-    panic(n->index.target->loc, SEM_INDEX_NOT_ARRAY);
+    panic(index.target->loc, SEM_INDEX_NOT_ARRAY);
     return nullptr;
   }
 
   // Start with the head of the indexing list
-  SA::idxExpr *current_idx = n->index.idx;
+  SA::idxExpr *current_idx = index.idx;
 
   while (current_idx != NULL && target_base != NULL) {
     // 1. Get the expression node for this specific dimension
@@ -184,11 +186,14 @@ bool Semantic::isList(ASTNode *target) {
     return false;
   if (target->kind == AST_INDEX)
     return target->type && target->type->base == LIST;
-  if (target->kind != AST_VAR || !target->var)
+  if (target->kind != AST_VAR)
+    return false;
+  const std::string &name = target->as<std::string>();
+  if (name.empty())
     return false;
 
   SemanticSymbolRecord *symbol =
-      ctx->sym.findSym(target->var);
+      ctx->sym.findSym(name.c_str());
   if (!symbol)
     return false;
 
@@ -210,9 +215,10 @@ SA::Type* get_AST_ret(SA::Type *t, size_t depth){
 void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
   if (!lhs || lhs->kind != AST_INDEX) return;
 
+  auto &lhsIdx = lhs->as<ASTIndex>();
   // 1. Resolve the base type of the object being indexed
   // We pass final_type here in case the target itself needs inference
-  SA::Type *current_type = checkExpr(lhs->index.target, final_type);
+  SA::Type *current_type = checkExpr(lhsIdx.target, final_type);
   const bool pointerArray =
       current_type && current_type->kind == SA::PRIMITIVE &&
       current_type->base == PTR && current_type->inner &&
@@ -222,21 +228,22 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
         current_type->inner->inner->kind == SA::USER_DEFINED));
 
   // 2. Mutability Check
-  ASTNode *base = lhs->index.target;
-  while (base->kind == AST_INDEX) base = base->index.target;
+  ASTNode *base = lhsIdx.target;
+  while (base->kind == AST_INDEX) base = base->as<ASTIndex>().target;
 
   if (base->kind == AST_VAR) {
+    const std::string &baseName = base->as<std::string>();
     // Ensure we check the specific identifier (preserving @ for globals)
     // to avoid accidental shadowing by immutable locals of the same name.
-    base->ismut = n->isglobal ? ctx->sym.getTopScope(base->var)->is_mutable
-        : ctx->sym.isMut(base->var);
+    base->ismut = n->isglobal ? ctx->sym.getTopScope(baseName.c_str())->is_mutable
+        : ctx->sym.isMut(baseName.c_str());
     if (!base->ismut) 
-      panic(n->loc, SEM_ASSIGN_IMMUTABLE, base->var);
+      panic(n->loc, SEM_ASSIGN_IMMUTABLE, baseName);
     
   }
 
   if (pointerArray) {
-    SA::idxExpr *index = lhs->index.idx;
+    SA::idxExpr *index = lhsIdx.idx;
     if (!index || index->next) {
       panic(n->loc, SEM_INDEX_NOT_ARRAY,
             "Class pointers support one index per expression");
@@ -260,7 +267,7 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
   }
 
   // 3. Dimensions Check
-  SA::idxExpr *curr_idx = lhs->index.idx;
+  SA::idxExpr *curr_idx = lhsIdx.idx;
   while (curr_idx != nullptr) {
     if (!current_type || current_type->base != LIST) {
       panic( curr_idx->exprNode->loc, SEM_ASSIGN_TYPE_MISMATCH,

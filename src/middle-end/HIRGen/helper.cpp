@@ -18,7 +18,7 @@ void HIRGenerator::lowerStatements(ASTNode *node,
     return;
 
   if (node->kind == AST_BLOCK) {
-    lowerStatements(node->blockStmts, stmts);
+    lowerStatements(node->as<ASTBlock>().stmts, stmts);
     return;
   }
 
@@ -39,9 +39,13 @@ void HIRGenerator::lowerStatements(ASTNode *node,
     // Class and enum lowering return blocks containing declarations,
     // lowered globals, and functions that module-level passes must see.
     if ((node->kind == AST_CLASS || node->kind == AST_ENUM) &&
-        m_node->kind == AST_BLOCK && m_node->blockStmts) {
-      stmts->insert(stmts->end(), m_node->blockStmts->begin(),
-                    m_node->blockStmts->end());
+        m_node->kind == AST_BLOCK) {
+      if (auto *block = m_node->tryAs<HIRBlock>(); block && block->stmts) {
+        stmts->insert(stmts->end(), block->stmts->begin(),
+                      block->stmts->end());
+      } else {
+        stmts->push_back(m_node);
+      }
     } else {
       stmts->push_back(m_node);
     }
@@ -61,13 +65,14 @@ void HIRGenerator::lowerStatements(const std::vector<ASTNode *> *nodes,
 
 
 HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
-  HIRNode *target_node = generate(node->index.target);
+  const auto &srcIdx = node->as<ASTIndex>();
+  HIRNode *target_node = generate(srcIdx.target);
   
   if (target_node && target_node->type && target_node->type->base == STRINGS) {
     std::vector<HIRNode *> *call_args = new std::vector<HIRNode *>();
     call_args->push_back(target_node);
 
-    SA::idxExpr *curr_idx = node->index.idx;
+    SA::idxExpr *curr_idx = srcIdx.idx;
     while (curr_idx) {
       if (HIRNode *lowered_idx = generate(curr_idx->exprNode)) {
         call_args->push_back(lowered_idx);
@@ -83,7 +88,7 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
     return call_node;
   }
 
-  const SA::Type *targetType = node->index.target->type;
+  const SA::Type *targetType = srcIdx.target->type;
   const bool isPointerSlotIndex =
       targetType && targetType->kind == SA::PRIMITIVE &&
       targetType->base == PTR && targetType->inner &&
@@ -97,34 +102,36 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
       isPointerSlotIndex ? ASTKind::AST_PTR_SLOT_INDEX
                          : (isClassPointerIndex ? ASTKind::AST_PTR_INDEX
                                                 : ASTKind::AST_INDEX));
-  index_node->index.target = target_node;
+  auto &idx = index_node->as<HIRIndex>();
+  idx.target = target_node;
   index_node->type = isClassPointerIndex && !isPointerSlotIndex
                          ? new SA::Type(PTR, node->type)
                          : node->type;
   index_node->loc = node->loc;
 
   // Instantiate the vector allocation heap pointer
-  index_node->index.idx = new std::vector<HIRNode *>();
-  index_node->index.islhs = node->index.islhs;
+  idx.idx = new std::vector<HIRNode *>();
+  idx.islhs = srcIdx.islhs;
 
   // 🎯 FIX: Process and translate frontend index sequences to vector layout
-  // If node->index.idx is a linked list sequence of frontend AST nodes:
-  SA::idxExpr *curr_idx = node->index.idx;
+  // If srcIdx.idx is a linked list sequence of frontend AST nodes:
+  SA::idxExpr *curr_idx = srcIdx.idx;
   while (curr_idx) {
     if (HIRNode *lowered_idx = generate(curr_idx->exprNode)) {
-      index_node->index.idx->push_back(lowered_idx);
+      idx.idx->push_back(lowered_idx);
     }
     curr_idx = curr_idx->next;
   }
 
   // 🎯 Add this ONLY if your test shows the indices are inverted:
-  std::reverse(index_node->index.idx->begin(), index_node->index.idx->end());
+  std::reverse(idx.idx->begin(), idx.idx->end());
 
   return index_node;
 }
 
 SA::Value handle_num(ASTNode *node) {
-  if (!node || !node->literal.raw) {
+  const auto *lit = node ? node->tryAs<ASTLiteral>() : nullptr;
+  if (!lit || lit->raw.empty()) {
     panic(node ? node->loc : (SA::Location){0}, NUM_LITERAL_UNSUPPORTED,
           "Numeric literal missing raw string value");
     return (SA::Value){0};
@@ -133,7 +140,7 @@ SA::Value handle_num(ASTNode *node) {
   DataTypes base =
       (node->type && node->type->base != UNKNOWN) ? node->type->base : I32;
   SA::TypedVal v = {.type = node->type ? node->type : new SA::Type(base, NULL)};
-  const char *raw = node->literal.raw;
+  const char *raw = lit->raw.c_str();
 
   switch (base) {
   case I8:
@@ -213,11 +220,11 @@ SA::Value handle_num(ASTNode *node) {
 }
 
 HIRNode *HIRGenerator::createVar(ASTNode *node) {
+  const std::string &varName = node->as<std::string>();
   HIRNode *m_node = new HIRNode(ASTKind::AST_VAR);
-  m_node->name = strdup(node->var);
+  m_node->as<std::string>() = varName;
   m_node->type = node->type;
-  if (node->var && strcmp(node->var, "self") == 0 &&
-      !currSelfClass.empty()) {
+  if (varName == "self" && !currSelfClass.empty()) {
     auto *classType = new SA::Type(new std::string(currSelfClass), nullptr);
     m_node->type = new SA::Type(PTR, classType);
   }

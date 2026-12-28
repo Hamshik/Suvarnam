@@ -1,144 +1,128 @@
 #pragma once
 #include "structs.h"
-#include <vector>
+#include "nodeStructs.hpp"
+#include <string>
+#include <variant>
+#include "nodeStructs.hpp"
 
-typedef struct ASTNode {
-  ASTKind kind;
+using ASTPayload = std::variant<
+    std::monostate,
+    std::string,     // AST_VAR, AST_IMPORT
+    ASTLiteral,      // AST_NUM, AST_STR, AST_CHAR, AST_BOOL
+    ASTBinop,
+    ASTUnop,
+    ASTAssign,       // AST_ASSIGN, AST_ENUM_IDENT
+    ASTBlock,
+    ASTIf,
+    ASTTernary,
+    ASTWhile,
+    ASTFor,
+    ASTFnDef,
+    ASTCall,         // AST_CALL, AST_ENUM_WITH_ARGS_IDENT
+    ASTRet,
+    ASTList,
+    ASTRange,
+    ASTIndex,
+    ASTField,
+    ASTClassDecl,
+    ASTClassInit,
+    ASTNewExpr,
+    ASTDeleteExpr,
+    ASTMember,
+    ASTStaticMember,
+    ASTAccessLabel,
+    ASTEnum
+>;
 
-  SA::Type *type;
+struct ASTNode {
+  ASTKind kind = AST_NULL;
+
+  SA::Type *type = nullptr;
   bool isglobal = false;
   bool is_variadic = false;
   bool isDynamic = false;
   bool isComparisonChain = false;
 
-  bool ismut;
-  SA::Location loc;
-      /* 0-based byte offset (start) */ /* 0-based byte offset (end) */
+  bool ismut = false;
+  SA::Location loc{};
 
-  union {
-    // variables
-    char *var;
-    // literals
-    struct {
-      char *raw; // e.g. "123", "3.14", "true", "hello"
-      size_t len;
-    } literal;
-    // binary operations
-    struct {
-      OP_kind_t op;
-      struct ASTNode *left, *right;
-    } bin;
-    // unary operations
-    struct {
-      OP_kind_t op;
-      struct ASTNode *operand;
-    } unop;
-    // assignment
-    struct {
-      struct ASTNode *lhs, *rhs;
-      bool isDec;
-      OP_kind_t op;
-    } assign;
-    // block / sequence of statements
-    std::vector<ASTNode*> *blockStmts;
-    // conditionals
-    struct {
-      struct ASTNode *cond, *thenBranch, *elseBranch;
-    } ifnode;
-    struct {
-      struct ASTNode *cond, *thenExpr, *elseExpr;
-    } ternary;
-    // loops
-    struct {
-      struct ASTNode *cond, *body, *expr;
-    } whilenode;
-    // New: Python-like for-in loop
-    struct {
-      char *iterator_var_name;
-      struct ASTNode *iterable, *body;
-      bool isVarMut;
-    } fornode;
+  ASTPayload data;
 
-    // function definition and call
-    struct {
-      char *name, *owner, *symbolName, *declaredClassName;
-      SA::Param *params;
-      int paramCount;
-      struct ASTNode *body;
-      bool isStatic, hasExplicitAccess;
-      AccessLevel access;
-    } fn_def;
-    struct {
-      char *name, *resolvedName, *staticOwner;
-      std::vector<ASTNode*> *args;
-      struct ASTNode *receiver;
-    } call;
-    struct {
-      struct ASTNode *value;
-    } ret;
-    // Import Nodes
-    struct {
-      char *path;
-    } importNode;
-    // List Nodes
-    struct {
-      std::vector<ASTNode*> *elements;
-      size_t count;
-    } list;
-    // Range Nodes
-    struct {
-      struct ASTNode *start, *end, *step;
-      bool isexslusive;
-    } range;
-    // Index Nodes
-    struct {
-      struct ASTNode *target;      // The thing being indexed (e.g., the variable 'list')
-      SA::idxExpr *idx; // The position (e.g., the number '0' or expr 'i+1')
-      bool islhs;
-    } index;
-    struct {
-      struct ASTNode *defaultField;
-      std::string *name;
-      bool isStatic;
-      AccessLevel access;
-      bool hasExplicitAccess;
-    } field;
-    struct {
-      char *name;
-      std::vector<ASTNode*> *fields, *methods, *staticFields;
-    } classDecl;
-    struct {
-      char *name;
-      std::vector<ASTNode*> *fields;
-    } classInit;
-    struct {
-      char *className;
-      std::vector<ASTNode*> *args, *fields;
-      struct ASTNode *arraySize;
-      bool isMutable, isAggregate, isArray, isPointerArray;
-    } newExpr;
-    struct {
-      struct ASTNode *operand;
-      bool isArray, isPointerArray, isStackPtrList;
-    } deleteExpr;
-    struct {
-      struct ASTNode *target;
-      std::string *name;
-      size_t index;
-      bool is_mutable, is_static;
-    } member;
-    struct {
-      char *className;
-      std::string *name;
-      bool is_mutable;
-    } staticMember;
-    struct {
-      AccessLevel access;
-    } accessLabel;
-    struct {
-      ASTNode *name, *classNode;
-      std::vector<ASTNode*> *fields;
-      bool isClass;
-    } enums;
-  };
-} ASTNode;
+  template <typename T>
+  T &as() { return std::get<T>(data); }
+
+  template <typename T>
+  const T &as() const { return std::get<T>(data); }
+
+  template <typename T>
+  T *tryAs() { return std::get_if<T>(&data); }
+
+  template <typename T>
+  const T *tryAs() const { return std::get_if<T>(&data); }
+
+  static ASTPayload defaultPayload(ASTKind k) {
+    switch (k) {
+    case AST_VAR:
+    case AST_IMPORT:
+      return std::string{};
+    case AST_NUM:
+    case AST_STR:
+    case AST_CHAR:
+    case AST_BOOL:
+      return ASTLiteral{};
+    case AST_BINOP:
+      return ASTBinop{};
+    case AST_UNOP:
+      return ASTUnop{};
+    case AST_ASSIGN:
+    case AST_ENUM_IDENT:
+      return ASTAssign{};
+    case AST_BLOCK:
+      return ASTBlock{};
+    case AST_IF:
+      return ASTIf{};
+    case AST_TERNARY:
+      return ASTTernary{};
+    case AST_WHILE:
+      return ASTWhile{};
+    case AST_FOR:
+      return ASTFor{};
+    case AST_FN:
+      return ASTFnDef{};
+    case AST_CALL:
+    case AST_ENUM_WITH_ARGS_IDENT:
+      return ASTCall{};
+    case AST_RETURN:
+      return ASTRet{};
+    case AST_LIST:
+      return ASTList{};
+    case AST_RANGE:
+      return ASTRange{};
+    case AST_INDEX:
+      return ASTIndex{};
+    case AST_FIELD:
+      return ASTField{};
+    case AST_CLASS:
+      return ASTClassDecl{};
+    case AST_CLASS_INIT:
+      return ASTClassInit{};
+    case AST_NEW:
+      return ASTNewExpr{};
+    case AST_DELETE:
+      return ASTDeleteExpr{};
+    case AST_MEMBER:
+      return ASTMember{};
+    case AST_STATIC_MEMBER:
+      return ASTStaticMember{};
+    case AST_ACCESS_LABEL:
+      return ASTAccessLabel{};
+    case AST_ENUM:
+      return ASTEnum{};
+    default:
+      return std::monostate{};
+    }
+  }
+
+  ASTNode() = default;
+  explicit ASTNode(ASTKind k) : kind(k), data(defaultPayload(k)) {}
+};

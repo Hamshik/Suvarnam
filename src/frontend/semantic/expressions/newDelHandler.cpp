@@ -3,10 +3,13 @@
 #include "utils/error_handler/error.h"
 
 SA::Type *Semantic::checkDelete(ASTNode *n) {
-  if (!n || !n->deleteExpr.operand)
+  if (!n)
+    return nullptr;
+  const auto &deleteExpr = n->as<ASTDeleteExpr>();
+  if (!deleteExpr.operand)
     return nullptr;
 
-  SA::Type *operandType = checkExpr(n->deleteExpr.operand);
+  SA::Type *operandType = checkExpr(deleteExpr.operand);
   if (!operandType)
     return nullptr;
 
@@ -20,21 +23,21 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
       operandType->inner && operandType->inner->kind == SA::PRIMITIVE &&
       operandType->inner->base == PTR && operandType->inner->inner &&
       operandType->inner->inner->kind == SA::USER_DEFINED;
-  if (n->deleteExpr.isStackPtrList) {
+  if (deleteExpr.isStackPtrList) {
     if (!stackPtrList) {
       panic(n->loc, SEM_OTHER_ERROR,
             "del[&] requires a stack list of pointers to heap objects");
       return nullptr;
     }
   } else {
-    if (n->deleteExpr.isPointerArray &&
-        (!n->deleteExpr.isArray || !pointerArray)) {
+    if (deleteExpr.isPointerArray &&
+        (!deleteExpr.isArray || !pointerArray)) {
       panic(n->loc, SEM_OTHER_ERROR,
             "del*[] requires an array of class pointers");
       return nullptr;
     }
-    if (n->deleteExpr.isArray && pointerArray &&
-        !n->deleteExpr.isPointerArray) {
+    if (deleteExpr.isArray && pointerArray &&
+        !deleteExpr.isPointerArray) {
       panic(n->loc, SEM_OTHER_ERROR,
             "Use del*[] to destroy an array of class pointers");
       return nullptr;
@@ -42,16 +45,16 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
   }
 
   SA::Type *destructorType = nullptr;
-  if (n->deleteExpr.isStackPtrList) {
+  if (deleteExpr.isStackPtrList) {
     destructorType = operandType->inner->inner;
-  } else if (n->deleteExpr.isArray) {
+  } else if (deleteExpr.isArray) {
     if (operandType->kind != SA::PRIMITIVE || operandType->base != PTR ||
         !operandType->isArrayPtr) {
       panic(n->loc, SEM_OTHER_ERROR,
             "del[] requires an array allocation");
       return nullptr;
     }
-    if (n->deleteExpr.isPointerArray)
+    if (deleteExpr.isPointerArray)
       destructorType = operandType->inner->inner;
     else
       destructorType = operandType->inner;
@@ -67,7 +70,7 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
     destructorType = operandType->inner;
   }
 
-  if (n->deleteExpr.isArray && !n->deleteExpr.isPointerArray &&
+  if (deleteExpr.isArray && !deleteExpr.isPointerArray &&
       destructorType &&
       destructorType->kind == SA::PRIMITIVE &&
       destructorType->base == PTR)
@@ -81,14 +84,14 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
     if (destructor) {
       if (!destructor->node_ptr ||
           destructor->node_ptr->kind != AST_FN ||
-          destructor->node_ptr->fn_def.isStatic) {
+          destructor->node_ptr->as<ASTFnDef>().isStatic) {
         panic(n->loc, SEM_OTHER_ERROR,
               "A class destructor must be an instance method");
         return nullptr;
       }
 
       const ASTNode *method = destructor->node_ptr;
-      if (method->fn_def.access != ACCESS_PUBLIC && currClass != className) {
+      if (method->as<ASTFnDef>().access != ACCESS_PUBLIC && currClass != className) {
         panic(n->loc, SEM_OTHER_ERROR,
               "Class destructor is not accessible here");
         return nullptr;
@@ -112,16 +115,19 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
 }
 
 SA::Type *Semantic::checkNew(ASTNode *n) {
-  if (!n || !n->newExpr.className)
+  if (!n)
+    return nullptr;
+  const auto &newExpr = n->as<ASTNewExpr>();
+  if (newExpr.className.empty())
     return nullptr;
 
-  const std::string className = n->newExpr.className;
-  if (n->newExpr.isArray) {
-    if (!n->newExpr.arraySize) {
+  const std::string &className = newExpr.className;
+  if (newExpr.isArray) {
+    if (!newExpr.arraySize) {
       panic(n->loc, SEM_OTHER_ERROR, "Array allocation requires a size");
       return nullptr;
     }
-    SA::Type *sizeType = checkExpr(n->newExpr.arraySize);
+    SA::Type *sizeType = checkExpr(newExpr.arraySize);
     if (!sizeType || sizeType->kind != SA::PRIMITIVE || !isNumeric(sizeType->base)) {
       panic(n->loc, SEM_OTHER_ERROR, "Array size must be an integer");
       return nullptr;
@@ -132,29 +138,29 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     return nullptr;
   }
 
-  if (n->newExpr.isPointerArray) {
+  if (newExpr.isPointerArray) {
     auto *classType = new SA::Type(new std::string(className), nullptr);
     auto *elementType = new SA::Type(PTR, classType);
     n->type = new SA::Type(PTR, elementType);
     n->type->isArrayPtr = true;
-    n->type->ismut = n->newExpr.isMutable;
+    n->type->ismut = newExpr.isMutable;
     return n->type;
   }
 
   const std::string constructorName = className + "::init";
   FnSymbol *constructor = ctx->sym.fnFind(constructorName.c_str());
   if (!constructor) {
-    if (n->newExpr.args && !n->newExpr.args->empty()) {
+    if (newExpr.args && !newExpr.args->empty()) {
       panic(n->loc, SEM_CALL_UNDEF_FN, "init");
       return nullptr;
     }
   } else {
-    if (!constructor->node_ptr || constructor->node_ptr->fn_def.isStatic) {
+    if (!constructor->node_ptr || constructor->node_ptr->as<ASTFnDef>().isStatic) {
       panic(n->loc, SEM_OTHER_ERROR,
             "A class constructor must be an instance method");
       return nullptr;
     }
-    const auto &method = constructor->node_ptr->fn_def;
+    const auto &method = constructor->node_ptr->as<ASTFnDef>();
     if (method.access != ACCESS_PUBLIC && currClass != className) {
       panic(n->loc, SEM_OTHER_ERROR, "Constructor is not accessible here");
       return nullptr;
@@ -168,10 +174,10 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     }
     --sig.paramCount;
 
-    ASTNode callNode{};
-    callNode.kind = AST_CALL;
-    callNode.call.name = const_cast<char *>("init");
-    callNode.call.args = n->newExpr.args;
+    ASTNode callNode(AST_CALL);
+    auto &call = callNode.as<ASTCall>();
+    call.name = "init";
+    call.args = newExpr.args;
     callNode.loc = n->loc;
     if (!checkCallArguments(&callNode, sig, constructor, 1))
       return nullptr;
@@ -180,7 +186,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
   auto *classType =
       new SA::Type(new std::string(className), nullptr);
   n->type = new SA::Type(PTR, classType);
-  n->type->ismut = n->newExpr.isMutable;
-  n->type->isArrayPtr = n->newExpr.isArray;
+  n->type->ismut = newExpr.isMutable;
+  n->type->isArrayPtr = newExpr.isArray;
   return n->type;
 }

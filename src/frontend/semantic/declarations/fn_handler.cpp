@@ -39,31 +39,31 @@ ResolvedSig Semantic::getCallSig(const char* name) {
 }
 
 SA::Type* Semantic::fn(ASTNode *n) {
-
+  auto &fn_def = n->as<ASTFnDef>();
   const std::string savedClass = currClass;
   const bool savedStatic = currFnStatic;
-  currClass = n->fn_def.owner ? n->fn_def.owner : "";
-  currFnStatic = n->fn_def.isStatic;
+  currClass = fn_def.owner;
+  currFnStatic = fn_def.isStatic;
 
   ctx->sym.push();
-  for (int i = 0; i < n->fn_def.paramCount; i++) {
-    if (!n->fn_def.params[i].type) n->fn_def.params[i].type = new SA::Type(UNKNOWN, NULL);
+  for (int i = 0; i < fn_def.paramCount; i++) {
+    if (!fn_def.params[i].type) fn_def.params[i].type = new SA::Type(UNKNOWN, NULL);
 
-    SA::Type *parameterType = n->fn_def.params[i].type;
+    SA::Type *parameterType = fn_def.params[i].type;
     // The signature carries Class* for codegen. Within the method body,
     // `self` has the class value type so ordinary field checking applies.
     if (!currClass.empty() && !currFnStatic && i == 0 &&
-        strcmp(n->fn_def.params[i].name, "self") == 0)
+        strcmp(fn_def.params[i].name, "self") == 0)
       parameterType = new SA::Type(new std::string(currClass), nullptr);
     
     const bool isMutableReceiver =
         currClass.empty() || currFnStatic || i != 0 ||
-        strcmp(n->fn_def.params[i].name, "self") != 0;
-    if (!ctx->sym.declare(n->fn_def.params[i].name, &n->isglobal,
+        strcmp(fn_def.params[i].name, "self") != 0;
+    if (!ctx->sym.declare(fn_def.params[i].name, &n->isglobal,
        parameterType, nullptr, isMutableReceiver))
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("duplicate parameter name: %s",
-                     n->fn_def.params[i].name));
+                     fn_def.params[i].name));
   }
 
   DataTypes saved_g_fn_ret = fnRet;
@@ -72,9 +72,9 @@ SA::Type* Semantic::fn(ASTNode *n) {
   fnRet = n->type ? n->type->base : UNKNOWN;
   currFnRet = n->type;
   isInFn = 1;
-  checkExpr(n->fn_def.body);
+  checkExpr(fn_def.body);
 
-  bool isret = fnAlwaysReturns(n->fn_def.body);
+  bool isret = fnAlwaysReturns(fn_def.body);
 
   // After semantic-checking the body, ensure that a non-void function returns on all paths.
   if (currFnRet && currFnRet->base != VOID) {
@@ -99,6 +99,7 @@ SA::Type* Semantic::fn(ASTNode *n) {
 }
 
 SA::Type* Semantic::ret(ASTNode *n) {
+  auto &ret = n->as<ASTRet>();
   if (!isInFn) {
     panic(n->loc, SEM_OTHER_ERROR,
           "return statement outside of a function");
@@ -106,7 +107,7 @@ SA::Type* Semantic::ret(ASTNode *n) {
 
   // Case 1: Function declared to return VOID
   if (currFnRet && currFnRet->base == VOID) {
-    if (n->ret.value) {
+    if (ret.value) {
       panic( n->loc, SEM_RETURN_TYPE_MISMATCH, "Function declared to return VOID, but a value is returned.");
       return nullptr;
     }
@@ -115,18 +116,18 @@ SA::Type* Semantic::ret(ASTNode *n) {
   }
 
   // Case 2: Function declared to return a value (not VOID)
-  if (!n->ret.value) {
+  if (!ret.value) {
     panic( n->loc, SEM_RETURN_TYPE_MISMATCH, "Function declared to return a value, but nothing is returned.");
     return nullptr;
   }
 
   // Evaluate the return expression, forcing numeric type if applicable
   if (currFnRet && isNumeric(currFnRet->base)) {
-    forceNumericType(n->ret.value, currFnRet->base);
+    forceNumericType(ret.value, currFnRet->base);
   }
 
   // Check the type of the return expression, passing the expected return type for inference
-  SA::Type* rt = checkExpr(n->ret.value, currFnRet);
+  SA::Type* rt = checkExpr(ret.value, currFnRet);
 
   // Handle potential null from checkExpr (error already reported)
   if (!rt) {

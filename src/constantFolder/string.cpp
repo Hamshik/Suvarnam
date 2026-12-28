@@ -8,7 +8,7 @@ namespace constant_folder {
 
 ConstValue evalStringBinop(const HIRNode *node, const ConstValue &left,
                            const ConstValue &right) {
-  OP_kind_t op = node->binary.op;
+  OP_kind_t op = node->as<HIRBinary>().op;
 
   if (op == OP_ADD && isPrimitive(left.type) && isPrimitive(right.type) &&
       left.type->base == STRINGS && right.type->base == STRINGS) {

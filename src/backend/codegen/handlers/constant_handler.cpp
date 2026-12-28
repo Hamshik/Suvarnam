@@ -10,7 +10,8 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
 
   switch (node->kind) {
   case AST_CLASS_INIT: {
-    if (!node->classInit.fields || !node->type)
+    const auto &init = node->as<HIRClassInit>();
+    if (!init.fields || !node->type)
       return nullptr;
     auto *structType =
         llvm::dyn_cast_or_null<llvm::StructType>(irType(node->type));
@@ -21,7 +22,7 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
     values.reserve(structType->getNumElements());
     for (llvm::Type *fieldType : structType->elements())
       values.push_back(llvm::Constant::getNullValue(fieldType));
-    for (Fields *field : *node->classInit.fields) {
+    for (Fields *field : *init.fields) {
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode ||
           field->index >= structType->getNumElements())
@@ -38,7 +39,7 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
     return llvm::dyn_cast_or_null<llvm::Constant>(emitNum(node));
   case AST_BOOL:
     return llvm::ConstantInt::get(llvm::Type::getInt1Ty(ctx),
-                                  node->val.bval ? 1 : 0, false);
+                                  node->as<SA::Value>().bval ? 1 : 0, false);
   case AST_NULL: {
     llvm::Type *valueType = irType(node->type);
     return valueType && !valueType->isVoidTy()
@@ -46,7 +47,8 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
                : nullptr;
   }
   case AST_STR: {
-    const char *data = node->val.chars ? node->val.chars : "";
+    const auto &val = node->as<SA::Value>();
+    const char *data = val.chars ? val.chars : "";
     llvm::Constant *stringData =
         llvm::ConstantDataArray::getString(ctx, data, true);
 
@@ -66,12 +68,13 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
         stringGlobal->getValueType(), stringGlobal, indices);
   }
   case AST_LIST: {
-    if (!node->element.elements || node->element.elements->empty())
+    const auto &list = node->as<HIRElement>();
+    if (!list.elements || list.elements->empty())
       return nullptr;
 
     std::vector<llvm::Constant *> elements;
     llvm::Type *elementType = nullptr;
-    for (HIRNode *element : *node->element.elements) {
+    for (HIRNode *element : *list.elements) {
       llvm::Constant *constantElement = tryEmitConst(element);
       if (!constantElement)
         return nullptr;
@@ -87,12 +90,13 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
     return llvm::ConstantArray::get(arrayType, elements);
   }
   case AST_UNOP: {
-    llvm::Constant *operand = tryEmitConst(node->binary.left);
+    const auto &binary = node->as<HIRBinary>();
+    llvm::Constant *operand = tryEmitConst(binary.left);
     if (!operand)
       return nullptr;
 
     if (auto *integer = llvm::dyn_cast<llvm::ConstantInt>(operand)) {
-      switch (node->binary.op) {
+      switch (binary.op) {
       case OP_NEG:
         return llvm::ConstantInt::get(integer->getType(),
                                       -integer->getValue());
@@ -104,15 +108,16 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
       }
     }
     if (auto *floating = llvm::dyn_cast<llvm::ConstantFP>(operand)) {
-      if (node->binary.op == OP_NEG)
+      if (binary.op == OP_NEG)
         return llvm::ConstantFP::get(operand->getType(),
                                      -floating->getValueAPF());
     }
     return nullptr;
   }
   case AST_BINOP: {
-    llvm::Constant *left = tryEmitConst(node->binary.left);
-    llvm::Constant *right = tryEmitConst(node->binary.right);
+    const auto &binary = node->as<HIRBinary>();
+    llvm::Constant *left = tryEmitConst(binary.left);
+    llvm::Constant *right = tryEmitConst(binary.right);
     if (!left || !right)
       return nullptr;
 
@@ -122,7 +127,7 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
         return nullptr;
       const llvm::APInt a = leftInteger->getValue();
       const llvm::APInt b = rightInteger->getValue();
-      switch (node->binary.op) {
+      switch (binary.op) {
       case OP_ADD: return llvm::ConstantInt::get(leftInteger->getType(), a + b);
       case OP_SUB: return llvm::ConstantInt::get(leftInteger->getType(), a - b);
       case OP_MUL: return llvm::ConstantInt::get(leftInteger->getType(), a * b);
@@ -144,7 +149,7 @@ llvm::Constant *IRGen::tryEmitConst(HIRNode *node) {
       return nullptr;
     const llvm::APFloat a = leftFloat->getValueAPF();
     const llvm::APFloat b = rightFloat->getValueAPF();
-    switch (node->binary.op) {
+    switch (binary.op) {
     case OP_ADD: return llvm::ConstantFP::get(left->getType(), a + b);
     case OP_SUB: return llvm::ConstantFP::get(left->getType(), a - b);
     case OP_MUL: return llvm::ConstantFP::get(left->getType(), a * b);

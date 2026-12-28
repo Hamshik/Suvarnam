@@ -34,7 +34,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     return nullptr;
 
   case AST_FUNCTION_REF: {
-    const std::string functionName = n->name ? n->name : "";
+    const std::string &functionName = n->as<std::string>();
     llvm::Function *function = mod.getFunction(functionName);
     if (!function)
       function = fnHelper.getOrAddSymPrototype(functionName);
@@ -49,7 +49,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   case AST_NUM:
     return emitNum(n);
   case AST_BOOL:
-    return ConstantInt::get(llvm::Type::getInt1Ty(ctx), n->val.bval ? 1 : 0);
+    return ConstantInt::get(llvm::Type::getInt1Ty(ctx), n->as<SA::Value>().bval ? 1 : 0);
 
   case AST_NULL: {
     llvm::Type *valueType = irType(n->type);
@@ -74,7 +74,8 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     return strHelper.emitChar(n);
 
   case AST_VAR: {
-    const std::string varName = n->name ? n->name : "unnamed_tmp";
+    const std::string &rawName = n->as<std::string>();
+    const std::string varName = !rawName.empty() ? rawName : "unnamed_tmp";
 
     Module *m = b.GetInsertBlock()->getModule();
     llvm::Value *foundVal = nullptr;
@@ -161,7 +162,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   case AST_BLOCK: {
     // ITERATIVE processing of block statements
     llvm::Value *lastVal = nullptr;
-    for (auto stmt : *n->blockStmts) {
+    for (auto stmt : *n->as<HIRBlock>().stmts) {
       // If the current instruction stream is truly terminated (e.g., a return),
       // we skip the rest of this specific block.
       if (blockTerminated())
@@ -173,7 +174,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
   }
 
   case AST_RETURN: {
-    llvm::Value *v = emitExpr(n->ret.value, locals);
+    llvm::Value *v = emitExpr(n->as<HIRRet>().value, locals);
 
     if (!blockTerminated()) {
       if (v)
@@ -208,12 +209,13 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     return generateList(n, locals);
 
   case AST_MEMBER: {
-    llvm::Value *target = emitExpr(n->memberAccess.target, locals);
-    HIRNode *memberTarget = n->memberAccess.target;
+    const auto &memberAccess = n->as<HIRMemberAccess>();
+    llvm::Value *target = emitExpr(memberAccess.target, locals);
+    HIRNode *memberTarget = memberAccess.target;
     if (memberTarget && memberTarget->type &&
         memberTarget->type->kind == SA::PRIMITIVE &&
         memberTarget->type->base == LIST &&
-        n->memberAccess.name == "size") {
+        memberAccess.name == "size") {
       if (!target || !target->getType()->isStructTy() ||
           target->getType()->getStructNumElements() < 2) {
         fprintf(stderr, "Codegen Error: List size requires a list value\n");
@@ -235,15 +237,15 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
     if (!structType || structType->isOpaque())
       return nullptr;
 
-    size_t fieldIndex = n->memberAccess.index;
+    size_t fieldIndex = memberAccess.index;
     if (semanticSymbols && objectType &&
         objectType->kind == SA::USER_DEFINED && objectType->objType) {
       const Fields *field = semanticSymbols->structField(
-          *objectType->objType, n->memberAccess.name);
+          *objectType->objType, memberAccess.name);
       if (!field) {
         fprintf(stderr, "Codegen Error: Struct '%s' has no field '%s'\n",
                 objectType->objType->c_str(),
-                n->memberAccess.name.c_str());
+                memberAccess.name.c_str());
         return nullptr;
       }
       fieldIndex = field->index;
@@ -256,22 +258,23 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
         memberTarget->type->base == PTR) {
       auto *fieldPtr = b.CreateStructGEP(
           structType, target, static_cast<unsigned>(fieldIndex),
-          n->memberAccess.name + ".ptr");
+          memberAccess.name + ".ptr");
       llvm::Type *fieldType = irType(n->type);
       return fieldType ? b.CreateLoad(fieldType, fieldPtr,
-                                      n->memberAccess.name + ".field")
+                                      memberAccess.name + ".field")
                        : nullptr;
     }
     return b.CreateExtractValue(
         target, static_cast<unsigned>(fieldIndex),
-        n->memberAccess.name + ".field");
+        memberAccess.name + ".field");
   }
 
   case AST_CLASS:
     return nullptr;
 
   case AST_CLASS_INIT: {
-    if (!n->type || !n->classInit.fields)
+    const auto &init = n->as<HIRClassInit>();
+    if (!n->type || !init.fields)
       return nullptr;
 
     llvm::Type *valueType = irType(n->type);
@@ -279,7 +282,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
       return nullptr;
 
     llvm::Value *value = llvm::UndefValue::get(valueType);
-    for (Fields *field : *n->classInit.fields) {
+    for (Fields *field : *init.fields) {
       if (!field || field->nodePtrKind != Fields::NodePtrKind::HIR ||
           !field->nodePtr.hirNode)
         return nullptr;
@@ -294,7 +297,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
                 "Codegen Error: Failed to coerce field '%s' in '%s' "
                 "initializer at line %zu\n",
                 field->name.c_str(),
-                n->classInit.name ? n->classInit.name : "<struct>",
+                !init.name.empty() ? init.name.c_str() : "<struct>",
                 (size_t)n->loc.firstLn);
         return nullptr;
       }

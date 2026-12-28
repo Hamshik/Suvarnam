@@ -22,11 +22,15 @@ exitcode_t flattenEnumVariants(const std::vector<ASTNode *> *nodes,
     if (!node)
       continue;
     const char *name = nullptr;
-    if (node->kind == AST_ENUM_IDENT && node->assign.lhs &&
-        node->assign.lhs->kind == AST_VAR) {
-      name = node->assign.lhs->var;
+    if (node->kind == AST_ENUM_IDENT) {
+      const auto &assign = node->as<ASTAssign>();
+      if (assign.lhs && assign.lhs->kind == AST_VAR) {
+        const auto &varName = assign.lhs->as<std::string>();
+        name = varName.empty() ? nullptr : varName.c_str();
+      }
     } else if (node->kind == AST_ENUM_WITH_ARGS_IDENT) {
-      name = node->call.name;
+      const auto &callName = node->as<ASTCall>().name;
+      name = callName.empty() ? nullptr : callName.c_str();
     }
     if (!name || !*name) {
       panic(node->loc, SEM_OTHER_ERROR, "Invalid enum variant");
@@ -70,37 +74,41 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
   if (!node)
     return;
 
-  if (node->kind == AST_CLASS){
-    flattenFieldList(node->classDecl.fields, fieldMap, fieldOrder, staticFieldMap);
-    flattenFieldList(node->classDecl.staticFields, fieldMap, fieldOrder,
+  if (node->kind == AST_CLASS) {
+    const auto &classDecl = node->as<ASTClassDecl>();
+    flattenFieldList(classDecl.fields, fieldMap, fieldOrder, staticFieldMap);
+    flattenFieldList(classDecl.staticFields, fieldMap, fieldOrder,
                      staticFieldMap);
     return;
   }
 
-  if (node->kind == AST_FIELD && node->field.name) {
-    const std::string &fieldName = *node->field.name;
-    const bool duplicate =
-        staticFieldMap.find(fieldName) != staticFieldMap.end() ||
-        fieldMap.find(fieldName) != fieldMap.end();
-    if (duplicate) {
-      panic(node->loc, SEM_VAR_REDECL, node->field.name->c_str());
-    } else {
-      Fields field;
-      field.nodePtrKind = Fields::NodePtrKind::AST;
-      field.nodePtr.astNode = node->field.defaultField;
-      field.name = fieldName;
-      field.index = fieldOrder.size();
-      field.isMut = node->ismut;
-      field.type = node->type;
-      field.isStatic = node->field.isStatic;
-      field.access = node->field.access;
-      if (node->field.isStatic) {
-        staticFieldMap.emplace(fieldName, std::move(field));
+  if (node->kind == AST_FIELD) {
+    const auto &srcField = node->as<ASTField>();
+    if (!srcField.name.empty()) {
+      const std::string &fieldName = srcField.name;
+      const bool duplicate =
+          staticFieldMap.find(fieldName) != staticFieldMap.end() ||
+          fieldMap.find(fieldName) != fieldMap.end();
+      if (duplicate) {
+        panic(node->loc, SEM_VAR_REDECL, srcField.name.c_str());
       } else {
-        auto [insertedField, inserted] =
-            fieldMap.emplace(fieldName, std::move(field));
-        if (inserted)
-          fieldOrder.push_back(&insertedField->second);
+        Fields field;
+        field.nodePtrKind = Fields::NodePtrKind::AST;
+        field.nodePtr.astNode = srcField.defaultField;
+        field.name = fieldName;
+        field.index = fieldOrder.size();
+        field.isMut = node->ismut;
+        field.type = node->type;
+        field.isStatic = srcField.isStatic;
+        field.access = srcField.access;
+        if (srcField.isStatic) {
+          staticFieldMap.emplace(fieldName, std::move(field));
+        } else {
+          auto [insertedField, inserted] =
+              fieldMap.emplace(fieldName, std::move(field));
+          if (inserted)
+            fieldOrder.push_back(&insertedField->second);
+        }
       }
     }
   }
@@ -112,7 +120,7 @@ exitcode_t flattenEnumIdent(ASTNode *node,
   if (!node)
     return SUCCESS;
   if (node->kind == AST_ENUM)
-    return flattenEnumVariants(node->enums.fields, fieldMap, fieldOrder);
+    return flattenEnumVariants(node->as<ASTEnum>().fields, fieldMap, fieldOrder);
   std::vector<ASTNode *> single{node};
   return flattenEnumVariants(&single, fieldMap, fieldOrder);
 }

@@ -2,8 +2,9 @@
 #include "shared/enums.h"
 
 llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
-  llvm::Value *L = emitExpr(n->binary.left, locals);
-  llvm::Value *R = emitExpr(n->binary.right, locals);
+  const auto &binary = n->as<HIRBinary>();
+  llvm::Value *L = emitExpr(binary.left, locals);
+  llvm::Value *R = emitExpr(binary.right, locals);
   if (!L || !R)
     return nullptr;
 
@@ -12,7 +13,7 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
 
   Module *module = b.GetInsertBlock()->getModule();
 
-  switch (n->binary.op) {
+  switch (binary.op) {
 
   case OP_ADD: {
     if (n->type->base == STRINGS) return strHelper.emitConcat(n, locals, L, R);
@@ -104,7 +105,7 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
     llvm::Type* llvmTy = irType((node)->type->base);                          \
                                                                                \
     /* 1. Extract the name string into a local macro variable for legibility */\
-    const char* var_name = (node)->binary.left->name;                          \
+    const std::string &var_name = (node)->as<HIRBinary>().left->as<std::string>(); \
                                                                                \
     /* 2. Lookup or create a local stack allocation (Must be a pointer!) */    \
     llvm::Value *val = getOrAddAlloca(var_name, (node)->type->base, locals); \
@@ -114,7 +115,7 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
             ->getGlobalVariable(var_name, true);                               \
                                                                                \
     if (!varPtr) {                                                             \
-        fprintf(stderr, "Error: Variable %s not found!\n", var_name);          \
+        fprintf(stderr, "Error: Variable %s not found!\n", var_name.c_str());  \
         return nullptr;                                                        \
     }                                                                          \
                                                                                \
@@ -139,16 +140,17 @@ llvm::Value *IRGen::emitBinop(HIRNode *n, Codegen::Scope &locals) {
 
 
 llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
-  switch (n->binary.op) {
+  const auto &binary = n->as<HIRBinary>();
+  switch (binary.op) {
   case OP_NEG: {
-    llvm::Value *opnd = emitExpr(n->binary.left, locals);
+    llvm::Value *opnd = emitExpr(binary.left, locals);
     if (!opnd)
       return nullptr;
     return is_float_dtype(n->type->base) ? b.CreateFNeg(opnd)
                                          : b.CreateNeg(opnd);
   }
   case OP_NOT: {
-    llvm::Value *opnd = emitExpr(n->binary.left, locals);
+    llvm::Value *opnd = emitExpr(binary.left, locals);
     if (!opnd)
       return nullptr;
     return b.CreateNot(opnd);
@@ -160,12 +162,12 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
     num_inc_OR_dec(Instruction::Sub, n, b);
 
   case OP_ADDR: {
-    HIRNode *operand = n->binary.left;
+    HIRNode *operand = binary.left;
     if (!operand)
       return nullptr;
 
     if (operand->kind == AST_VAR) {
-      const char *varName = operand->name ? operand->name : "";
+      const std::string &varName = operand->as<std::string>();
       Module *module = b.GetInsertBlock()->getModule();
       llvm::Value *varPtr =
           operand->isglobal ? module->getGlobalVariable(varName, true)
@@ -177,7 +179,7 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
 
       if (operand->isglobal) {
         fprintf(stderr, "Codegen Error: Undefined global '%s' in address expression\n",
-                varName);
+                varName.c_str());
         return nullptr;
       }
 
@@ -197,7 +199,7 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
   }
   
   case OP_DEREF: {
-    llvm::Value *ptr_val = emitExpr(n->binary.left, locals);
+    llvm::Value *ptr_val = emitExpr(binary.left, locals);
     if (!ptr_val) return nullptr;
 
     llvm::Type *targetTy =
@@ -211,6 +213,6 @@ llvm::Value *IRGen::emitUnop(HIRNode *n, Codegen::Scope &locals) {
   }
 
   default:
-    return emitExpr(n->binary.left, locals);
+    return emitExpr(binary.left, locals);
   }
 }

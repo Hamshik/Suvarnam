@@ -23,8 +23,9 @@ bool Writer::writeBlock(const HIRNode *node, size_t level,
                         const HIRNode *trailingStatement) {
   text("{\n");
   if (node) {
-    if (node->kind == AST_BLOCK && node->blockStmts) {
-      for (const HIRNode *statement : *node->blockStmts) {
+    if (const auto *block = node->kind == AST_BLOCK ? node->tryAs<HIRBlock>() : nullptr;
+        block && block->stmts) {
+      for (const HIRNode *statement : *block->stmts) {
         if (!writeStatement(statement, level + 1))
           return false;
       }
@@ -56,25 +57,31 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
     return true;
   indent(level);
   switch (node->kind) {
-  case AST_BLOCK:
-    if (!node->blockStmts)
+  case AST_BLOCK: {
+    const auto &block = node->as<HIRBlock>();
+    if (!block.stmts)
       return true;
-    for (const HIRNode *statement : *node->blockStmts) {
+    for (const HIRNode *statement : *block.stmts) {
       if (!writeStatement(statement, level))
         return false;
     }
     return true;
-  case AST_ASSIGN:
-    if (node->assign.value && node->assign.value->kind == AST_BLOCK &&
-        node->assign.value->blockStmts) {
+  }
+  case AST_ASSIGN: {
+    const auto &assign = node->as<HIRAssign>();
+    if (const auto *valueBlock =
+            assign.value && assign.value->kind == AST_BLOCK
+                ? assign.value->tryAs<HIRBlock>()
+                : nullptr;
+        valueBlock && valueBlock->stmts) {
       character('\n');
-      const auto &statements = *node->assign.value->blockStmts;
+      const auto &statements = *valueBlock->stmts;
       for (const HIRNode *statement : statements) {
         if (!writeStatement(statement, level))
           return false;
       }
       indent(level);
-      if (node->assign.isDec) {
+      if (assign.isDec) {
         if (!node->hasMutableInfo || node->isMutable)
           text("mut");
         else
@@ -88,7 +95,7 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
         }
         character(' ');
       }
-      if (!writeExpression(node->assign.target))
+      if (!writeExpression(assign.target))
         return false;
       text(" = ");
       if (!statements.empty() &&
@@ -101,7 +108,7 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
       text(";\n");
       return true;
     }
-    if (node->assign.isDec) {
+    if (assign.isDec) {
       if (!node->hasMutableInfo || node->isMutable)
         text("mut");
       else
@@ -116,24 +123,26 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
       }
       character(' ');
     }
-    if (!writeExpression(node->assign.target))
+    if (!writeExpression(assign.target))
       return false;
-    if (node->assign.value) {
+    if (assign.value) {
       text(" = ");
-      if (!writeExpression(node->assign.value))
+      if (!writeExpression(assign.value))
         return false;
     }
     text(";\n");
     return true;
-  case AST_FN:
+  }
+  case AST_FN: {
+    const auto &fn = node->as<HIRFn>();
     text("fn ");
-    if (!node->fn.name || !node->fn.params || !node->fn.body)
+    if (fn.name.empty() || !fn.params || !fn.body)
       return false;
-    writeName(node->fn.name);
+    writeName(fn.name.c_str());
     character('(');
     {
       bool first = true;
-      for (const SA::Param *param : *node->fn.params) {
+      for (const SA::Param *param : *fn.params) {
         if (!param || !param->name)
           return false;
         if (!first)
@@ -162,15 +171,20 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
         return false;
     }
     character(' ');
-    if (!writeBlock(*node->fn.body, level))
+    if (!writeBlock(*fn.body, level))
       return false;
     character('\n');
     return true;
-  case AST_RETURN:
-    if (node->ret.value && node->ret.value->kind == AST_BLOCK &&
-        node->ret.value->blockStmts) {
+  }
+  case AST_RETURN: {
+    const auto &ret = node->as<HIRRet>();
+    if (const auto *valueBlock =
+            ret.value && ret.value->kind == AST_BLOCK
+                ? ret.value->tryAs<HIRBlock>()
+                : nullptr;
+        valueBlock && valueBlock->stmts) {
       character('\n');
-      const auto &statements = *node->ret.value->blockStmts;
+      const auto &statements = *valueBlock->stmts;
       for (const HIRNode *statement : statements) {
         if (!writeStatement(statement, level))
           return false;
@@ -188,41 +202,46 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
       return true;
     }
     text("ret");
-    if (node->ret.value) {
+    if (ret.value) {
       character(' ');
-      if (!writeExpression(node->ret.value))
+      if (!writeExpression(ret.value))
         return false;
     }
     text(";\n");
     return true;
-  case AST_IF:
+  }
+  case AST_IF: {
+    const auto &ifStmt = node->as<HIRIf>();
     text("if ");
-    if (!writeExpression(node->ifStmt.cond))
+    if (!writeExpression(ifStmt.cond))
       return false;
     character(' ');
-    if (!writeBlock(node->ifStmt.thenBranch, level))
+    if (!writeBlock(ifStmt.thenBranch, level))
       return false;
-    if (node->ifStmt.elseBranch) {
+    if (ifStmt.elseBranch) {
       text(" else ");
-      if (!writeBlock(node->ifStmt.elseBranch, level))
+      if (!writeBlock(ifStmt.elseBranch, level))
         return false;
     }
     character('\n');
     return true;
-  case AST_WHILE:
+  }
+  case AST_WHILE: {
+    const auto &whileLoop = node->as<HIRWhile>();
     text("while ");
-    if (!writeExpression(node->whileLoop.cond))
+    if (!writeExpression(whileLoop.cond))
       return false;
-    if (node->whileLoop.expr) {
+    if (whileLoop.expr) {
       text(" : ");
-      if (!writeExpression(node->whileLoop.expr))
+      if (!writeExpression(whileLoop.expr))
         return false;
     }
     character(' ');
-    if (!writeBlock(node->whileLoop.body, level))
+    if (!writeBlock(whileLoop.body, level))
       return false;
     character('\n');
     return true;
+  }
   case AST_CONTINUE:
     text("continue;\n");
     return true;
@@ -231,17 +250,18 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
     return true;
   case AST_IMPORT:
     text("import ");
-    if (!writeEscaped(out_, node->name, '"'))
+    if (!writeEscaped(out_, node->as<std::string>().c_str(), '"'))
       return false;
     text(";\n");
     return true;
-  case AST_CLASS:
-    if (!node->structDec.name || !node->structDec.fields)
+  case AST_CLASS: {
+    const auto &structDec = node->as<HIRStructDec>();
+    if (structDec.name.empty() || !structDec.fields)
       return false;
     text("class ");
-    writeName(node->structDec.name);
+    writeName(structDec.name.c_str());
     text(" {\n");
-    for (const Fields *field : *node->structDec.fields) {
+    for (const Fields *field : *structDec.fields) {
       if (!field)
         return false;
       indent(level + 1);
@@ -260,6 +280,7 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
     indent(level);
     text("}\n");
     return true;
+  }
   case AST_CALL:
     if (!writeExpression(node))
       return false;

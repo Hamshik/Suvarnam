@@ -12,15 +12,16 @@ ConstValue isConst(
   case AST_BOOL:
   case AST_STR:
   case AST_CHAR:
-    return {true, node->type, node->val};
+    return {true, node->type, node->as<SA::Value>()};
 
   case AST_NULL:
     return {true, node->type, SA::Value{}};
 
   case AST_VAR: {
-    if (!node->isglobal || !node->name)
+    const std::string &name = node->as<std::string>();
+    if (!node->isglobal || name.empty())
       return {};
-    auto it = constGlobals.find(node->name);
+    auto it = constGlobals.find(name);
     if (it == constGlobals.end())
       return {};
     return it->second;

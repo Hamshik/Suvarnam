@@ -15,21 +15,21 @@ ASTNode* Semantic::getBaseVar(const char* name){
   auto symbol = ctx->sym.findSym(name);
   if(!symbol) return nullptr;
 
-  if(symbol->node_ptr->kind == AST_UNOP && symbol->node_ptr->unop.op == OP_ADDR)
-    return getBaseVar(symbol->node_ptr->unop.operand->var);
+  if(symbol->node_ptr->kind == AST_UNOP && symbol->node_ptr->as<ASTUnop>().op == OP_ADDR)
+    return getBaseVar(symbol->node_ptr->as<ASTUnop>().operand->as<std::string>().c_str());
 
   return symbol->node_ptr;
 }
 
 SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
-
-  SA::Type* t = checkExpr(n->unop.operand, type);
+  auto &unop = n->as<ASTUnop>();
+  SA::Type* t = checkExpr(unop.operand, type);
   if (!t || t->isPoisonTy()) {
     n->type = SA::Type::poison();
     return n->type;
   }
 
-  switch (n->unop.op) {
+  switch (unop.op) {
   case OP_NOT:
     if (t->kind != SA::PRIMITIVE || t->base != BOOL) {
       Semantic::typeError(n, "Operator ! expects bool");
@@ -39,22 +39,23 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
     return n->type;
 
   case OP_ADDR:{
-    if (!n->unop.operand || n->unop.operand->kind != AST_VAR) {
+    if (!unop.operand || unop.operand->kind != AST_VAR) {
       Semantic::typeError(n,
                           "address-of currently requires a variable name");
       return n->type;
     }
 
     n->type = new SA::Type(PTR, t);
-    auto node = getBaseVar(n->unop.operand->var);
+    auto node = getBaseVar(unop.operand->as<std::string>().c_str());
     if (!node)
       return nullptr;
-    std::string name =
-        node->kind == AST_ASSIGN ? node->assign.lhs->var : node->var;
-    if(!node->ismut && n->unop.operand->ismut) panic(n->loc, SEM_ASSIGN_IMMUTABLE, name);
+    const std::string &name =
+        node->kind == AST_ASSIGN ? node->as<ASTAssign>().lhs->as<std::string>()
+                                 : node->as<std::string>();
+    if(!node->ismut && unop.operand->ismut) panic(n->loc, SEM_ASSIGN_IMMUTABLE, name);
 
     // 🎯 Save reference capability right inside the pointer type layout layer
-    n->type->ismut = n->unop.operand->ismut;
+    n->type->ismut = unop.operand->ismut;
 
     return n->type;
   }
@@ -83,10 +84,10 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
 
   /* If a numeric literal has no type yet, default it for unary numeric ops.
    */
-  if (n->unop.operand && n->unop.operand->kind == AST_NUM &&
-      n->unop.operand->type->base == UNKNOWN) {
-    n->unop.operand->type = new SA::Type(I32, NULL);
-    t = n->unop.operand->type;
+  if (unop.operand && unop.operand->kind == AST_NUM &&
+      unop.operand->type->base == UNKNOWN) {
+    unop.operand->type = new SA::Type(I32, NULL);
+    t = unop.operand->type;
   }
 
   if (t->kind != SA::PRIMITIVE || !Semantic::isNumeric(t->base)) {
@@ -95,10 +96,11 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
     return n->type;
   }
 
-  if ((n->unop.op == OP_INC || n->unop.op == OP_DEC) && !ctx->sym.isMut(n->unop.operand->var))
+  if ((unop.op == OP_INC || unop.op == OP_DEC) &&
+      !ctx->sym.isMut(unop.operand->as<std::string>().c_str()))
     panic(n->loc, SEM_ASSIGN_IMMUTABLE, "cannot increment/decrement immutable variable");
 
-  if (n->unop.op == OP_BITNOT && !Semantic::isInt(t->base)) {
+  if (unop.op == OP_BITNOT && !Semantic::isInt(t->base)) {
     panic(n->loc, SEM_UNARY_NEEDS_NUM,
           "bitwise not requires integer type");
   }

@@ -26,10 +26,12 @@ llvm::Value *IRGen::emitWhileloop(HIRNode *n, Codegen::Scope &locals) {
 
   b.CreateBr(condBB);
 
+  const auto &whileLoop = n->as<HIRWhile>();
+
   // --- 1. CONDITION BLOCK ---
   b.SetInsertPoint(condBB);
   llvm::Value *condV =
-      emitExpr(n->whileLoop.cond, loopBodyScope);
+      emitExpr(whileLoop.cond, loopBodyScope);
   if (!condV) {
     condV = ConstantInt::getTrue(ctx);
   }
@@ -37,15 +39,15 @@ llvm::Value *IRGen::emitWhileloop(HIRNode *n, Codegen::Scope &locals) {
 
   // --- 2. BODY BLOCK ---
   b.SetInsertPoint(bodyBB);
-  emitExpr(n->whileLoop.body, loopBodyScope);
+  emitExpr(whileLoop.body, loopBodyScope);
 
   if (!blockTerminated())
     b.CreateBr(exprBB);
 
   // --- 3. CONTINUATION EXPRESSION BLOCK (: (expr) execution step) ---
   b.SetInsertPoint(exprBB);
-  if (n->whileLoop.expr) {
-    emitExpr(n->whileLoop.expr, loopBodyScope);
+  if (whileLoop.expr) {
+    emitExpr(whileLoop.expr, loopBodyScope);
   }
 
   if (!blockTerminated())

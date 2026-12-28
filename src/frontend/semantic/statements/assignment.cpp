@@ -9,22 +9,23 @@
 #include <string.h>
 
 void Semantic::resolveTargetType(ASTNode *n, SA::Type *&type) {
-  ASTNode *lhs = n->assign.lhs;
+  auto &assignNode = n->as<ASTAssign>();
+  ASTNode *lhs = assignNode.lhs;
 
   if (lhs->kind == AST_VAR) {
-    const char *name = lhs->var ? lhs->var : lhs->var;
-    if (n->assign.isDec) {
+    const std::string &name = lhs->as<std::string>();
+    if (assignNode.isDec) {
       if (!n->type)
         n->type = new SA::Type(UNKNOWN, NULL);
       type = n->type;
     } else {
-      type = ctx->sym.lookup(name);
-      lhs->ismut = ctx->sym.isMut(name);
+      type = ctx->sym.lookup(name.c_str());
+      lhs->ismut = ctx->sym.isMut(name.c_str());
     }
   }
 
-  else if (lhs->kind == AST_UNOP && lhs->unop.op == OP_DEREF) {
-    if (n->assign.isDec) {
+  else if (lhs->kind == AST_UNOP && lhs->as<ASTUnop>().op == OP_DEREF) {
+    if (assignNode.isDec) {
       panic(n->loc, SEM_ASSIGN_TARGET_NOT_VAR, "cannot declare through deref");
     }
 
@@ -51,12 +52,13 @@ void Semantic::resolveTargetType(ASTNode *n, SA::Type *&type) {
 
 // 4. MAIN ORCHESTRATOR
 SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
+  auto &assignNode = n->as<ASTAssign>();
   SA::Type *lhs_t = nullptr;
 
   if (n->isglobal && !globalVarAllowed)
-    panic(n->assign.lhs->loc, SEM_OTHER_ERROR,
+    panic(assignNode.lhs->loc, SEM_OTHER_ERROR,
           logfMsg("'@' variable '%s' is not allowed in this scope",
-                   getSafeName(n->assign.lhs)));
+                   getSafeName(assignNode.lhs)));
 
   // Resolve target memory space type (Now correctly extracts STRINGS for *i1)
   resolveTargetType(n, lhs_t);
@@ -69,49 +71,52 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
   }
 
   SemanticSymbolRecord *targetSymbol = nullptr;
-  if (!n->assign.isDec && n->assign.lhs->kind == AST_VAR) {
+  if (!assignNode.isDec && assignNode.lhs->kind == AST_VAR) {
+    const std::string &lhsName = assignNode.lhs->as<std::string>();
     targetSymbol =
-        n->assign.lhs->isglobal
-            ? ctx->sym.getTopScope(n->assign.lhs->var)
-            : ctx->sym.findSym(n->assign.lhs->var);
+        assignNode.lhs->isglobal
+            ? ctx->sym.getTopScope(lhsName.c_str())
+            : ctx->sym.findSym(lhsName.c_str());
   }
   const bool dynamicDeclaration =
-      n->assign.isDec && n->isDynamic;
+      assignNode.isDec && n->isDynamic;
   const bool dynamicReassignment =
-      !n->assign.isDec &&
-      n->assign.op == OP_ASSIGN && targetSymbol && targetSymbol->isAny;
+      !assignNode.isDec &&
+      assignNode.op == OP_ASSIGN && targetSymbol && targetSymbol->isAny;
 
   if (!dynamicDeclaration && !dynamicReassignment &&
       lhs_t->kind == SA::PRIMITIVE && Semantic::isNumeric(lhs_t->base)) {
-    Semantic::forceNumericType(n->assign.rhs, lhs_t->base);
+    Semantic::forceNumericType(assignNode.rhs, lhs_t->base);
   }
 
   SA::Type *expectedType =
       (dynamicDeclaration || dynamicReassignment) ? nullptr : lhs_t;
-  SA::Type *rhs_t = checkExpr(n->assign.rhs, expectedType);
+  SA::Type *rhs_t = checkExpr(assignNode.rhs, expectedType);
 
   if (!lhs_t || !rhs_t)
     return nullptr;
   if (rhs_t->isPoisonTy()) {
     // Preserve the failed declaration in scope as a poison symbol. This keeps
     // every later use from producing a misleading "undeclared" cascade.
-    if (n->assign.isDec && n->assign.lhs->kind == AST_VAR)
+    if (assignNode.isDec && assignNode.lhs->kind == AST_VAR)
       processDecl(n, lhs_t, rhs_t);
-    n->type = n->assign.lhs->type = rhs_t;
+    n->type = assignNode.lhs->type = rhs_t;
     return n->type;
   }
 
-  const char *target_name = getSafeName(n->assign.lhs);
+  const char *target_name = getSafeName(assignNode.lhs);
 
-  if (n->assign.isDec) {
+  if (assignNode.isDec) {
     processDecl(n, lhs_t, rhs_t);
   } else {
 
-    if (!verifyExprPathIsMut(n->assign.lhs)) {
-      ASTNode *target = getBaseVarNode(n->assign.lhs);
-      const char *target_name =
-          target ? target->var : getSafeName(n->assign.lhs);
-      panic(target->loc, SEM_ASSIGN_IMMUTABLE, target_name);
+    if (!verifyExprPathIsMut(assignNode.lhs)) {
+      ASTNode *target = getBaseVarNode(assignNode.lhs);
+      const char *err_name =
+          target && target->kind == AST_VAR
+              ? target->as<std::string>().c_str()
+              : getSafeName(assignNode.lhs);
+      panic(target->loc, SEM_ASSIGN_IMMUTABLE, err_name);
     }
 
     if (lhs_t->kind == SA::PRIMITIVE && lhs_t->base == UNKNOWN) {
@@ -119,15 +124,18 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
     }
 
     // Path B: Pointer Dereference modification (handles *, **, ***)
-    else if (n->assign.lhs->kind == AST_UNOP &&
-             n->assign.lhs->unop.op == OP_DEREF) {
-      ASTNode *base = getBaseVarNode(n->assign.lhs);
+    else if (assignNode.lhs->kind == AST_UNOP &&
+             assignNode.lhs->as<ASTUnop>().op == OP_DEREF) {
+      ASTNode *base = getBaseVarNode(assignNode.lhs);
       bool inner_is_global = base ? base->isglobal : false;
-      const char *base_var_name = (base && base->var) ? base->var : target_name;
+      const char *base_var_name =
+          (base && base->kind == AST_VAR && !base->as<std::string>().empty())
+              ? base->as<std::string>().c_str()
+              : target_name;
 
       // 1. Verify mutability of the root variable holding the pointer chain
       if (!ctx->sym.isMut(base_var_name)) {
-        SA::Location target_loc = base ? base->loc : n->assign.lhs->loc;
+        SA::Location target_loc = base ? base->loc : assignNode.lhs->loc;
         panic(target_loc, SEM_ASSIGN_IMMUTABLE, base_var_name);
       }
 
@@ -138,8 +146,8 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
     }
 
     // Path C: Array element modification
-    if (n->assign.lhs->kind == AST_INDEX) {
-      SA::idxExpr *curr_idx = n->assign.lhs->index.idx;
+    if (assignNode.lhs->kind == AST_INDEX) {
+      SA::idxExpr *curr_idx = assignNode.lhs->as<ASTIndex>().idx;
       if (!curr_idx)
         panic(n->loc, INTERNAL_ERROR,
               "Array access missing index structure");
@@ -161,15 +169,15 @@ SA::Type *Semantic::assign(ASTNode *n, SA::Type *type) {
     targetSymbol->type = rhs_t;
     lhs_t = rhs_t;
   } else if (!validateAssign(n, lhs_t, rhs_t)) {
-    n->assign.lhs->type = n->type;
+    assignNode.lhs->type = n->type;
     return n->type;
   }
 
   // Sync types down to AST layers cleanly
-  n->type = n->assign.lhs->type = lhs_t;
+  n->type = assignNode.lhs->type = lhs_t;
 
-  if (n->assign.isDec) {
-    n->assign.lhs->ismut = n->ismut;
+  if (assignNode.isDec) {
+    assignNode.lhs->ismut = n->ismut;
   }
 
   return lhs_t;

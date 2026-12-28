@@ -17,7 +17,8 @@ Function *FnHelper::getMallocFn() {
 }
 
 llvm::Value *IRGen::emitIf(HIRNode *node, Codegen::Scope &locals) {
-  llvm::Value *condition = emitExpr(node->ifStmt.cond, locals);
+  const auto &ifStmt = node->as<HIRIf>();
+  llvm::Value *condition = emitExpr(ifStmt.cond, locals);
   if (!condition) {
     condition = ConstantInt::getFalse(ctx);
     std::cerr << "Codegen Error: Condition expression inside 'if' failed to "
@@ -35,20 +36,20 @@ llvm::Value *IRGen::emitIf(HIRNode *node, Codegen::Scope &locals) {
   BasicBlock *elseBlock = BasicBlock::Create(ctx, "else");
   BasicBlock *mergeBlock = BasicBlock::Create(ctx, "ifcont");
 
-  if (node->ifStmt.elseBranch)
+  if (ifStmt.elseBranch)
     b.CreateCondBr(condition, thenBlock, elseBlock);
   else
     b.CreateCondBr(condition, thenBlock, mergeBlock);
 
   b.SetInsertPoint(thenBlock);
-  emitExpr(node->ifStmt.thenBranch, locals);
+  emitExpr(ifStmt.thenBranch, locals);
   if (!blockTerminated())
     b.CreateBr(mergeBlock);
 
-  if (node->ifStmt.elseBranch) {
+  if (ifStmt.elseBranch) {
     function->insert(function->end(), elseBlock);
     b.SetInsertPoint(elseBlock);
-    emitExpr(node->ifStmt.elseBranch, locals);
+    emitExpr(ifStmt.elseBranch, locals);
     if (!blockTerminated())
       b.CreateBr(mergeBlock);
   }

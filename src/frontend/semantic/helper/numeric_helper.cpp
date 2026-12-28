@@ -112,7 +112,7 @@ SA::Type *Semantic::handleNum(ASTNode *n, SA::Type *&type) {
 
   // Default inference if no hint was provided or hint resulted in UNKNOWN
   if (!n->type || n->type->base == UNKNOWN) {
-    bool is_f = n->literal.raw && strchr(n->literal.raw, '.') != NULL;
+    bool is_f = n->as<ASTLiteral>().raw.find('.') != std::string::npos;
     n->type = new SA::Type(is_f ? F32 : I32, nullptr);
   }
 

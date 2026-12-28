@@ -12,7 +12,7 @@ opt_ret_type:
 fnDef:
     fnPrefix IDENTIFIER[id] LPAREN optParams RPAREN opt_ret_type fnBlock
     {
-        $$ = newFn($id->var, $optParams.params, $optParams.count, $opt_ret_type, $fnBlock, @$);
+        $$ = newFn($id->as<std::string>().c_str(), $optParams.params, $optParams.count, $opt_ret_type, $fnBlock, @$);
         setFnModifiers($$, $fnPrefix.isStatic, $fnPrefix.access, $fnPrefix.hasAccess);
         ast_free($id);
     }
@@ -72,7 +72,7 @@ params:
         SA::ParamList res;
         res.count = 1;
         res.params = (SA::Param*)calloc(1, sizeof(SA::Param));
-        res.params[0].name = strdup($param->var);
+        res.params[0].name = strdup($param->as<std::string>().c_str());
         res.params[0].type = $param->type;
         res.params[0].is_variadic = $param->is_variadic;
         ast_free($param);
@@ -82,7 +82,7 @@ params:
         SA::ParamList res;
         res.count = $_params.count + 1;
         res.params = (SA::Param*)calloc((size_t)res.count, sizeof(SA::Param));
-        res.params[0].name = strdup($param->var);
+        res.params[0].name = strdup($param->as<std::string>().c_str());
         res.params[0].type = $param->type;
         res.params[0].is_variadic = $param->is_variadic;
         ast_free($param);

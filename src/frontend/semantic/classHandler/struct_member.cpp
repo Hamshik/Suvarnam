@@ -9,38 +9,40 @@
 #include <string>
 
 SA::Type *Semantic::checkStructMember(ASTNode *n) {
-  if (!n || !n->member.target || !n->member.name)
+  if (!n)
+    return nullptr;
+  auto &member = n->as<ASTMember>();
+  if (!member.target || member.name.empty())
     return nullptr;
 
   if (currFnStatic && !currClass.empty() &&
-      n->member.target->kind == AST_VAR && n->member.target->var &&
-      std::string(n->member.target->var) == "self" &&
+      member.target->kind == AST_VAR &&
+      member.target->as<std::string>() == "self" &&
       !ctx->sym.findSym("self")) {
     ASTNode *staticMember =
-        newStaticMember(currClass.c_str(), n->member.name->c_str(), n->loc);
+        newStaticMember(currClass.c_str(), member.name.c_str(), n->loc);
     SA::Type *inferredType = n->type;
-    ast_free(n->member.target);
-    delete n->member.name;
-    *n = *staticMember;
+    ast_free(member.target);
+    *n = std::move(*staticMember);
     n->type = inferredType;
-    free(staticMember);
+    delete staticMember;
     return checkStaticMember(n);
   }
 
-  SA::Type *targetType = checkExpr(n->member.target);
+  SA::Type *targetType = checkExpr(member.target);
   if (targetType && targetType->isPoisonTy())
     return targetType;
 
-  if (!targetType && n->member.target->kind == AST_VAR &&
-      n->member.target->var &&
-      ctx->sym.structExists(n->member.target->var) == SUCCESS) {
+  if (!targetType && member.target->kind == AST_VAR &&
+      !member.target->as<std::string>().empty() &&
+      ctx->sym.structExists(member.target->as<std::string>()) == SUCCESS) {
     ASTNode *staticMember =
-        newStaticMember(n->member.target->var, n->member.name->c_str(),
-                        n->loc);
+        newStaticMember(member.target->as<std::string>().c_str(),
+                        member.name.c_str(), n->loc);
     SA::Type *staticType = checkStaticMember(staticMember);
     if (staticType) {
-      n->member.is_static = true;
-      n->member.is_mutable = staticMember->staticMember.is_mutable;
+      member.is_static = true;
+      member.is_mutable = staticMember->as<ASTStaticMember>().is_mutable;
       n->type = staticType;
     }
     ast_free(staticMember);
@@ -49,12 +51,12 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
   if (!targetType)
     return nullptr;
   if (targetType->kind == SA::PRIMITIVE && targetType->base == LIST &&
-      *n->member.name == "size") {
+      member.name == "size") {
     n->type = new SA::Type(I32, nullptr);
     return n->type;
   }
   if (targetType->kind != SA::USER_DEFINED || !targetType->objType) {
-    if (n->member.target->kind == AST_UNOP)
+    if (member.target->kind == AST_UNOP)
       return nullptr; // handled by unop handler
     if (targetType->kind != SA::PRIMITIVE || targetType->base != PTR)
       panic(n->loc, SEM_OTHER_ERROR, "Field access requires a struct value");
@@ -66,15 +68,15 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
   }
 
   const Fields *field =
-      ctx->sym.structField(*targetType->objType, *n->member.name);
+      ctx->sym.structField(*targetType->objType, member.name);
   if (!field) {
-    if (ctx->sym.staticField(*targetType->objType, *n->member.name))
+    if (ctx->sym.staticField(*targetType->objType, member.name))
       warn(n->loc, (warnc)SEM_OTHER_ERROR,
            "Static fields must be accessed with Class::field");
     else
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("struct '%s' has no field named '%s'",
-                    targetType->objType->c_str(), n->member.name->c_str()));
+                    targetType->objType->c_str(), member.name.c_str()));
     return nullptr;
   }
   if (field->type && field->type->isPoisonTy())
@@ -82,7 +84,7 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
   if (field->name.empty() || !field->type) {
     panic(n->loc, SEM_OTHER_ERROR,
           logfMsg("struct '%s' has no field named '%s'",
-                  targetType->objType->c_str(), n->member.name->c_str()));
+                  targetType->objType->c_str(), member.name.c_str()));
     return nullptr;
   }
 
@@ -91,25 +93,28 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
     return nullptr;
   }
 
-  n->member.index = field->index;
-  n->member.is_mutable = field->isMut;
+  member.index = field->index;
+  member.is_mutable = field->isMut;
   n->type = field->type;
   return n->type;
 }
 
 SA::Type *Semantic::checkStaticMember(ASTNode *n) {
-  if (!n || !n->staticMember.className || !n->staticMember.name)
+  if (!n)
     return nullptr;
-  const std::string owner = n->staticMember.className;
-  const Fields *field = ctx->sym.staticField(owner, *n->staticMember.name);
+  auto &sm = n->as<ASTStaticMember>();
+  if (sm.className.empty() || sm.name.empty())
+    return nullptr;
+  const std::string &owner = sm.className;
+  const Fields *field = ctx->sym.staticField(owner, sm.name);
   if (!field) {
-    if (ctx->sym.structField(owner, *n->staticMember.name))
+    if (ctx->sym.structField(owner, sm.name))
       panic(n->loc, SEM_OTHER_ERROR,
             "Instance fields require an object; use object.field");
     else
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("class '%s' has no static field named '%s'", owner.c_str(),
-                    n->staticMember.name->c_str()));
+                    sm.name.c_str()));
     return nullptr;
   }
   if (field->access != ACCESS_PUBLIC && currClass != owner) {
@@ -117,6 +122,6 @@ SA::Type *Semantic::checkStaticMember(ASTNode *n) {
     return nullptr;
   }
   n->type = field->type;
-  n->staticMember.is_mutable = field->isMut;
+  sm.is_mutable = field->isMut;
   return n->type;
 }

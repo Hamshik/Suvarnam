@@ -103,8 +103,8 @@ llvm::Value *IRGen::generateList(HIRNode *n, Codegen::Scope &locals) {
     return nullptr;
   }
 
-  const size_t elementCount =
-      n->element.elements ? n->element.elements->size() : 0;
+  const auto &list = n->as<HIRElement>();
+  const size_t elementCount = list.elements ? list.elements->size() : 0;
   ArrayType *arrayType = ArrayType::get(elemType, elementCount);
   Function *currentFn = b.GetInsertBlock()->getParent();
 
@@ -122,7 +122,7 @@ llvm::Value *IRGen::generateList(HIRNode *n, Codegen::Scope &locals) {
   }
 
   for (uint32_t index = 0; index < elementCount; ++index) {
-    HIRNode *exprNode = (*n->element.elements)[index];
+    HIRNode *exprNode = (*list.elements)[index];
     llvm::Value *elementVal = emitExpr(exprNode, locals);
     if (!elementVal)
       return nullptr;
@@ -140,13 +140,14 @@ llvm::Value *IRGen::generateList(HIRNode *n, Codegen::Scope &locals) {
 }
 
 llvm::Value *IRGen::generateListElementPtr(HIRNode *n, Codegen::Scope &locals) {
-  llvm::Value *currentValue = emitExpr(n->index.target, locals);
+  const auto &idx = n->as<HIRIndex>();
+  llvm::Value *currentValue = emitExpr(idx.target, locals);
   if (!currentValue)
     return nullptr;
-  SA::Type *current_type_data = n->index.target->type; // semantic type metadata
-  if (!n->index.idx)
+  SA::Type *current_type_data = idx.target->type; // semantic type metadata
+  if (!idx.idx)
     return nullptr;
-  std::vector<HIRNode *> &indices = *n->index.idx;
+  std::vector<HIRNode *> &indices = *idx.idx;
 
   if (n->kind == AST_PTR_SLOT_INDEX && current_type_data &&
       current_type_data->kind == SA::PRIMITIVE &&
@@ -158,7 +159,7 @@ llvm::Value *IRGen::generateListElementPtr(HIRNode *n, Codegen::Scope &locals) {
     llvm::Type *elementType = irType(current_type_data->inner);
     llvm::Value *slot = b.CreateInBoundsGEP(elementType, currentValue, index,
                                             "pointer.array.slot");
-    return n->index.islhs
+    return idx.islhs
                ? slot
                : b.CreateLoad(elementType, slot, "pointer.array.element");
   }

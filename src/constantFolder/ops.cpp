@@ -6,11 +6,12 @@ namespace constant_folder {
 ConstValue evalUnop(
     const HIRNode *node,
     const std::unordered_map<std::string, ConstValue> &constGlobals) {
-  OP_kind_t op = node->binary.op;
+  const auto &binary = node->as<HIRBinary>();
+  OP_kind_t op = binary.op;
   if (op == OP_ADDR || op == OP_DEREF || op == OP_INC || op == OP_DEC)
     return {};
 
-  ConstValue operand = isConst(node->binary.left, constGlobals);
+  ConstValue operand = isConst(binary.left, constGlobals);
   if (!operand.isConst || !isPrimitive(operand.type))
     return {};
 
@@ -64,13 +65,14 @@ ConstValue evalUnop(
 ConstValue evalBinop(
     const HIRNode *node,
     const std::unordered_map<std::string, ConstValue> &constGlobals) {
-  ConstValue left = isConst(node->binary.left, constGlobals);
-  ConstValue right = isConst(node->binary.right, constGlobals);
+  const auto &binary = node->as<HIRBinary>();
+  ConstValue left = isConst(binary.left, constGlobals);
+  ConstValue right = isConst(binary.right, constGlobals);
   if (!left.isConst || !right.isConst || !isPrimitive(left.type) ||
       !isPrimitive(right.type))
     return {};
 
-  OP_kind_t op = node->binary.op;
+  OP_kind_t op = binary.op;
 
   if ((isPrimitive(node->type) && node->type->base == STRINGS) ||
       left.type->base == STRINGS || right.type->base == STRINGS) {

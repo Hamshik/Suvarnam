@@ -53,41 +53,41 @@ expr:
     | delExpr
     | expr[_expr] DOT IDENTIFIER[id] %prec DOT
     {
-      $$ = newMember($_expr, $id->var, @$);
+      $$ = newMember($_expr, $id->as<std::string>().c_str(), @$);
       ast_free($id);
     }
     | IDENTIFIER[owner] SCOPE IDENTIFIER[id] %prec DOT
     {
-      $$ = newStaticMember($owner->var, $id->var, @$);
+      $$ = newStaticMember($owner->as<std::string>().c_str(), $id->as<std::string>().c_str(), @$);
       ast_free($owner);
       ast_free($id);
     }
     | IDENTIFIER[owner] SCOPE IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-      $$ = newStaticMethodCall($owner->var, $id->var, $optArgs, @$);
+      $$ = newStaticMethodCall($owner->as<std::string>().c_str(), $id->as<std::string>().c_str(), $optArgs, @$);
       ast_free($owner);
       ast_free($id);
     }
     | expr[_expr] DOT IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-      $$ = newMethodCall($_expr, $id->var, $optArgs, @$);
+      $$ = newMethodCall($_expr, $id->as<std::string>().c_str(), $optArgs, @$);
       ast_free($id);
     }
     | expr[_expr] ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($_expr, $id->var, 1, @$);
+        $$ = makeDerefMember($_expr, $id->as<std::string>().c_str(), 1, @$);
         ast_free($id);
     }
     | expr[_expr] DOUBLE_DEREF_ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($_expr, $id->var, 2, @$);
+        $$ = makeDerefMember($_expr, $id->as<std::string>().c_str(), 2, @$);
         ast_free($id);
     }
     | expr[_expr] TRIPLE_DEREF_ARROW IDENTIFIER[id] {
-        $$ = makeDerefMember($_expr, $id->var, 3, @$);
+        $$ = makeDerefMember($_expr, $id->as<std::string>().c_str(), 3, @$);
         ast_free($id);
     }
     | IDENTIFIER[id] LPAREN optArgs RPAREN
       {
-          $$ = newFnCall($id->var, $optArgs, @$);
+          $$ = newFnCall($id->as<std::string>().c_str(), $optArgs, @$);
           ast_free($id);
       }
     | expr[cond] QUESTION expr[then] COLON expr[else] %prec QUESTION
@@ -97,18 +97,18 @@ expr:
 newExpr:
   NEW isMut IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-      $$ = newNewExpr($id->var, $optArgs, $isMut, @$);
+      $$ = newNewExpr($id->as<std::string>().c_str(), $optArgs, $isMut, @$);
       ast_free($id);
     }
   | NEW isMut IDENTIFIER[id] LSQUARE expr RSQUARE LPAREN optArgs RPAREN
     {
-      $$ = newNewArrayExpr($id->var, $optArgs, $isMut, $expr, @$);
+      $$ = newNewArrayExpr($id->as<std::string>().c_str(), $optArgs, $isMut, $expr, @$);
       ast_free($id);
     }
   | NEW isMut IDENTIFIER[id] STAR LSQUARE expr RSQUARE
     {
-      $$ = newNewPointerArrayExpr($id->var, $expr, @$);
-      $$->newExpr.isMutable = $isMut;
+      $$ = newNewPointerArrayExpr($id->as<std::string>().c_str(), $expr, @$);
+      $$->as<ASTNewExpr>().isMutable = $isMut;
       ast_free($id);
     }
 ;
@@ -125,7 +125,7 @@ delExpr:
   | DEL LSQUARE AMP RSQUARE expr
     {
       $$ = newDelete($expr, true, true, @$);
-      $$->deleteExpr.isStackPtrList = true;
+      $$->as<ASTDeleteExpr>().isStackPtrList = true;
     }
   | DEL LSQUARE RSQUARE expr
     {

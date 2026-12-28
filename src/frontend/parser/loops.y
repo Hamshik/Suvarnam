@@ -16,7 +16,7 @@ for_iterable:
     | range
     | IDENTIFIER[id] LPAREN optArgs RPAREN
     {
-        $$ = newFnCall($id->var, $optArgs, @$);
+        $$ = newFnCall($id->as<std::string>().c_str(), $optArgs, @$);
         ast_free($id);
     }
     | LPAREN expr RPAREN                { $$ = $expr; }
@@ -25,12 +25,12 @@ for_iterable:
 for_stmt:
     FOR LPAREN LET IDENTIFIER[id] IN for_iterable RPAREN exprStmt
     {
-        $$ = newFor($id->var, $for_iterable, $exprStmt, @$, false);
+        $$ = newFor($id->as<std::string>().c_str(), $for_iterable, $exprStmt, @$, false);
         ast_free($id);
     }
     | FOR LPAREN VAR IDENTIFIER[id] IN for_iterable RPAREN exprStmt
     {
-        $$ = newFor($id->var, $for_iterable, $exprStmt, @$, true);
+        $$ = newFor($id->as<std::string>().c_str(), $for_iterable, $exprStmt, @$, true);
         ast_free($id);
     }
 ;

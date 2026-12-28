@@ -3,7 +3,7 @@
 structs:
     CLASS IDENTIFIER[id] LBRACE classMembers RBRACE
     {
-        $$ = newClass($id->var, $classMembers, @$);
+        $$ = newClass($id->as<std::string>().c_str(), $classMembers, @$);
         ast_free($id);
     }
 ;
@@ -25,7 +25,7 @@ classMember:
           $$ = newFn("init", $optParams.params, $optParams.count,
                      new SA::Type(VOID, nullptr), $fnBlock, @$);
           setFnModifiers($$, $classCtorPrefix.isStatic, $classCtorPrefix.access, $classCtorPrefix.hasAccess);
-          markClassMethod($$, $optIdent ? $optIdent->var : nullptr);
+          markClassMethod($$, $optIdent ? $optIdent->as<std::string>().c_str() : nullptr);
           ast_free($optIdent);
       }
     | classDtorPrefix optIdent LPAREN RPAREN fnBlock
@@ -33,7 +33,7 @@ classMember:
           $$ = newFn("del", nullptr, 0, new SA::Type(VOID, nullptr),
                      $fnBlock, @$);
           setFnModifiers($$, $classDtorPrefix.isStatic, $classDtorPrefix.access, $classDtorPrefix.hasAccess);
-          markClassMethod($$, $optIdent ? $optIdent->var : nullptr);
+          markClassMethod($$, $optIdent ? $optIdent->as<std::string>().c_str() : nullptr);
           ast_free($optIdent);
       }
     | PUBLIC COLON { $$ = newAccessLabel(ACCESS_PUBLIC, @$); }
@@ -96,7 +96,7 @@ classDtorPrefix:
 classInit:
     IDENTIFIER[id] LBRACE classInitFields RBRACE
     {
-        $$ = newClassInit($id->var, $classInitFields, @$);
+        $$ = newClassInit($id->as<std::string>().c_str(), $classInitFields, @$);
         ast_free($id);
     }
 ;
@@ -112,7 +112,7 @@ classInitFields:
 classInitField:
     IDENTIFIER[id] COLON expr
     {
-        $$ = newField(nullptr, $expr, $id->var, @$);
+        $$ = newField(nullptr, $expr, $id->as<std::string>(), @$);
         ast_free($id);
     }
     | expr                              { $$ = $expr; }
@@ -121,44 +121,49 @@ classInitField:
 field:
     optModifiers LET types IDENTIFIER[id] optFieldVal SEMICOLON
     {
-        $$ = newField($types, $optFieldVal, $id->var, @$);
-        $$->field.isStatic = $optModifiers.isStatic;
-        $$->field.access = $optModifiers.access;
-        $$->field.hasExplicitAccess = $optModifiers.hasAccess;
+        $$ = newField($types, $optFieldVal, $id->as<std::string>(), @$);
+        auto &f = $$->as<ASTField>();
+        f.isStatic = $optModifiers.isStatic;
+        f.access = $optModifiers.access;
+        f.hasExplicitAccess = $optModifiers.hasAccess;
         ast_free($id);
     }
     | optModifiers LET IDENTIFIER[id] ASSIGN expr SEMICOLON
     {
-        $$ = newField(nullptr, $expr, $id->var, @$);
-        $$->field.isStatic = $optModifiers.isStatic;
-        $$->field.access = $optModifiers.access;
-        $$->field.hasExplicitAccess = $optModifiers.hasAccess;
+        $$ = newField(nullptr, $expr, $id->as<std::string>(), @$);
+        auto &f = $$->as<ASTField>();
+        f.isStatic = $optModifiers.isStatic;
+        f.access = $optModifiers.access;
+        f.hasExplicitAccess = $optModifiers.hasAccess;
         ast_free($id);
     }
     | optModifiers MUT types IDENTIFIER[id] optFieldVal SEMICOLON
     {
-        $$ = newField($types, $optFieldVal, $id->var, @$);
-        $$->field.isStatic = $optModifiers.isStatic;
-        $$->field.access = $optModifiers.access;
-        $$->field.hasExplicitAccess = $optModifiers.hasAccess;
+        $$ = newField($types, $optFieldVal, $id->as<std::string>(), @$);
+        auto &f = $$->as<ASTField>();
+        f.isStatic = $optModifiers.isStatic;
+        f.access = $optModifiers.access;
+        f.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
         ast_free($id);
     }
     | optModifiers MUT IDENTIFIER[id] SEMICOLON
     {
-        $$ = newField(nullptr, nullptr, $id->var, @$);
-        $$->field.isStatic = $optModifiers.isStatic;
-        $$->field.access = $optModifiers.access;
-        $$->field.hasExplicitAccess = $optModifiers.hasAccess;
+        $$ = newField(nullptr, nullptr, $id->as<std::string>(), @$);
+        auto &f = $$->as<ASTField>();
+        f.isStatic = $optModifiers.isStatic;
+        f.access = $optModifiers.access;
+        f.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
         ast_free($id);
     }
     | optModifiers MUT IDENTIFIER[id] ASSIGN expr SEMICOLON
     {
-        $$ = newField(nullptr, $expr, $id->var, @$);
-        $$->field.isStatic = $optModifiers.isStatic;
-        $$->field.access = $optModifiers.access;
-        $$->field.hasExplicitAccess = $optModifiers.hasAccess;
+        $$ = newField(nullptr, $expr, $id->as<std::string>(), @$);
+        auto &f = $$->as<ASTField>();
+        f.isStatic = $optModifiers.isStatic;
+        f.access = $optModifiers.access;
+        f.hasExplicitAccess = $optModifiers.hasAccess;
         $$->ismut = true;
         ast_free($id);
     }

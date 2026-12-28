@@ -6,13 +6,17 @@ bool Semantic::literalFitsType(const ASTNode *lit, DataTypes t) {
     return false;
   switch (lit->kind) {
   case AST_UNOP:
-    return literalFitsType(lit->unop.operand, t);
-  case AST_BINOP:
-    return literalFitsType(lit->bin.right, t) &&
-           literalFitsType(lit->bin.left, t);
-  case AST_ASSIGN:
-    return literalFitsType(lit->assign.rhs, t) &&
-           literalFitsType(lit->assign.lhs, t);
+    return literalFitsType(lit->as<ASTUnop>().operand, t);
+  case AST_BINOP: {
+    const auto &bin = lit->as<ASTBinop>();
+    return literalFitsType(bin.right, t) &&
+           literalFitsType(bin.left, t);
+  }
+  case AST_ASSIGN: {
+    const auto &assign = lit->as<ASTAssign>();
+    return literalFitsType(assign.rhs, t) &&
+           literalFitsType(assign.lhs, t);
+  }
   case AST_VAR:
     if (!isNumeric(lit->type->base) || !isNumeric(t))
       return false;
@@ -22,9 +26,10 @@ bool Semantic::literalFitsType(const ASTNode *lit, DataTypes t) {
      * elsewhere. */
     return true;
   case AST_NUM: {
-    const char *raw = lit->literal.raw;
-    if (!raw)
+    const auto &rawStr = lit->as<ASTLiteral>().raw;
+    if (rawStr.empty())
       return false;
+    const char *raw = rawStr.c_str();
     switch (t) {
     case I8:
       return is_i8(raw);
@@ -122,28 +127,34 @@ void Semantic::forceNumericType(ASTNode *n, DataTypes t) {
       n->type->base = t;
     break;
 
-  case AST_UNOP:
-    if (n->unop.operand) {
-        forceNumericType(n->unop.operand, t);
+  case AST_UNOP: {
+    auto &unop = n->as<ASTUnop>();
+    if (unop.operand) {
+        forceNumericType(unop.operand, t);
     }
     if (n->type->base == UNKNOWN) {
-      n->type->base = (n->unop.operand && n->unop.operand->type && n->unop.operand->type->base != UNKNOWN)
-                        ? n->unop.operand->type->base
+      n->type->base = (unop.operand && unop.operand->type && unop.operand->type->base != UNKNOWN)
+                        ? unop.operand->type->base
                         : t;
     }
     break;
-  case AST_BINOP:
-    forceNumericType(n->bin.left, t);
-    forceNumericType(n->bin.right, t);
+  }
+  case AST_BINOP: {
+    auto &bin = n->as<ASTBinop>();
+    forceNumericType(bin.left, t);
+    forceNumericType(bin.right, t);
     if (n->type->base == UNKNOWN)
       n->type->base = t;
     break;
-  case AST_TERNARY:
-    forceNumericType(n->ternary.thenExpr, t);
-    forceNumericType(n->ternary.elseExpr, t);
+  }
+  case AST_TERNARY: {
+    auto &ternary = n->as<ASTTernary>();
+    forceNumericType(ternary.thenExpr, t);
+    forceNumericType(ternary.elseExpr, t);
     if (n->type->base == UNKNOWN)
       n->type->base = t;
     break;
+  }
   default:
     break;
   }
