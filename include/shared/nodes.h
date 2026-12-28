@@ -1,5 +1,6 @@
 #pragma once
 #include "structs.h"
+#include <vector>
 
 typedef struct ASTNode {
   ASTKind kind;
@@ -38,10 +39,8 @@ typedef struct ASTNode {
       bool isDec;
       OP_kind_t op;
     } assign;
-    // sequence of statements
-    struct {
-      struct ASTNode *a, *b;
-    } seq;
+    // block / sequence of statements
+    std::vector<ASTNode*> *blockStmts;
     // conditionals
     struct {
       struct ASTNode *cond, *thenBranch, *elseBranch;
@@ -71,7 +70,8 @@ typedef struct ASTNode {
     } fn_def;
     struct {
       char *name, *resolvedName, *staticOwner;
-      struct ASTNode *args, *receiver;
+      std::vector<ASTNode*> *args;
+      struct ASTNode *receiver;
     } call;
     struct {
       struct ASTNode *value;
@@ -82,7 +82,7 @@ typedef struct ASTNode {
     } importNode;
     // List Nodes
     struct {
-      struct ASTNode *elements;
+      std::vector<ASTNode*> *elements;
       size_t count;
     } list;
     // Range Nodes
@@ -90,9 +90,6 @@ typedef struct ASTNode {
       struct ASTNode *start, *end, *step;
       bool isexslusive;
     } range;
-    struct {
-      struct ASTNode *block;
-    } block;
     // Index Nodes
     struct {
       struct ASTNode *target;      // The thing being indexed (e.g., the variable 'list')
@@ -108,15 +105,16 @@ typedef struct ASTNode {
     } field;
     struct {
       char *name;
-      struct ASTNode *fields, *methods, *staticFields;
+      std::vector<ASTNode*> *fields, *methods, *staticFields;
     } classDecl;
     struct {
       char *name;
-      struct ASTNode *fields;
+      std::vector<ASTNode*> *fields;
     } classInit;
     struct {
       char *className;
-      struct ASTNode *args, *fields, *arraySize;
+      std::vector<ASTNode*> *args, *fields;
+      struct ASTNode *arraySize;
       bool isMutable, isAggregate, isArray, isPointerArray;
     } newExpr;
     struct {
@@ -138,7 +136,8 @@ typedef struct ASTNode {
       AccessLevel access;
     } accessLabel;
     struct {
-      ASTNode *name, *fields, *classNode;
+      ASTNode *name, *classNode;
+      std::vector<ASTNode*> *fields;
       bool isClass;
     } enums;
   };

@@ -48,42 +48,39 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
     return nullptr;
   }
 
-  ASTNode *curr = n->list.elements;
   SA::Type *expected_inner = target_type->inner;
   size_t actual_count = 0;
 
-  // 2. Iterate through the elements (AST_SEQ is a linked list)
-  while (curr) {
-    // Extract the actual element from the sequence node
-    ASTNode *element = (curr->kind == AST_SEQ) ? curr->seq.a : curr;
+  // 2. Iterate through the elements
+  if (n->list.elements) {
+    for (ASTNode *element : *n->list.elements) {
+      if (!element)
+        continue;
 
-    // Validate the element against the inner type
-    // If element is a list, checkExpr calls list_handle (AST recursion)
-    // If element is an i32, checkExpr handles it directly.
-    if (!expected_inner ||
-          (expected_inner->kind == SA::PRIMITIVE &&
-           (expected_inner->base == UNKNOWN || expected_inner->base == ANY))) {
-        // Auto-inference: use the first element to define the list's inner type
-        expected_inner = checkExpr(element);
-        if (!expected_inner)
-          return nullptr;
-        target_type->inner = expected_inner;
+      // Validate the element against the inner type
+      // If element is a list, checkExpr calls list_handle (AST recursion)
+      // If element is an i32, checkExpr handles it directly.
+      if (!expected_inner ||
+            (expected_inner->kind == SA::PRIMITIVE &&
+             (expected_inner->base == UNKNOWN || expected_inner->base == ANY))) {
+          // Auto-inference: use the first element to define the list's inner type
+          expected_inner = checkExpr(element);
+          if (!expected_inner)
+            return nullptr;
+          target_type->inner = expected_inner;
+      }
+
+      SA::Type *actual_element_type = checkExpr(element, expected_inner);
+
+      // Use the iterative type matcher to ensure types align
+      if (!typesMatch(expected_inner, actual_element_type)) {
+        panic(element->loc, SEM_ASSIGN_TYPE_MISMATCH,
+              "List element type mismatch");
+        return nullptr;
+      }
+
+      actual_count++;
     }
-
-    SA::Type *actual_element_type = checkExpr(element, expected_inner);
-
-    // Use the iterative type matcher to ensure types align
-    if (!typesMatch(expected_inner, actual_element_type)) {
-      panic( element->loc, SEM_ASSIGN_TYPE_MISMATCH,
-            "List element type mismatch");
-      return nullptr;
-    }
-
-    actual_count++;
-
-    // Move to next sequence node or stop
-    if (curr->kind == AST_SEQ && curr->seq.b) curr = curr->seq.b;
-    else break;
   }
 
   if (target_type->size == 0) 

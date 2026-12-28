@@ -16,10 +16,10 @@ void Semantic::resloveNestedNumeric(ASTNode *n, SA::Type *t) {
     return;
   }
   if (n->kind == AST_LIST && t->kind == SA::PRIMITIVE && t->base == LIST) {
-    for (ASTNode *curr = n->list.elements; curr;) {
-      ASTNode *elem = (curr->kind == AST_SEQ) ? curr->seq.a : curr;
-      resloveNestedNumeric(elem, t->inner);
-      curr = (curr->kind == AST_SEQ) ? curr->seq.b : nullptr;
+    if (n->list.elements) {
+      for (ASTNode *elem : *n->list.elements) {
+        resloveNestedNumeric(elem, t->inner);
+      }
     }
   }
 }

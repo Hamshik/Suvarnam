@@ -10,10 +10,11 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
   if (!n)
     return;
 
-  // If it's a sequence node, scan down both branches
-  if (n->kind == AST_SEQ) {
-    regGlobalVarAndFn(n->seq.a);
-    regGlobalVarAndFn(n->seq.b);
+  if (n->kind == AST_BLOCK) {
+    if (n->blockStmts) {
+      for (ASTNode *stmt : *n->blockStmts)
+        regGlobalVarAndFn(stmt);
+    }
     return;
   }
 
@@ -29,7 +30,10 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
       else if (ctx->sym.structDefinition(className) != classNode)
         panic(n->loc, SEM_VAR_REDECL, className);
     }
-    regGlobalVarAndFn(classNode->classDecl.methods);
+    if (classNode->classDecl.methods) {
+      for (ASTNode *method : *classNode->classDecl.methods)
+        regGlobalVarAndFn(method);
+    }
     return;
   }
 
@@ -39,7 +43,10 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     // Methods use the existing function registry for now. This makes their
     // signatures visible before any function body is checked, like top-level
     // functions. HIR lowering can later turn them into ordinary functions.
-    regGlobalVarAndFn(n->classDecl.methods);
+    if (n->classDecl.methods) {
+      for (ASTNode *method : *n->classDecl.methods)
+        regGlobalVarAndFn(method);
+    }
     return;
   }
 
@@ -93,9 +100,11 @@ void Semantic::registerGlobalVariables(ASTNode *n) {
   if (!n)
     return;
 
-  if (n->kind == AST_SEQ) {
-    registerGlobalVariables(n->seq.a);
-    registerGlobalVariables(n->seq.b);
+  if (n->kind == AST_BLOCK) {
+    if (n->blockStmts) {
+      for (ASTNode *stmt : *n->blockStmts)
+        registerGlobalVariables(stmt);
+    }
     return;
   }
 

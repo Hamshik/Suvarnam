@@ -118,43 +118,10 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_ASSIGN:
     return handleAssign(node);
 
-  case AST_SEQ: {
-    HIRNode *block = new HIRNode(ASTKind::AST_BLOCK);
-    block->blockStmts = new std::vector<HIRNode *>();
-
-    // Clear the tracking buffers for the new sequence stream
-    sideEffectBuf.clear();
-
-    // Handle flattening of the original node tree elements
-    std::vector<HIRNode *> raw_flattened_stmts;
-    flattenSeq(node, &raw_flattened_stmts);
-
-    // Drain the side-effects and sequence steps into the finalized block
-    for (auto *stmt : raw_flattened_stmts) {
-      // If processing a statement emitted side-effects, insert those first!
-      if (!sideEffectBuf.empty()) {
-        block->blockStmts->insert(block->blockStmts->end(),
-                                   sideEffectBuf.begin(),
-                                   sideEffectBuf.end());
-        sideEffectBuf.clear();
-      }
-      block->blockStmts->push_back(stmt);
-    }
-
-    block->loc = node->loc;
-    return block;
-  }
-
-  case AST_FN:
-    return createFnDef(node);
-
-  case AST_CALL:
-    return emitCall(node);
-
   case AST_LIST: {
     HIRNode *elements = new HIRNode(ASTKind::AST_LIST);
     elements->element.elements = new std::vector<HIRNode *>();
-    flattenSeq(node->list.elements, elements->element.elements);
+    lowerStatements(node->list.elements, elements->element.elements);
 
     elements->type = node->type;
     if (elements->type)
@@ -204,8 +171,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   case AST_BLOCK: {
     HIRNode *block = new HIRNode(ASTKind::AST_BLOCK);
     block->blockStmts = new std::vector<HIRNode *>();
-    if (node->block.block)
-      flattenSeq(node->block.block, block->blockStmts);
+    lowerStatements(node->blockStmts, block->blockStmts);
     block->loc = node->loc;
     return block;
   }

@@ -75,17 +75,6 @@ std::optional<int64_t> enumIntegerValue(ASTNode *node) {
   return std::nullopt;
 }
 
-void collectEnumVariants(ASTNode *node, std::vector<ASTNode *> &variants) {
-  if (!node)
-    return;
-  if (node->kind == AST_SEQ) {
-    collectEnumVariants(node->seq.a, variants);
-    collectEnumVariants(node->seq.b, variants);
-  } else {
-    variants.push_back(node);
-  }
-}
-
 const char *enumVariantName(ASTNode *variant) {
   if (!variant)
     return nullptr;
@@ -98,9 +87,9 @@ const char *enumVariantName(ASTNode *variant) {
 }
 
 bool checkEnumPayload(Semantic &semantic, ASTNode *variant) {
-  for (ASTNode *entry = variant->call.args; entry;
-       entry = entry->kind == AST_SEQ ? entry->seq.b : nullptr) {
-    ASTNode *argument = entry->kind == AST_SEQ ? entry->seq.a : entry;
+  if (!variant->call.args)
+    return true;
+  for (ASTNode *argument : *variant->call.args) {
     if (!argument)
       continue;
     SA::Type *argumentType = semantic.checkExpr(argument);
@@ -165,11 +154,11 @@ bool Semantic::checkEnumClassConstructor(const std::string &enumName,
 bool Semantic::checkEnumClassVariant(ASTNode *variant, SA::Type *enumType,
                                      FnSymbol *constructor,
                                      const ResolvedSig &signature) {
-  ASTNode *args = variant->kind == AST_ENUM_WITH_ARGS_IDENT
-                      ? variant->call.args
-                      : nullptr;
+  std::vector<ASTNode *> *args = variant->kind == AST_ENUM_WITH_ARGS_IDENT
+                                     ? variant->call.args
+                                     : nullptr;
   if (!constructor) {
-    if (args) {
+    if (args && !args->empty()) {
       panic(variant->loc, SEM_CALL_UNDEF_FN, "init");
       return false;
     }
@@ -255,8 +244,9 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
   std::unordered_set<std::string> seenVariants;
   EnumValueState valueState;
   valueState.type = new SA::Type(I32, nullptr);
-  std::vector<ASTNode *> variants;
-  collectEnumVariants(n->enums.fields, variants);
+  const std::vector<ASTNode *> emptyVariants;
+  const std::vector<ASTNode *> &variants =
+      n->enums.fields ? *n->enums.fields : emptyVariants;
 
   for (ASTNode *variant : variants) {
     const bool hasArgs = variant->kind == AST_ENUM_WITH_ARGS_IDENT;

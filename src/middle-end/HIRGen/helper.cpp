@@ -12,49 +12,50 @@ __int128 SA_parse_i128(const char *str, int *ok);
 
 SA::Value handle_num(ASTNode *node);
 
-// Flattens front-end binary sequence trees into a flat vector of Mid-AST
-// nodes
-void HIRGenerator::flattenSeq(ASTNode *node,
-                                    std::vector<HIRNode *> *stmts) {
-  if (!node)
+void HIRGenerator::lowerStatements(ASTNode *node,
+                                   std::vector<HIRNode *> *stmts) {
+  if (!node || !stmts)
     return;
 
-  if (node->kind == AST_SEQ) {
-    flattenSeq(node->seq.a, stmts);
-    flattenSeq(node->seq.b, stmts);
-  } else {
-    // 1. Clear any leftover side-effects from previous statements
+  if (node->kind == AST_BLOCK) {
+    lowerStatements(node->blockStmts, stmts);
+    return;
+  }
+
+  // 1. Clear any leftover side-effects from previous statements
+  sideEffectBuf.clear();
+
+  // 2. Generate the current statement (e.g., AST_CALL for printlns)
+  HIRNode *m_node = generate(node);
+
+  // 3. Inject __deref temporaries before the statement that relies on them
+  if (!sideEffectBuf.empty()) {
+    stmts->insert(stmts->end(), sideEffectBuf.begin(), sideEffectBuf.end());
     sideEffectBuf.clear();
+  }
 
-    // 2. Generate the current statement (e.g., AST_CALL for printlns)
-    HIRNode *m_node = generate(node);
-
-    // 3. 🎯 THE CRITICAL INJECTION: If generating this statement created
-    // __deref temporaries, they MUST be pushed into the final statements array
-    // BEFORE this statement!
-    if (!sideEffectBuf.empty()) {
-      for (auto *side_effect : sideEffectBuf) {
-        stmts->push_back(side_effect);
-      }
-      sideEffectBuf.clear(); // Reset the buffer
-    }
-
-    // 4. Now safely append the main statement node that relies on those
-    // temporaries
-    if (m_node) {
-      // Class and enum lowering return blocks containing declarations,
-      // lowered globals, and functions that module-level passes must see.
-      if ((node->kind == AST_CLASS || node->kind == AST_ENUM) &&
-          m_node->kind == AST_BLOCK && m_node->blockStmts) {
-        stmts->insert(stmts->end(), m_node->blockStmts->begin(),
-                      m_node->blockStmts->end());
-      } else {
-        stmts->push_back(m_node);
-      }
+  // 4. Append the lowered statement node
+  if (m_node) {
+    // Class and enum lowering return blocks containing declarations,
+    // lowered globals, and functions that module-level passes must see.
+    if ((node->kind == AST_CLASS || node->kind == AST_ENUM) &&
+        m_node->kind == AST_BLOCK && m_node->blockStmts) {
+      stmts->insert(stmts->end(), m_node->blockStmts->begin(),
+                    m_node->blockStmts->end());
     } else {
-      panic(node->loc, INTERNAL_ERROR,
-            "MASTGen: Failed to lower node kind");
+      stmts->push_back(m_node);
     }
+  } else {
+    panic(node->loc, INTERNAL_ERROR, "MASTGen: Failed to lower node kind");
+  }
+}
+
+void HIRGenerator::lowerStatements(const std::vector<ASTNode *> *nodes,
+                                   std::vector<HIRNode *> *stmts) {
+  if (!nodes || !stmts)
+    return;
+  for (ASTNode *node : *nodes) {
+    lowerStatements(node, stmts);
   }
 }
 

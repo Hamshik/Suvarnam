@@ -30,7 +30,6 @@ class HIRGenerator {
 
   void classifyGlobals(HIRNode *module);
 
-  std::vector<ASTNode *> collectStructInitEntries(ASTNode *fields) const;
   ASTNode *resolveStructInitValue(ASTNode *initializer,
                                   const Fields &declaration, size_t index,
                                   const std::vector<ASTNode *> &entries,
@@ -73,7 +72,9 @@ public:
   HIRNode *emitClassDecl(ASTNode *);
   HIRNode *emitStructInit(ASTNode *);
   HIRNode *emitStructMember(ASTNode *);
-  void flattenSeq(ASTNode *, std::vector<HIRNode *> *);
+  void lowerStatements(ASTNode *, std::vector<HIRNode *> *);
+  void lowerStatements(const std::vector<ASTNode *> *,
+                       std::vector<HIRNode *> *);
   HIRNode* emitEnum(ASTNode*);
   HIRNode *generate(ASTNode *node);
   HIRNode *handleAssign(ASTNode *);

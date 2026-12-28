@@ -47,10 +47,11 @@
 
 %type <OP_kind_t> assign_op
 %type <ASTNode*> for_error while_error if_error
-%type <ASTNode*> topLevelStmts block ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt expr_stmts
-%type <ASTNode*> fnDef param param_tail return_stmt optArgs args list_stmt exprStmt topLevelStmt index_stmt fnBlock
-%type <ASTNode*> assign_expr import_list expr assignment program range structs field optFieldVal 
-%type <ASTNode*> enumIdents enumIdent enumClassIdents enumClassIdent enums classInit classInitFields classInitField classMembers delExpr newExpr classMember optIdent
+%type <ASTNode*> block ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt
+%type <ASTNode*> fnDef param param_tail return_stmt list_stmt exprStmt topLevelStmt index_stmt fnBlock
+%type <ASTNode*> assign_expr expr assignment program range structs field optFieldVal 
+%type <ASTNode*> enumIdent enumClassIdent enums classInit classInitField delExpr newExpr classMember optIdent
+%type <std::vector<ASTNode*>*> topLevelStmts import_list expr_stmts optArgs args enumIdents enumClassIdents classInitFields classMembers
 %type <bool> isMut
 %type <SA::Modifiers> fnPrefix modifiers optModifiers classCtorPrefix classDtorPrefix
 %type <SA::ParamList> optParams params
@@ -101,9 +102,12 @@
 program:
     import_list topLevelStmts
     {
-        if (!$import_list) $$ = $topLevelStmts;
-        else if (!$topLevelStmts) $$ = $import_list;
-        else $$ = newSeq($import_list, $topLevelStmts);
+        auto *stmts = $import_list ? $import_list : new std::vector<ASTNode*>();
+        if ($topLevelStmts) {
+            stmts->insert(stmts->end(), $topLevelStmts->begin(), $topLevelStmts->end());
+            delete $topLevelStmts;
+        }
+        $$ = newBlock(stmts, @$);
         root = $$;
     }
 ;
@@ -117,11 +121,10 @@ topLevelStmt:
 
 topLevelStmts:
     /* empty */                 { $$ = nullptr; }
-    | topLevelStmt topLevelStmts[anotherStmt]
+    | topLevelStmts[stmts] topLevelStmt
     {
-        if (!$topLevelStmt) $$ = $anotherStmt;
-        else if (!$anotherStmt) $$ = $topLevelStmt;
-        else $$ = newSeq($topLevelStmt, $anotherStmt);
+        $$ = $stmts ? $stmts : new std::vector<ASTNode*>();
+        if ($topLevelStmt) $$->push_back($topLevelStmt);
     }
 ;
 
@@ -149,20 +152,19 @@ opt_semi: /*empty*/
 
 import_list:
     /* empty */                 { $$ = nullptr; }
-    | import_stmt import_list[anotherImports]
+    | import_list[imports] import_stmt
       {
-          if (!$anotherImports) $$ = $import_stmt;
-          else $$ = newSeq($import_stmt, $anotherImports);
+          $$ = $imports ? $imports : new std::vector<ASTNode*>();
+          if ($import_stmt) $$->push_back($import_stmt);
       }    
 ;
 
 expr_stmts:
     /* empty */                 { $$ = nullptr; }
-    | exprStmt expr_stmts[anotherStmt]
+    | expr_stmts[stmts] exprStmt
     {
-        if (!$exprStmt) $$ = $anotherStmt;
-        else if (!$anotherStmt) $$ = $exprStmt;
-        else $$ = newSeq($exprStmt, $anotherStmt);
+        $$ = $stmts ? $stmts : new std::vector<ASTNode*>();
+        if ($exprStmt) $$->push_back($exprStmt);
     }
 ;
 
@@ -174,7 +176,7 @@ import_stmt:
 ;
 
 block:
-    LBRACE expr_stmts RBRACE    { $$ = $expr_stmts; }
+    LBRACE expr_stmts RBRACE    { $$ = newBlock($expr_stmts, @$); }
 ;
 
 ifStmt:

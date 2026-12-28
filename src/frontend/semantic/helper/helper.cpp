@@ -100,13 +100,18 @@ ReturnInfo analyze_returns(ASTNode *n) {
   case AST_RETURN:
     return (ReturnInfo){true, false};
 
-  case AST_SEQ: {
-    ReturnInfo left = analyze_returns(n->seq.a);
-    if (left.always_return)
-      return (ReturnInfo){true, false};
-    ReturnInfo right = analyze_returns(n->seq.b);
-    return (ReturnInfo){left.always_fallthrough && right.always_return,
-                        left.always_fallthrough && right.always_fallthrough};
+  case AST_BLOCK: {
+    bool all_fallthrough = true;
+    if (n->blockStmts) {
+      for (ASTNode *stmt : *n->blockStmts) {
+        ReturnInfo info = analyze_returns(stmt);
+        if (info.always_return)
+          return (ReturnInfo){true, false};
+        if (!info.always_fallthrough)
+          all_fallthrough = false;
+      }
+    }
+    return (ReturnInfo){false, all_fallthrough};
   }
 
   case AST_IF: {
@@ -126,9 +131,6 @@ ReturnInfo analyze_returns(ASTNode *n) {
   case AST_BREAK:
   case AST_CONTINUE:
     return (ReturnInfo){false, false};
-
-  case AST_BLOCK:
-    return analyze_returns(n->block.block);
 
   default:
     return (ReturnInfo){false, true};

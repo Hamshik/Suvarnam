@@ -15,19 +15,8 @@
 
 namespace {
 
-ASTNode *callArgument(ASTNode *args) {
-  return args && args->kind == AST_SEQ ? args->seq.a : args;
-}
-
-ASTNode *nextCallArgument(ASTNode *args) {
-  return args && args->kind == AST_SEQ ? args->seq.b : nullptr;
-}
-
-int countCallArguments(ASTNode *args) {
-  int count = 0;
-  for (ASTNode *arg = args; arg; arg = nextCallArgument(arg))
-    ++count;
-  return count;
+int countCallArguments(const std::vector<ASTNode *> *args) {
+  return args ? static_cast<int>(args->size()) : 0;
 }
 
 bool hasVariadicBuiltinParameter(const BuiltinFunction *builtin) {
@@ -172,9 +161,8 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
   BuiltinFunction *b =
       n->call.receiver ? nullptr
                        : BuiltinRegistry::instance().lookup(n->call.name);
-  ASTNode *arg = n->call.args;
   for (int i = 0; i < sig.paramCount; ++i) {
-    ASTNode *current = callArgument(arg);
+    ASTNode *current = (*n->call.args)[i];
     SA::Type *expected = nullptr;
     if (f && i + parameterOffset < f->paramCount) {
       expected = f->params[i + parameterOffset].type;
@@ -184,7 +172,6 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
 
     if (!checkCallArgument(n, current, expected))
       return false;
-    arg = nextCallArgument(arg);
   }
   return true;
 }
@@ -202,21 +189,24 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
     ++fixedParamCount;
   }
 
-  ASTNode *arg = n->call.args;
+  const size_t argc = n->call.args ? n->call.args->size() : 0;
+  if (argc < fixedParamCount) {
+    panic(n->loc, SEM_ARGC_MISMATCH, n->call.name);
+    return false;
+  }
+
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, callArgument(arg),
+    if (!checkCallArgument(n, (*n->call.args)[i],
                            builtin->param_types[i]->type))
       return false;
-    arg = nextCallArgument(arg);
   }
 
   SA::Type *variadicType = builtin->param_types.empty()
                                ? nullptr
                                : builtin->param_types.back()->type;
-  while (arg) {
-    if (!checkCallArgument(n, callArgument(arg), variadicType))
+  for (size_t i = fixedParamCount; i < argc; ++i) {
+    if (!checkCallArgument(n, (*n->call.args)[i], variadicType))
       return false;
-    arg = nextCallArgument(arg);
   }
   return true;
 }
@@ -238,18 +228,16 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
     return false;
   }
 
-  ASTNode *arg = n->call.args;
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, callArgument(arg),
+    if (!checkCallArgument(n, (*n->call.args)[i],
                            f->params[i + parameterOffset].type))
       return false;
-    arg = nextCallArgument(arg);
   }
 
   size_t currentGroup = 0;
   std::vector<bool> groupHasArgument(variadicTypes.size(), false);
-  while (arg) {
-    ASTNode *currentArgument = callArgument(arg);
+  for (int i = static_cast<int>(fixedParamCount); i < argc; ++i) {
+    ASTNode *currentArgument = (*n->call.args)[i];
     SA::Type *noHint = nullptr;
     SA::Type *actual = checkExpr(currentArgument, noHint);
     if (!actual || actual->isPoisonTy())
@@ -290,7 +278,6 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
     }
 
     groupHasArgument[group] = true;
-    arg = nextCallArgument(arg);
     currentGroup = group;
   }
 
@@ -314,7 +301,11 @@ SA::Type *Semantic::call(ASTNode *n) {
 
   // Special handling for built-in 'len' property
   if (!n->call.receiver && strcmp(n->call.name, "len") == 0) {
-    SA::Type *argType = checkExpr(n->call.args);
+    if (!n->call.args || n->call.args->size() != 1) {
+      panic(n->loc, SEM_ARGC_MISMATCH, "len");
+      return nullptr;
+    }
+    SA::Type *argType = checkExpr((*n->call.args)[0]);
     if (!argType || argType->isPoisonTy())
       return argType;
     if (argType->base != LIST) {

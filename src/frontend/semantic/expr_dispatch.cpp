@@ -50,11 +50,17 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_ASSIGN:
     return assign(n, type);
 
-  case AST_SEQ:
-    checkExpr(n->seq.a, type);
-    if (importParseFailed)
-      return nullptr;
-    return checkExpr(n->seq.b, type);
+  case AST_BLOCK: {
+    SA::Type *last = nullptr;
+    if (n->blockStmts) {
+      for (ASTNode *stmt : *n->blockStmts) {
+        last = checkExpr(stmt, type);
+        if (importParseFailed)
+          return nullptr;
+      }
+    }
+    return last;
+  }
 
   case AST_IF: 
     return handleIf(n);
@@ -102,7 +108,11 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
   case AST_CLASS: {
     Semantic::globalVarAllowed = false;
     SA::Type *classType = checkStruct(n, type);
-    checkExpr(n->classDecl.methods, type);
+    if (n->classDecl.methods) {
+      for (ASTNode *method : *n->classDecl.methods) {
+        checkExpr(method, type);
+      }
+    }
     Semantic::globalVarAllowed = true;
     return classType;
   }
@@ -121,9 +131,6 @@ SA::Type *Semantic::checkExprImpl(ASTNode *n, SA::Type *&type) {
 
   case AST_STATIC_MEMBER:
     return checkStaticMember(n);
-
-  case AST_BLOCK:
-    return checkExpr(n->block.block, type);
 
   case AST_ENUM:
     return checkEnum(n, type);

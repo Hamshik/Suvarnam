@@ -94,7 +94,7 @@ HIRNode *makeForBody(HIRGenerator &generator, ASTNode *node,
   if (prelude)
     body->blockStmts->push_back(prelude);
   if (node->fornode.body)
-    generator.flattenSeq(node->fornode.body, body->blockStmts);
+    generator.lowerStatements(node->fornode.body, body->blockStmts);
   body->blockStmts->push_back(makeLoopStep(
       generator, counterName, counterType, step, node->loc));
   return body;
@@ -260,7 +260,7 @@ HIRNode *HIRGenerator::emitWhileLoop(ASTNode *node) {
   bodyBlock->loc = node->loc;
 
   if (node->whilenode.body)
-    flattenSeq(node->whilenode.body, bodyBlock->blockStmts);
+    lowerStatements(node->whilenode.body, bodyBlock->blockStmts);
 
   HIRNode *whileNode = createWhileLoop(cond, bodyBlock);
   whileNode->loc = node->loc;

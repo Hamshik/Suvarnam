@@ -129,6 +129,6 @@ optArgs:
 ;
 
 args:
-    expr                                 { $$ = $expr; }
-    | expr COMMA args[_args]           { $$ = newSeq($expr, $_args); }
+    expr                                 { $$ = new std::vector<ASTNode*>{$expr}; }
+    | args[_args] COMMA expr             { $$ = $_args; $$->push_back($expr); }
 ;

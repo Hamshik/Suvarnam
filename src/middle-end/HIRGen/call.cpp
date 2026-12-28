@@ -231,11 +231,11 @@ HIRNode *makeCallNode(ASTNode *node) {
 
 void lowerArgs(HIRGenerator &generator, ASTNode *node,
                VarargCallState &state) {
-  for (ASTNode *current = node->call.args; current;) {
-    ASTNode *argExpr = (current->kind == AST_SEQ) ? current->seq.a : current;
+  if (!node->call.args)
+    return;
+  for (ASTNode *argExpr : *node->call.args) {
     HIRNode *loweredArg = generator.generate(argExpr);
     distributeArg(loweredArg, state);
-    current = (current->kind == AST_SEQ) ? current->seq.b : nullptr;
   }
 }
 

@@ -5,21 +5,6 @@
 #include <cstring>
 #include <string>
 
-std::vector<ASTNode *>
-HIRGenerator::collectStructInitEntries(ASTNode *fields) const {
-  std::vector<ASTNode *> entries;
-  for (ASTNode *entry = fields; entry;) {
-    if (entry->kind == AST_SEQ) {
-      entries.push_back(entry->seq.a);
-      entry = entry->seq.b;
-    } else {
-      entries.push_back(entry);
-      break;
-    }
-  }
-  return entries;
-}
-
 ASTNode *HIRGenerator::resolveStructInitValue(
     ASTNode *initializer, const Fields &declaration, size_t index,
     const std::vector<ASTNode *> &entries, bool named) {
@@ -71,8 +56,9 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
 
   const std::string structName = node->classInit.name;
   const size_t fieldCount = ctx->sym.structFieldCount(structName);
-  const std::vector<ASTNode *> entries =
-      collectStructInitEntries(node->classInit.fields);
+  const std::vector<ASTNode *> emptyEntries;
+  const std::vector<ASTNode *> &entries =
+      node->classInit.fields ? *node->classInit.fields : emptyEntries;
 
   const bool named = !entries.empty() && entries.front() &&
                      entries.front()->kind == AST_FIELD;
@@ -354,13 +340,13 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
       initialize->call.initAggregate = true;
     } else if (ctx->sym.fnFind(constructorName.c_str())) {
       initialize->call.initFunction = strdup(constructorName.c_str());
-      for (ASTNode *arg = node->newExpr.args; arg;) {
-        ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
-        HIRNode *lowered = generate(current);
-        if (!lowered)
-          return nullptr;
-        initArgs->push_back(lowered);
-        arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
+      if (node->newExpr.args) {
+        for (ASTNode *current : *node->newExpr.args) {
+          HIRNode *lowered = generate(current);
+          if (!lowered)
+            return nullptr;
+          initArgs->push_back(lowered);
+        }
       }
     }
     block->blockStmts->push_back(initialize);
@@ -397,13 +383,13 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
 
       auto *args = new std::vector<HIRNode *>();
       args->push_back(receiver);
-      for (ASTNode *arg = node->newExpr.args; arg;) {
-        ASTNode *current = arg->kind == AST_SEQ ? arg->seq.a : arg;
-        HIRNode *lowered = generate(current);
-        if (!lowered)
-          return nullptr;
-        args->push_back(lowered);
-        arg = arg->kind == AST_SEQ ? arg->seq.b : nullptr;
+      if (node->newExpr.args) {
+        for (ASTNode *current : *node->newExpr.args) {
+          HIRNode *lowered = generate(current);
+          if (!lowered)
+            return nullptr;
+          args->push_back(lowered);
+        }
       }
       HIRNode *constructor =
           createCall(constructorName.c_str(), args, new SA::Type(VOID, nullptr));
@@ -447,38 +433,31 @@ HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {
   auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
   classBody->blockStmts = new std::vector<HIRNode *>();
   classBody->blockStmts->push_back(declaration);
-  auto emitStaticFields = [this, node, classBody](auto &&self,
-                                                 ASTNode *field) -> void {
-    if (!field)
-      return;
-    if (field->kind == AST_SEQ) {
-      self(self, field->seq.a);
-      self(self, field->seq.b);
-      return;
-    }
-    if (field->kind != AST_FIELD || !field->field.name)
-      return;
+  if (node->classDecl.staticFields) {
+    for (ASTNode *field : *node->classDecl.staticFields) {
+      if (!field || field->kind != AST_FIELD || !field->field.name)
+        continue;
 
-    const std::string loweredName =
-        std::string(node->classDecl.name) + "::" + *field->field.name;
-    auto *target = new HIRNode(ASTKind::AST_VAR);
-    target->name = strdup(loweredName.c_str());
-    target->type = field->type;
-    target->isglobal = true;
-    auto *init = new HIRNode(ASTKind::AST_ASSIGN);
-    init->assign.target = target;
-    init->assign.value = field->field.defaultField
-                             ? generate(field->field.defaultField)
-                             : nullptr;
-    init->assign.isDec = true;
-    init->type = field->type;
-    init->isglobal = true;
-    init->isMutable = field->ismut;
-    init->hasMutableInfo = true;
-    classBody->blockStmts->push_back(init);
-  };
-  emitStaticFields(emitStaticFields, node->classDecl.staticFields);
-  flattenSeq(node->classDecl.methods, classBody->blockStmts);
+      const std::string loweredName =
+          std::string(node->classDecl.name) + "::" + *field->field.name;
+      auto *target = new HIRNode(ASTKind::AST_VAR);
+      target->name = strdup(loweredName.c_str());
+      target->type = field->type;
+      target->isglobal = true;
+      auto *init = new HIRNode(ASTKind::AST_ASSIGN);
+      init->assign.target = target;
+      init->assign.value = field->field.defaultField
+                               ? generate(field->field.defaultField)
+                               : nullptr;
+      init->assign.isDec = true;
+      init->type = field->type;
+      init->isglobal = true;
+      init->isMutable = field->ismut;
+      init->hasMutableInfo = true;
+      classBody->blockStmts->push_back(init);
+    }
+  }
+  lowerStatements(node->classDecl.methods, classBody->blockStmts);
   classBody->loc = node->loc;
   return classBody;
 }

@@ -10,8 +10,11 @@ structs:
 
 classMembers:
     /* empty */ { $$ = nullptr; }
-    | classMember classMembers[remaining_members]
-      { $$ = $remaining_members ? newSeq($classMember, $remaining_members) : $classMember; }
+    | classMembers[members] classMember
+      {
+          $$ = $members ? $members : new std::vector<ASTNode*>();
+          if ($classMember) $$->push_back($classMember);
+      }
 ;
 
 classMember:
@@ -100,9 +103,9 @@ classInit:
 
 classInitFields:
     /* empty */                         { $$ = nullptr; }
-    | classInitField                { $$ = $classInitField; }
+    | classInitField                    { $$ = new std::vector<ASTNode*>{$classInitField}; }
     | classInitFields[fields_so_far] COMMA classInitField
-                                        { $$ = newSeq($fields_so_far, $classInitField); }
+                                        { $$ = $fields_so_far; $$->push_back($classInitField); }
     | classInitFields[fields_so_far] COMMA         { $$ = $fields_so_far; }
 ;
 
@@ -187,8 +190,8 @@ enumIdent:
 ;
 
 enumIdents:
-    enumIdent                     { $$ = $enumIdent; }
-    | enumIdents[eIdents] COMMA enumIdent  { $$ = newSeq($eIdents, $enumIdent); }
+    enumIdent                     { $$ = new std::vector<ASTNode*>{$enumIdent}; }
+    | enumIdents[eIdents] COMMA enumIdent  { $$ = $eIdents; $$->push_back($enumIdent); }
 ;
 
 enumClassIdent:
@@ -197,6 +200,6 @@ enumClassIdent:
 ;
 
 enumClassIdents:
-    enumClassIdent                     { $$ = $enumClassIdent; }
-    | enumClassIdents[evarients] COMMA enumClassIdent  { $$ = newSeq($evarients, $enumClassIdent); }
+    enumClassIdent                     { $$ = new std::vector<ASTNode*>{$enumClassIdent}; }
+    | enumClassIdents[evarients] COMMA enumClassIdent  { $$ = $evarients; $$->push_back($enumClassIdent); }
 ;

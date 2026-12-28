@@ -144,12 +144,12 @@ ASTNode* newAssign(ASTNode *lhs, ASTNode *rhs, SA::Type* datatype, bool is_mutab
     return node;
 }
 
-ASTNode* newSeq(ASTNode *a, ASTNode *b) {
+ASTNode* newBlock(std::vector<ASTNode*> *stmts, SA::Location loc) {
     ASTNode *node = new ASTNode;
-    node->kind = AST_SEQ;
-    node->seq.a = a;
-    node->seq.b = b;
-    node->type = NULL; // Explicitly NULL as SEQ represents a block/flow, not a value
+    node->kind = AST_BLOCK;
+    node->blockStmts = stmts ? stmts : new std::vector<ASTNode*>();
+    node->type = NULL; // Explicitly NULL as BLOCK represents a block/flow, not a value
+    node->loc = loc;
     return node;
 }
 
@@ -165,11 +165,11 @@ ASTNode* newIf(ASTNode *cond, ASTNode *thenB, ASTNode *elseB, SA::Location loc) 
 }
 
 
-ASTNode* newList(ASTNode *elements, SA::Location loc) {
+ASTNode* newList(std::vector<ASTNode*> *elements, SA::Location loc) {
     ASTNode *node = new ASTNode;
     node->kind = AST_LIST;
-    node->list.elements = elements;
-    node->list.count = 0; // Initialize to 0 to avoid massive unsigned underflow
+    node->list.elements = elements ? elements : new std::vector<ASTNode*>();
+    node->list.count = node->list.elements->size();
     node->type = new SA::Type(LIST, NULL); // Base list type
     if (node->type) node->type->size = 0;
     node->loc = loc;

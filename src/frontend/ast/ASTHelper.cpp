@@ -32,9 +32,12 @@ void ast_free(ASTNode *n) {
             ast_free(n->assign.rhs);
             break;
 
-        case AST_SEQ:
-            ast_free(n->seq.a);
-            ast_free(n->seq.b);
+        case AST_BLOCK:
+            if (n->blockStmts) {
+                for (ASTNode *stmt : *n->blockStmts)
+                    ast_free(stmt);
+                delete n->blockStmts;
+            }
             break;
 
         case AST_IF:
@@ -71,7 +74,11 @@ void ast_free(ASTNode *n) {
             free(n->call.name);
             free(n->call.resolvedName);
             free(n->call.staticOwner);
-            ast_free(n->call.args);
+            if (n->call.args) {
+                for (ASTNode *arg : *n->call.args)
+                    ast_free(arg);
+                delete n->call.args;
+            }
             ast_free(n->call.receiver);
             break;
 
@@ -86,20 +93,38 @@ void ast_free(ASTNode *n) {
 
         case AST_CLASS:
             free(n->classDecl.name);
-            ast_free(n->classDecl.fields);
-            ast_free(n->classDecl.methods);
-            ast_free(n->classDecl.staticFields);
+            if (n->classDecl.fields) {
+                for (ASTNode *f : *n->classDecl.fields) ast_free(f);
+                delete n->classDecl.fields;
+            }
+            if (n->classDecl.methods) {
+                for (ASTNode *m : *n->classDecl.methods) ast_free(m);
+                delete n->classDecl.methods;
+            }
+            if (n->classDecl.staticFields) {
+                for (ASTNode *sf : *n->classDecl.staticFields) ast_free(sf);
+                delete n->classDecl.staticFields;
+            }
             break;
 
         case AST_CLASS_INIT:
             free(n->classInit.name);
-            ast_free(n->classInit.fields);
+            if (n->classInit.fields) {
+                for (ASTNode *f : *n->classInit.fields) ast_free(f);
+                delete n->classInit.fields;
+            }
             break;
 
         case AST_NEW:
             free(n->newExpr.className);
-            ast_free(n->newExpr.args);
-            ast_free(n->newExpr.fields);
+            if (n->newExpr.args) {
+                for (ASTNode *a : *n->newExpr.args) ast_free(a);
+                delete n->newExpr.args;
+            }
+            if (n->newExpr.fields) {
+                for (ASTNode *f : *n->newExpr.fields) ast_free(f);
+                delete n->newExpr.fields;
+            }
             ast_free(n->newExpr.arraySize);
             break;
 
@@ -128,6 +153,18 @@ void ast_free(ASTNode *n) {
     free(n);
 }
 
+ASTNode *cloneComparisonOperand(const ASTNode *source);
+
+std::vector<ASTNode *> *cloneNodeList(const std::vector<ASTNode *> *source) {
+    if (!source)
+        return nullptr;
+    auto *copy = new std::vector<ASTNode *>();
+    copy->reserve(source->size());
+    for (ASTNode *item : *source)
+        copy->push_back(cloneComparisonOperand(item));
+    return copy;
+}
+
 ASTNode *cloneComparisonOperand(const ASTNode *source) {
     if (!source)
         return nullptr;
@@ -154,9 +191,8 @@ ASTNode *cloneComparisonOperand(const ASTNode *source) {
     case AST_UNOP:
         copy->unop.operand = cloneComparisonOperand(source->unop.operand);
         break;
-    case AST_SEQ:
-        copy->seq.a = cloneComparisonOperand(source->seq.a);
-        copy->seq.b = cloneComparisonOperand(source->seq.b);
+    case AST_BLOCK:
+        copy->blockStmts = cloneNodeList(source->blockStmts);
         break;
     case AST_MEMBER:
         copy->member.target = cloneComparisonOperand(source->member.target);
@@ -188,25 +224,25 @@ ASTNode *cloneComparisonOperand(const ASTNode *source) {
         copy->call.staticOwner = source->call.staticOwner
                                      ? strdup(source->call.staticOwner)
                                      : nullptr;
-        copy->call.args = cloneComparisonOperand(source->call.args);
+        copy->call.args = cloneNodeList(source->call.args);
         copy->call.receiver = cloneComparisonOperand(source->call.receiver);
         break;
     case AST_NEW:
         copy->newExpr.className = source->newExpr.className
                                       ? strdup(source->newExpr.className)
                                       : nullptr;
-        copy->newExpr.args = cloneComparisonOperand(source->newExpr.args);
-        copy->newExpr.fields = cloneComparisonOperand(source->newExpr.fields);
+        copy->newExpr.args = cloneNodeList(source->newExpr.args);
+        copy->newExpr.fields = cloneNodeList(source->newExpr.fields);
         copy->newExpr.arraySize = cloneComparisonOperand(source->newExpr.arraySize);
         break;
     case AST_CLASS_INIT:
         copy->classInit.name = source->classInit.name
                                    ? strdup(source->classInit.name)
                                    : nullptr;
-        copy->classInit.fields = cloneComparisonOperand(source->classInit.fields);
+        copy->classInit.fields = cloneNodeList(source->classInit.fields);
         break;
     case AST_LIST:
-        copy->list.elements = cloneComparisonOperand(source->list.elements);
+        copy->list.elements = cloneNodeList(source->list.elements);
         break;
     case AST_TERNARY:
         copy->ternary.cond = cloneComparisonOperand(source->ternary.cond);

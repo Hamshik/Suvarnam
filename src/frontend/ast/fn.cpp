@@ -19,7 +19,7 @@ ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *re
     return node;
 }
 
-ASTNode* newFnCall(const char *name, ASTNode *args, SA::Location loc){
+ASTNode* newFnCall(const char *name, std::vector<ASTNode*> *args, SA::Location loc){
     ASTNode *node = new ASTNode;
     node->kind = AST_CALL;
     node->call.name = strdup(name);
@@ -32,7 +32,7 @@ ASTNode* newFnCall(const char *name, ASTNode *args, SA::Location loc){
     return node;
 }
 
-ASTNode *newMethodCall(ASTNode *receiver, const char *name, ASTNode *args,
+ASTNode *newMethodCall(ASTNode *receiver, const char *name, std::vector<ASTNode*> *args,
                        SA::Location loc) {
     ASTNode *node = newFnCall(name, args, loc);
     node->call.receiver = receiver;
@@ -40,7 +40,7 @@ ASTNode *newMethodCall(ASTNode *receiver, const char *name, ASTNode *args,
 }
 
 ASTNode *newStaticMethodCall(const char *className, const char *name,
-                             ASTNode *args, SA::Location loc) {
+                             std::vector<ASTNode*> *args, SA::Location loc) {
     ASTNode *node = newFnCall(name, args, loc);
     node->call.staticOwner = strdup(className);
     return node;

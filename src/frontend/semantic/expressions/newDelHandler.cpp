@@ -144,7 +144,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
   const std::string constructorName = className + "::init";
   FnSymbol *constructor = ctx->sym.fnFind(constructorName.c_str());
   if (!constructor) {
-    if (n->newExpr.args) {
+    if (n->newExpr.args && !n->newExpr.args->empty()) {
       panic(n->loc, SEM_CALL_UNDEF_FN, "init");
       return nullptr;
     }

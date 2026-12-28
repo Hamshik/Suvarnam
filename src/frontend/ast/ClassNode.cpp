@@ -41,14 +41,18 @@ ASTNode *newStaticMember(const char *className, const char *name,
     return node;
 }
 
-void partitionClassMembers(ASTNode *member, struct ClassMemberLists &lists,
+void partitionClassMembers(std::vector<ASTNode*> *members,
+                           struct ClassMemberLists &lists,
                            const char *className);
 
-ASTNode *newClass(const char *name, ASTNode *members, SA::Location loc) {
+ASTNode *newClass(const char *name, std::vector<ASTNode*> *members, SA::Location loc) {
     ASTNode* node = new ASTNode;
     node->kind = AST_CLASS;
     node->classDecl.name = strdup(name);
     ClassMemberLists lists;
+    lists.fields = new std::vector<ASTNode*>();
+    lists.methods = new std::vector<ASTNode*>();
+    lists.staticFields = new std::vector<ASTNode*>();
     partitionClassMembers(members, lists, name);
     node->classDecl.fields = lists.fields;
     node->classDecl.methods = lists.methods;
@@ -58,17 +62,17 @@ ASTNode *newClass(const char *name, ASTNode *members, SA::Location loc) {
     return node;
 }
 
-ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc) {
+ASTNode* newClassInit(const char* name, std::vector<ASTNode*>* fields, SA::Location loc) {
     ASTNode* node = new ASTNode;
     node->kind = AST_CLASS_INIT;
     node->classInit.name = strdup(name);
-    node->classInit.fields = fields;
+    node->classInit.fields = fields ? fields : new std::vector<ASTNode*>();
     node->type = new SA::Type(new std::string(name), nullptr);
     node->loc = loc;
     return node;
 }
 
-ASTNode *newNewExpr(const char *className, ASTNode *args, bool isMutable,
+ASTNode *newNewExpr(const char *className, std::vector<ASTNode*> *args, bool isMutable,
                     SA::Location loc) {
     ASTNode *node = new ASTNode;
     node->kind = AST_NEW;
@@ -92,7 +96,7 @@ ASTNode *newNewPointerArrayExpr(const char *className, ASTNode *arraySize,
     return node;
 }
 
-ASTNode *newNewArrayExpr(const char *className, ASTNode *args, bool isMutable,
+ASTNode *newNewArrayExpr(const char *className, std::vector<ASTNode*> *args, bool isMutable,
                          ASTNode *arraySize, SA::Location loc) {
     ASTNode *node = newNewExpr(className, args, isMutable, loc);
     node->newExpr.isArray = true;
@@ -100,10 +104,10 @@ ASTNode *newNewArrayExpr(const char *className, ASTNode *args, bool isMutable,
     return node;
 }
 
-ASTNode *newNewAggregate(const char *className, ASTNode *fields,
+ASTNode *newNewAggregate(const char *className, std::vector<ASTNode*> *fields,
                          bool isMutable, SA::Location loc) {
     ASTNode *node = newNewExpr(className, nullptr, isMutable, loc);
-    node->newExpr.fields = fields;
+    node->newExpr.fields = fields ? fields : new std::vector<ASTNode*>();
     node->newExpr.isAggregate = true;
     return node;
 }

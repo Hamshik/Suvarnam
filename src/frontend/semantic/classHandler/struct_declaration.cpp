@@ -12,41 +12,20 @@
 #include <unordered_set>
 #include <vector>
 
-namespace {
-
-std::vector<ASTNode *> &collectStructInitEntries(ASTNode *fields) {
-  auto entries = new std::vector<ASTNode *>();
-  for (ASTNode *entry = fields; entry;) {
-    if (entry->kind == AST_SEQ) {
-      entries->push_back(entry->seq.a);
-      entry = entry->seq.b;
-    } else {
-      entries->push_back(entry);
-      break;
-    }
-  }
-  return *entries;
-}
-
-} // namespace
-
 void Semantic::validateStructLayouts(ASTNode *root) {
   enum class VisitState { VISITING, DONE };
   std::unordered_map<std::string, VisitState> states;
   std::vector<std::string> path;
 
-  std::function<ASTNode *(ASTNode *, const std::string &)> findFieldNode =
-      [&](ASTNode *node, const std::string &fieldName) -> ASTNode * {
-    if (!node)
+  auto findFieldNode = [&](const std::vector<ASTNode *> *fields,
+                           const std::string &fieldName) -> ASTNode * {
+    if (!fields)
       return nullptr;
-    if (node->kind == AST_SEQ) {
-      if (ASTNode *found = findFieldNode(node->seq.a, fieldName))
-        return found;
-      return findFieldNode(node->seq.b, fieldName);
+    for (ASTNode *node : *fields) {
+      if (node && node->kind == AST_FIELD && node->field.name &&
+          *node->field.name == fieldName)
+        return node;
     }
-    if (node->kind == AST_FIELD && node->field.name &&
-        *node->field.name == fieldName)
-      return node;
     return nullptr;
   };
 
@@ -110,9 +89,11 @@ void Semantic::validateStructLayouts(ASTNode *root) {
   std::function<void(ASTNode *)> visitDeclarations = [&](ASTNode *node) {
     if (!node)
       return;
-    if (node->kind == AST_SEQ) {
-      visitDeclarations(node->seq.a);
-      visitDeclarations(node->seq.b);
+    if (node->kind == AST_BLOCK) {
+      if (node->blockStmts) {
+        for (ASTNode *stmt : *node->blockStmts)
+          visitDeclarations(stmt);
+      }
     } else if (node->kind == AST_CLASS && node->classDecl.name) {
       const std::string name = node->classDecl.name;
       if (states.find(name) == states.end())
@@ -140,51 +121,49 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   if (!n->type)
     n->type = new SA::Type(new std::string(structName), nullptr);
 
-  std::function<void(ASTNode *)> checkFieldDefaults = [&](ASTNode *fieldNode) {
-    if (!fieldNode)
+  auto checkFieldDefaults = [&](const std::vector<ASTNode *> *fields) {
+    if (!fields)
       return;
-    if (fieldNode->kind == AST_SEQ) {
-      checkFieldDefaults(fieldNode->seq.a);
-      checkFieldDefaults(fieldNode->seq.b);
-      return;
-    }
-    if (fieldNode->kind != AST_FIELD || !fieldNode->field.defaultField)
-      return;
-    if (!fieldNode->type) {
-      SA::Type *inferredType = checkExpr(fieldNode->field.defaultField);
-      fieldNode->type = (!inferredType || inferredType->isPoisonTy())
-                            ? SA::Type::poison()
-                            : inferredType;
-      if (fieldNode->field.name) {
-        const Fields *symFieldConst =
-            fieldNode->field.isStatic
-                ? ctx->sym.staticField(structName, *fieldNode->field.name)
-                : ctx->sym.structField(structName, *fieldNode->field.name);
-        if (Fields *symField = const_cast<Fields *>(symFieldConst))
-          symField->type = fieldNode->type;
+    for (ASTNode *fieldNode : *fields) {
+      if (!fieldNode || fieldNode->kind != AST_FIELD ||
+          !fieldNode->field.defaultField)
+        continue;
+      if (!fieldNode->type) {
+        SA::Type *inferredType = checkExpr(fieldNode->field.defaultField);
+        fieldNode->type = (!inferredType || inferredType->isPoisonTy())
+                              ? SA::Type::poison()
+                              : inferredType;
+        if (fieldNode->field.name) {
+          const Fields *symFieldConst =
+              fieldNode->field.isStatic
+                  ? ctx->sym.staticField(structName, *fieldNode->field.name)
+                  : ctx->sym.structField(structName, *fieldNode->field.name);
+          if (Fields *symField = const_cast<Fields *>(symFieldConst))
+            symField->type = fieldNode->type;
+        }
+        continue;
       }
-      return;
+
+      if (fieldNode->type->kind == SA::PRIMITIVE &&
+          isNumeric(fieldNode->type->base))
+        forceNumericType(fieldNode->field.defaultField, fieldNode->type->base);
+
+      SA::Type *expectedType = fieldNode->type;
+      SA::Type *actualType =
+          checkExpr(fieldNode->field.defaultField, expectedType);
+      if (!actualType || actualType->isPoisonTy())
+        return;
+
+      const bool numericCompatible = fieldNode->type->kind == SA::PRIMITIVE &&
+                                     actualType->kind == SA::PRIMITIVE &&
+                                     isNumeric(fieldNode->type->base) &&
+                                     isNumeric(actualType->base);
+      if (!typesAreEqual(fieldNode->type, actualType) && !numericCompatible)
+        panic(fieldNode->field.defaultField->loc, SEM_OTHER_ERROR,
+              logfMsg("default value type does not match class field '%s'",
+                      fieldNode->field.name ? fieldNode->field.name->c_str()
+                                            : "<unnamed>"));
     }
-
-    if (fieldNode->type->kind == SA::PRIMITIVE &&
-        isNumeric(fieldNode->type->base))
-      forceNumericType(fieldNode->field.defaultField, fieldNode->type->base);
-
-    SA::Type *expectedType = fieldNode->type;
-    SA::Type *actualType =
-        checkExpr(fieldNode->field.defaultField, expectedType);
-    if (!actualType || actualType->isPoisonTy())
-      return;
-
-    const bool numericCompatible = fieldNode->type->kind == SA::PRIMITIVE &&
-                                   actualType->kind == SA::PRIMITIVE &&
-                                   isNumeric(fieldNode->type->base) &&
-                                   isNumeric(actualType->base);
-    if (!typesAreEqual(fieldNode->type, actualType) && !numericCompatible)
-      panic(fieldNode->field.defaultField->loc, SEM_OTHER_ERROR,
-            logfMsg("default value type does not match class field '%s'",
-                    fieldNode->field.name ? fieldNode->field.name->c_str()
-                                          : "<unnamed>"));
   };
   checkFieldDefaults(n->classDecl.fields);
   checkFieldDefaults(n->classDecl.staticFields);
@@ -309,8 +288,9 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
     return nullptr;
   }
 
-  const std::vector<ASTNode *> entries =
-      collectStructInitEntries(n->classInit.fields);
+  const std::vector<ASTNode *> emptyEntries;
+  const std::vector<ASTNode *> &entries =
+      n->classInit.fields ? *n->classInit.fields : emptyEntries;
   const bool named =
       !entries.empty() && entries.front() && entries.front()->kind == AST_FIELD;
   std::unordered_set<std::string> initialized;

@@ -170,13 +170,13 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
     }
   }
 
-  // 2. Flatten Body: Transform recursive AST_SEQ into a linear vector
+  // 2. Lower Body into linear vector
   const std::string savedSelfClass = currSelfClass;
   currSelfClass = node->fn_def.owner && !node->fn_def.isStatic
                       ? node->fn_def.owner
                       : "";
   if (node->fn_def.body) {
-    flattenSeq(node->fn_def.body, fn_node->fn.body);
+    lowerStatements(node->fn_def.body, fn_node->fn.body);
   }
   currSelfClass = savedSelfClass;
 

@@ -6,10 +6,11 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <vector>
 struct ClassMemberLists {
-    ASTNode *fields = nullptr;
-    ASTNode *methods = nullptr;
-    ASTNode *staticFields = nullptr;
+    std::vector<ASTNode*> *fields = nullptr;
+    std::vector<ASTNode*> *methods = nullptr;
+    std::vector<ASTNode*> *staticFields = nullptr;
     AccessLevel fieldAccess = ACCESS_PRIVATE;
     AccessLevel methodAccess = ACCESS_PUBLIC;
 };
@@ -25,32 +26,32 @@ ASTNode *newUnop(ASTNode *, SA::Location, OP_kind_t);
 ASTNode *newAssign(ASTNode *, ASTNode *, SA::Type *, bool, SA::Location, OP_kind_t);
 ASTNode *newIf(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newFor(const char *, ASTNode *, ASTNode *, SA::Location, bool);
-ASTNode *newSeq(ASTNode *, ASTNode *);
+ASTNode *newBlock(std::vector<ASTNode*> *, SA::Location = {});
 ASTNode *newWhile(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newBool(bool, SA::Location);
 ASTNode *newNull(SA::Location);
 ASTNode *newTernary(ASTNode *, ASTNode *, ASTNode *, SA::Location);
 ASTNode *newFn(const char *, SA::Param *, int, SA::Type *, ASTNode *, SA::Location);
-ASTNode *newFnCall(const char *, ASTNode *, SA::Location);
-ASTNode *newMethodCall(ASTNode *, const char *, ASTNode *, SA::Location);
-ASTNode *newStaticMethodCall(const char *, const char *, ASTNode *, SA::Location);
+ASTNode *newFnCall(const char *, std::vector<ASTNode*> *, SA::Location);
+ASTNode *newMethodCall(ASTNode *, const char *, std::vector<ASTNode*> *, SA::Location);
+ASTNode *newStaticMethodCall(const char *, const char *, std::vector<ASTNode*> *, SA::Location);
 ASTNode *newRet(ASTNode *, SA::Location);
 ASTNode *newImport(const char *, SA::Location);
-ASTNode *newList(ASTNode *, SA::Location);
+ASTNode *newList(std::vector<ASTNode*> *, SA::Location);
 ASTNode *newIdx(ASTNode *, SA::idxExpr *, bool, SA::Location);
 ASTNode *newRange(ASTNode *, ASTNode *, ASTNode *, bool);
 ASTNode *newBreak(SA::Location);
 ASTNode *newCont(SA::Location);
 ASTNode* newField(SA::Type *type, ASTNode* defaultField, const std::string& name, SA::Location loc);
-ASTNode* newClass(const char* name, ASTNode* members, SA::Location loc);
-ASTNode* newClassInit(const char* name, ASTNode* fields, SA::Location loc);
-ASTNode* newNewExpr(const char* className, ASTNode* args, bool isMutable,
+ASTNode* newClass(const char* name, std::vector<ASTNode*>* members, SA::Location loc);
+ASTNode* newClassInit(const char* name, std::vector<ASTNode*>* fields, SA::Location loc);
+ASTNode* newNewExpr(const char* className, std::vector<ASTNode*>* args, bool isMutable,
                     SA::Location loc);
-ASTNode* newNewArrayExpr(const char* className, ASTNode* args, bool isMutable,
+ASTNode* newNewArrayExpr(const char* className, std::vector<ASTNode*>* args, bool isMutable,
                          ASTNode *arraySize, SA::Location loc);
 ASTNode* newNewPointerArrayExpr(const char *className, ASTNode *arraySize,
                                 SA::Location loc);
-ASTNode *newNewAggregate(const char *className, ASTNode *fields,
+ASTNode *newNewAggregate(const char *className, std::vector<ASTNode*> *fields,
                          bool isMutable, SA::Location loc);
 ASTNode *newDelete(ASTNode *operand, bool isArray, bool isPointerArray,
                    SA::Location loc);
@@ -60,9 +61,9 @@ ASTNode* newAccessLabel(AccessLevel access, SA::Location loc);
 void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
                     bool hasExplicitAccess);
 void markClassMethod(ASTNode *fn, const char *className);
-ASTNode* newEnum(ASTNode* name, ASTNode* enumArgs, SA::Location loc, bool isClass = false, ASTNode* classNode = nullptr);
+ASTNode* newEnum(ASTNode* name, std::vector<ASTNode*>* enumArgs, SA::Location loc, bool isClass = false, std::vector<ASTNode*>* classMembers = nullptr);
 ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc);
-ASTNode* newEnumClassIdent(ASTNode* name, ASTNode* args, SA::Location loc);
+ASTNode* newEnumClassIdent(ASTNode* name, std::vector<ASTNode*>* args, SA::Location loc);
 
 void ast_free(ASTNode *n);
 ASTNode *ast_alloc(void);

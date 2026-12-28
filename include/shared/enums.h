@@ -9,7 +9,6 @@ enum ASTKind {
     AST_VAR,
     AST_BOOL,
     AST_ASSIGN,
-    AST_SEQ,
     AST_NULL,
     AST_IF,
     AST_FOR,
