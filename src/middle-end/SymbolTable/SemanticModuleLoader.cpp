@@ -88,10 +88,10 @@ ASTMod *SemanticSymTable::loadMod(char *requested_path,
   }
 
   FILE *previous_source = file ? file->source : nullptr;
-  const std::string& previous_filename = file ? file->filename : "";
+  std::string* previous_filename = file ? file->filename : nullptr;
   if (file) {
     file->source = source;
-    file->filename = raw->path;
+    file->filename = new std::string(raw->path);
   }
 
   Importer* parser = new Importer(source, importer->getCtx());

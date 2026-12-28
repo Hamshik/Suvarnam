@@ -20,13 +20,6 @@ constexpr std::string_view errMsgEng(errc_t code) {
     case LEX_INVALID_ESCAPE: return "invalid escape sequence";
     case LEX_UNCLOSED_COMMENT: return "unterminated block comment";
     case PARSE_SYNTAX: return "syntax error";
-    case PARSE_MISSING_SEMI: return "missing semicolon after statement";
-    case PARSE_UNCLOSED_PAREN: return "missing closing parenthesis";
-    case PARSE_UNCLOSED_BRACE: return "missing closing brace";
-    case PARSE_UNCLOSED_BRACKET: return "missing closing bracket";
-    case PARSE_INVALID_IMPORT: return "invalid import statement";
-    case PARSE_IMPORT_NOT_TOP: return "import statement must be at the top level";
-    case PARSE_INVALID_ARRAY_SIZE: return "invalid array size or number is too large";
 
     case SEM_VAR_UNDECL: return "variable not declared";
     case SEM_NUMOP_NEEDS_NUM: return "numeric operator needs numeric operands";

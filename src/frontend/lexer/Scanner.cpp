@@ -64,7 +64,7 @@ void Scanner::beginToken() {
   loc->lastLn = loc->firstLn;
   loc->lastCol = loc->firstCol;
   loc->lastPos = loc->firstPos;
-  loc->filename = file ? file->filename : "";
+  loc->filename = file ? file->filename : nullptr;
 }
 
 void Scanner::finishTokenText() {

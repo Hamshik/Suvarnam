@@ -49,11 +49,11 @@ std::string makeBold(std::string_view color) {
 }
 
 std::string_view sourcePath(const SA::Location &loc) {
-  if (!loc.filename.empty())
-    return loc.filename;
-  if (file && !file->filename.empty())
-    return file->filename;
-  return {};
+  if (loc.filename && !loc.filename->empty())
+    return *loc.filename;
+  if (file && !file->filename->empty())
+    return *file->filename;
+  return "";
 }
 
 std::optional<std::string> readFile(std::string_view path) {

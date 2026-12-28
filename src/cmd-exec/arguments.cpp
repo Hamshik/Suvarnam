@@ -152,18 +152,18 @@ bool parseArguments(int argc, char **argv, Options *options) {
 
 bool setupInputFile(const Options *options, File *file) {
   if (options->inputFilename.empty()) {
-    file->filename = (char *)"<stdin>";
+    file->filename = new std::string("<stdin>");
     file->source = stdin;
     return true;
   }
 
-  char *resolvedPath = nullptr;
+  char* resolvedPath = nullptr;
   FILE *input = openFile(options->inputFilename.c_str(), &resolvedPath);
   if (!input)
     return false;
 
-  file->filename = resolvedPath ? resolvedPath
-                                : (char *)options->inputFilename.c_str();
+  file->filename = resolvedPath ? new std::string(resolvedPath)
+                                : (std::string*)&options->inputFilename;
   file->source = input;
   return true;
 }

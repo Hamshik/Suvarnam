@@ -32,7 +32,7 @@ struct LexRecord {
 class Scanner : public yyFlexLexer {
   Parser::semantic_type *val = nullptr;
   Parser::location_type *loc = nullptr;
-  SA::Location cursor{0, 0, 0, 0, 0, 0, ""};
+  SA::Location cursor{0, 0, 0, 0, 0, 0, nullptr};
   std::vector<SA::Location> openDelimPos;
   bool lexErrPending = false;
 

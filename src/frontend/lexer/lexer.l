@@ -197,8 +197,9 @@
 
 <<EOF>>             {
     if (!openDelimPos.empty()) {
-        panic(*loc, PARSE_UNCLOSED_BRACE);
+        panic(popOpenDelimPos(), PARSE_SYNTAX, "unexpected 'EOF', expected '}' instead");
         lexMarkErr();
+        return Tokens::RBRACE;
     }
     return 0;
 }
