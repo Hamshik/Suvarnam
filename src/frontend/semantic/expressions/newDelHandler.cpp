@@ -84,14 +84,14 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
     if (destructor) {
       if (!destructor->node_ptr ||
           destructor->node_ptr->kind != AST_FN ||
-          destructor->node_ptr->as<ASTFnDef>().isStatic) {
+          destructor->node_ptr->as<ASTFnDef>().otherInfo->isStatic) {
         panic(n->loc, SEM_OTHER_ERROR,
               "A class destructor must be an instance method");
         return nullptr;
       }
 
       const ASTNode *method = destructor->node_ptr;
-      if (method->as<ASTFnDef>().access != ACCESS_PUBLIC && currClass != className) {
+      if (method->as<ASTFnDef>().otherInfo->access != ACCESS_PUBLIC && currClass != className) {
         panic(n->loc, SEM_OTHER_ERROR,
               "Class destructor is not accessible here");
         return nullptr;
@@ -155,13 +155,13 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
       return nullptr;
     }
   } else {
-    if (!constructor->node_ptr || constructor->node_ptr->as<ASTFnDef>().isStatic) {
+    if (!constructor->node_ptr || constructor->node_ptr->as<ASTFnDef>().otherInfo->isStatic) {
       panic(n->loc, SEM_OTHER_ERROR,
             "A class constructor must be an instance method");
       return nullptr;
     }
     const auto &method = constructor->node_ptr->as<ASTFnDef>();
-    if (method.access != ACCESS_PUBLIC && currClass != className) {
+    if (method.otherInfo->access != ACCESS_PUBLIC && currClass != className) {
       panic(n->loc, SEM_OTHER_ERROR, "Constructor is not accessible here");
       return nullptr;
     }

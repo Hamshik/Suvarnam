@@ -148,8 +148,8 @@ HIRNode *HIRGenerator::createBlock(std::vector<HIRNode *> *statements) {
 HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   const auto &fn_def = node->as<ASTFnDef>();
   const std::string &loweredName =
-      !fn_def.symbolName.empty() ? fn_def.symbolName : fn_def.name;
-  if (fn_def.owner.empty() && fn_def.name == "main" &&
+      !fn_def.otherInfo->symbolName.empty() ? fn_def.otherInfo->symbolName : fn_def.name;
+  if (fn_def.otherInfo->owner.empty() && fn_def.name == "main" &&
       (!node->type || !ctx->semantic.isNumeric(node->type->base))) {
     panic(node->loc, SEM_RETURN_TYPE_MISMATCH,
           "main requires return stmt or mumeric return datatype");
@@ -159,27 +159,24 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   auto &fn = fn_node->as<HIRFn>();
 
   // Allocate the vectors now that they are pointers
-  fn.params = new std::vector<SA::Param*>();
+  fn.params = new std::vector<SA::Param>();
   fn.body = new std::vector<HIRNode*>();
 
   fn.name = loweredName;
-  fn.isInternal = fn_def.isStatic && fn_def.owner.empty();
+  fn.isInternal = fn_def.otherInfo->isStatic && fn_def.otherInfo->owner.empty();
   fn_node->type = node->type ? node->type : 
       new SA::Type(VOID, nullptr); // Function return type
-  fn.paramCount = fn_def.paramCount;
   fn_node->loc = node->loc;
 
   currParams.clear();
 
   // 1. Flatten Parameters: Convert frontend array to mid-end vector
-  for (int i = 0; i < fn_def.paramCount; i++) {
-    SA::Param* p = new SA::Param();
-    p->name = strdup(fn_def.params[i].name);
-    p->type = fn_def.params[i].type;
-    p->is_variadic = fn_def.params[i].is_variadic;
-    currParams.insert(p->name);
-    if (p->is_variadic && p->type && p->type->base == LIST) {
-      p->type->size = 0;
+  for (const SA::Param &sourceParam : *fn_def.params) {
+    SA::Param p = sourceParam;
+    p.name = strdup(sourceParam.name);
+    currParams.insert(p.name);
+    if (p.is_variadic && p.type && p.type->base == LIST) {
+      p.type->size = 0;
       fn.params->push_back(p);
     } else {
       fn.params->push_back(p);
@@ -188,8 +185,8 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
 
   // 2. Lower Body into linear vector
   const std::string savedSelfClass = currSelfClass;
-  currSelfClass = !fn_def.owner.empty() && !fn_def.isStatic
-                      ? fn_def.owner
+  currSelfClass = !fn_def.otherInfo->owner.empty() && !fn_def.otherInfo->isStatic
+                      ? fn_def.otherInfo->owner
                       : "";
   if (fn_def.body) {
     lowerStatements(fn_def.body, fn.body);

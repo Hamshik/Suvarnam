@@ -32,8 +32,8 @@ bool isVariadicBuiltin(const char *name) {
 
 bool hasImplicitReceiver(FnSymbol *fnSymbol) {
   return fnSymbol && fnSymbol->node_ptr &&
-         !fnSymbol->node_ptr->as<ASTFnDef>().owner.empty() &&
-         !fnSymbol->node_ptr->as<ASTFnDef>().isStatic;
+         !fnSymbol->node_ptr->as<ASTFnDef>().otherInfo->owner.empty() &&
+         !fnSymbol->node_ptr->as<ASTFnDef>().otherInfo->isStatic;
 }
 
 size_t countFixedBuiltinParams(const char *name) {
@@ -224,7 +224,7 @@ HIRNode *makeCallNode(ASTNode *node) {
   HIRNode *callNode = new HIRNode(ASTKind::AST_CALL);
   auto &call = callNode->as<HIRCall>();
   const auto &srcCall = node->as<ASTCall>();
-  call.targetFb = !srcCall.resolvedName.empty() ? srcCall.resolvedName
+  call.targetFb = !srcCall.otherInfo->resolvedName.empty() ? srcCall.otherInfo->resolvedName
                                                 : srcCall.name;
   call.args = new std::vector<HIRNode *>();
   return callNode;
@@ -253,14 +253,14 @@ void appendCallVarargs(HIRGenerator &generator, const VarargCallState &state) {
 HIRNode *HIRGenerator::emitCall(ASTNode *node) {
   const auto &srcCall = node->as<ASTCall>();
   HIRNode *callNode = makeCallNode(node);
-  const std::string &targetName = !srcCall.resolvedName.empty()
-                                      ? srcCall.resolvedName
+  const std::string &targetName = !srcCall.otherInfo->resolvedName.empty()
+                                      ? srcCall.otherInfo->resolvedName
                                       : srcCall.name;
   FnSymbol *fnSymbol = ctx->sym.fnFind(targetName.c_str());
   VarargCallState state =
       makeVarargState(callNode, targetName.c_str(), fnSymbol);
-  if (srcCall.receiver && hasImplicitReceiver(fnSymbol)) {
-    HIRNode *receiver = generate(srcCall.receiver);
+  if (srcCall.otherInfo->receiver && hasImplicitReceiver(fnSymbol)) {
+    HIRNode *receiver = generate(srcCall.otherInfo->receiver);
     if (receiver &&
         !(receiver->type && receiver->type->kind == SA::PRIMITIVE &&
           receiver->type->base == PTR)) {
@@ -269,7 +269,7 @@ HIRNode *HIRGenerator::emitCall(ASTNode *node) {
       addrBin.op = OP_ADDR;
       addrBin.left = receiver;
       address->type = new SA::Type(PTR, receiver->type);
-      address->loc = srcCall.receiver->loc;
+      address->loc = srcCall.otherInfo->receiver->loc;
       receiver = address;
     }
     if (receiver)

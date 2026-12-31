@@ -145,7 +145,7 @@ bool Semantic::checkEnumClassConstructor(const std::string &enumName,
   if (!constructor)
     return true;
   if (!constructor->node_ptr || constructor->node_ptr->kind != AST_FN ||
-      constructor->node_ptr->as<ASTFnDef>().isStatic) {
+      constructor->node_ptr->as<ASTFnDef>().otherInfo->isStatic) {
     panic(constructor->node_ptr ? constructor->node_ptr->loc
                                 : SA::Location{},
           SEM_OTHER_ERROR,

@@ -330,9 +330,8 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
     sharedGlobalInit = new HIRNode(ASTKind::AST_FN);
     auto &initFn = sharedGlobalInit->as<HIRFn>();
     initFn.name = "globalInit";
-    initFn.params = new std::vector<SA::Param *>();
+    initFn.params = new std::vector<SA::Param>();
     initFn.body = new std::vector<HIRNode *>();
-    initFn.paramCount = 0;
     initFn.isInternal = true;
     sharedGlobalInit->type = new SA::Type(VOID, nullptr);
     if (node)

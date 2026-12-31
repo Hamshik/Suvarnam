@@ -63,25 +63,31 @@ struct ASTFor {
   bool isVarMut = false;
 };
 
-struct ASTFnDef {
-  std::string name;
+struct ColdFNdef {
   std::string owner;
   std::string symbolName;
   std::string declaredClassName;
-  SA::Param *params = nullptr;
-  int paramCount = 0;
-  ASTNode *body = nullptr;
-  bool isStatic = false;
-  bool hasExplicitAccess = false;
+  bool isStatic, hasExplicitAccess = false;
   AccessLevel access = ACCESS_PUBLIC;
+};
+
+struct ASTFnDef {
+  std::string name;
+  std::vector<SA::Param> *params = nullptr;
+  ASTNode *body = nullptr;
+  ColdFNdef* otherInfo = new ColdFNdef;
+};
+
+struct ColdCall {
+  std::string resolvedName;
+  std::string staticOwner;
+  ASTNode *receiver = nullptr;
 };
 
 struct ASTCall {
   std::string name;
-  std::string resolvedName;
-  std::string staticOwner;
   std::vector<ASTNode *> *args = nullptr;
-  ASTNode *receiver = nullptr;
+  ColdCall* otherInfo = new ColdCall;
 };
 
 struct ASTRet {

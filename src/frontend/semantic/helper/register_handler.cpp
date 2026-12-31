@@ -55,7 +55,7 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
   // Capture every function signature early
   if (n->kind == AST_FN) {
     const auto &fn_def = n->as<ASTFnDef>();
-    const char *fn_name = !fn_def.symbolName.empty() ? fn_def.symbolName.c_str()
+    const char *fn_name = !fn_def.otherInfo->symbolName.empty() ? fn_def.otherInfo->symbolName.c_str()
                                                      : fn_def.name.c_str();
 
     // Ensure the function isn't duplicated
@@ -64,10 +64,11 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     }
 
     bool is_illegal = false;
-    for (int i = 0; i < fn_def.paramCount; ++i) {
-      if (fn_def.params[i].is_variadic) {
-        bool paramTyAreEq = i+1 < fn_def.paramCount &&
-            typesAreEqual(fn_def.params[i].type->inner, fn_def.params[i+1].type->inner);
+    for (size_t i = 0; i < fn_def.params->size(); ++i) {
+      const SA::Param &param = fn_def.params->at(i);
+      if (param.is_variadic) {
+        bool paramTyAreEq = i + 1 < fn_def.params->size() &&
+            typesAreEqual(param.type->inner, fn_def.params->at(i + 1).type->inner);
         if(paramTyAreEq)
           panic(n->loc, SEM_OTHER_ERROR, "both datatype of same kind is ambigous for varg param");
         
@@ -81,14 +82,12 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     FnSymbol *f = new FnSymbol;
     f->name = strdup(fn_name);
     f->ret = n->type; // e.g., I32, VOID, PTR
-    f->paramCount = fn_def.paramCount;
+    f->paramCount = fn_def.params->size();
 
     // Transfer parameter types to symbol record
     f->params = (SA::Param *)calloc((size_t)f->paramCount, sizeof(SA::Param));
-    SA::Param *curr_p = fn_def.params;
-    for (int i = 0; i < f->paramCount && curr_p; ++i) {
-      f->params[i] = curr_p[i];
-    }
+    for (int i = 0; i < f->paramCount; ++i)
+      f->params[i] = fn_def.params->at(i);
 
     // Push into the global functional index map
     ctx->sym.fnDeclareAs(n, fn_name);

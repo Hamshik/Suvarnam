@@ -11,15 +11,15 @@ void setFnModifiers(ASTNode *fn, bool isStatic, AccessLevel access,
     if (!fn || fn->kind != AST_FN)
         return;
     auto &fn_def = fn->as<ASTFnDef>();
-    fn_def.isStatic = isStatic;
-    fn_def.access = access;
-    fn_def.hasExplicitAccess = hasExplicitAccess;
+    fn_def.otherInfo->isStatic = isStatic;
+    fn_def.otherInfo->access = access;
+    fn_def.otherInfo->hasExplicitAccess = hasExplicitAccess;
 }
 
 void markClassMethod(ASTNode *fn, const char *className) {
     if (!fn || fn->kind != AST_FN || !className)
         return;
-    fn->as<ASTFnDef>().declaredClassName = className;
+    fn->as<ASTFnDef>().otherInfo->declaredClassName = className;
 }
 
 ASTNode *newAccessLabel(AccessLevel access, SA::Location loc) {

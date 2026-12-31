@@ -79,8 +79,7 @@ struct HIRIndex {
 
 struct HIRFn {
   std::vector<HIRNode *> *body = nullptr;
-  std::vector<SA::Param *> *params = nullptr;
-  size_t paramCount = 0;
+  std::vector<SA::Param> *params = nullptr;
   std::string name;
   bool isInternal = false;
 };

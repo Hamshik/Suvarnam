@@ -30,7 +30,7 @@ ResolvedSig Semantic::getCallSig(const char* name) {
   // 2. Check Builtin Registry
   if (BuiltinFunction* b = BuiltinRegistry::instance().lookup(name)) {
     sig.ret = b->return_type;
-    sig.paramCount = (int)b->param_types.size();
+    sig.paramCount = b->param_types.size();
     sig.exists = true;
     return sig;
   }
@@ -42,28 +42,29 @@ SA::Type* Semantic::fn(ASTNode *n) {
   auto &fn_def = n->as<ASTFnDef>();
   const std::string savedClass = currClass;
   const bool savedStatic = currFnStatic;
-  currClass = fn_def.owner;
-  currFnStatic = fn_def.isStatic;
+  currClass = fn_def.otherInfo->owner;
+  currFnStatic = fn_def.otherInfo->isStatic;
 
   ctx->sym.push();
-  for (int i = 0; i < fn_def.paramCount; i++) {
-    if (!fn_def.params[i].type) fn_def.params[i].type = new SA::Type(UNKNOWN, NULL);
+  for (int i = 0; i < fn_def.params->size(); i++) {
+    SA::Param &param = fn_def.params->at(i);
+    if (!param.type) param.type = new SA::Type(UNKNOWN, NULL);
 
-    SA::Type *parameterType = fn_def.params[i].type;
+    SA::Type *parameterType = param.type;
     // The signature carries Class* for codegen. Within the method body,
     // `self` has the class value type so ordinary field checking applies.
     if (!currClass.empty() && !currFnStatic && i == 0 &&
-        strcmp(fn_def.params[i].name, "self") == 0)
+        strcmp(param.name, "self") == 0)
       parameterType = new SA::Type(new std::string(currClass), nullptr);
     
     const bool isMutableReceiver =
         currClass.empty() || currFnStatic || i != 0 ||
-        strcmp(fn_def.params[i].name, "self") != 0;
-    if (!ctx->sym.declare(fn_def.params[i].name, &n->isglobal,
+        strcmp(param.name, "self") != 0;
+    if (!ctx->sym.declare(param.name, &n->isglobal,
        parameterType, nullptr, isMutableReceiver))
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("duplicate parameter name: %s",
-                     fn_def.params[i].name));
+                     param.name));
   }
 
   DataTypes saved_g_fn_ret = fnRet;

@@ -41,30 +41,26 @@ void partitionClassMembers(std::vector<ASTNode*> *members,
             continue;
 
         auto &fn_def = member->as<ASTFnDef>();
-        if (!fn_def.declaredClassName.empty()) {
-            if (fn_def.declaredClassName != className)
+        if (!fn_def.otherInfo->declaredClassName.empty()) {
+            if (fn_def.otherInfo->declaredClassName != className)
                 panic(member->loc, PARSE_SYNTAX,
                       "Constructor or destructor name must match its class");
-            fn_def.declaredClassName.clear();
+            fn_def.otherInfo->declaredClassName.clear();
         }
 
-        if (!fn_def.hasExplicitAccess)
-            fn_def.access = lists.methodAccess;
-        fn_def.owner = className ? className : "";
-        fn_def.symbolName = fn_def.owner + "::" + fn_def.name;
+        if (!fn_def.otherInfo->hasExplicitAccess)
+            fn_def.otherInfo->access = lists.methodAccess;
+        fn_def.otherInfo->owner = className ? className : "";
+        fn_def.otherInfo->symbolName = fn_def.otherInfo->owner + "::" + fn_def.name;
 
-        if (!fn_def.isStatic) {
-            const int oldCount = fn_def.paramCount;
-            auto *params = (SA::Param *)calloc((size_t)oldCount + 1,
-                                                sizeof(SA::Param));
-            params[0].name = strdup("self");
+        if (!fn_def.otherInfo->isStatic) {
+            if (!fn_def.params)
+                fn_def.params = new std::vector<SA::Param>();
             auto *classType = new SA::Type(new std::string(className), nullptr);
-            params[0].type = new SA::Type(PTR, classType);
-            for (int index = 0; index < oldCount; ++index)
-                params[index + 1] = fn_def.params[index];
-            free(fn_def.params);
-            fn_def.params = params;
-            fn_def.paramCount = oldCount + 1;
+            SA::Param selfParam;
+            selfParam.name = strdup("self");
+            selfParam.type = new SA::Type(PTR, classType);
+            fn_def.params->insert(fn_def.params->begin(), selfParam);
         }
         appendClassMember(lists.methods, member);
     }

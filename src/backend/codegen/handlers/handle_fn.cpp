@@ -36,8 +36,8 @@ Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
 
   FunctionType *type = FunctionType::get(return_type, params, false);
   const bool internal = symbol->node_ptr &&
-                        symbol->node_ptr->as<ASTFnDef>().isStatic &&
-                        symbol->node_ptr->as<ASTFnDef>().owner.empty();
+                        symbol->node_ptr->as<ASTFnDef>().otherInfo->isStatic &&
+                        symbol->node_ptr->as<ASTFnDef>().otherInfo->owner.empty();
   return Function::Create(type,
                           internal ? Function::InternalLinkage
                                    : Function::ExternalLinkage,
@@ -47,10 +47,10 @@ Function *FnHelper::getOrAddSymPrototype(const std::string &name) {
 Function *FnHelper::getOrAddPrototypes(HIRNode *fn_ast) {
   const auto &fnNode = fn_ast->as<HIRFn>();
   std::vector<llvm::Type *> params;
-  for (auto *p : *fnNode.params) {
-    params.push_back(p->is_variadic && p->type && p->type->base == LIST
+  for (const auto &p : *fnNode.params) {
+    params.push_back(p.is_variadic && p.type && p.type->base == LIST
                          ? irGen.sliceType()
-                         : irGen.irType(p->type));
+                         : irGen.irType(p.type));
   }
   llvm::Type *retTy = irGen.irType(fn_ast->type);
   if (retTy->isVoidTy() && fn_ast->type->kind == SA::PRIMITIVE &&
@@ -86,11 +86,11 @@ void FnHelper::emitFn(HIRNode *fn_ast) {
   // Add function arguments to local scope if necessary
   size_t idx = 0;
   for (auto &arg : fn->args()) {
-    const SA::Param *param = (*fnNode.params)[idx];
-    const char *pname = param->name;
-    if (param->is_variadic && param->type && param->type->base == LIST) {
+    const SA::Param &param = (*fnNode.params)[idx];
+    const char *pname = param.name;
+    if (param.is_variadic && param.type && param.type->base == LIST) {
       auto *dataStorage = entryBuilder.CreateAlloca(
-          irGen.irType(param->type), nullptr, pname);
+          irGen.irType(param.type), nullptr, pname);
       b.CreateStore(&arg, dataStorage);
       locals[pname] = dataStorage;
     } else {

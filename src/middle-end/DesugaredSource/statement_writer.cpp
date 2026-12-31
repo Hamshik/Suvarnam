@@ -142,14 +142,14 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
     character('(');
     {
       bool first = true;
-      for (const SA::Param *param : *fn.params) {
-        if (!param || !param->name)
+      for (const SA::Param &param : *fn.params) {
+        if (!param.name)
           return false;
         if (!first)
           text(", ");
         first = false;
-        const SA::Type *paramType = param->type;
-        if (param->is_variadic && paramType && paramType->base == LIST &&
+        const SA::Type *paramType = param.type;
+        if (param.is_variadic && paramType && paramType->base == LIST &&
             paramType->inner)
           paramType = paramType->inner;
 
@@ -159,9 +159,9 @@ bool Writer::writeStatement(const HIRNode *node, size_t level) {
           return false;
         character(' ');
 
-        if (param->is_variadic)
+        if (param.is_variadic)
           text("... ");
-        writeName(param->name);
+        writeName(param.name);
       }
     }
     character(')');

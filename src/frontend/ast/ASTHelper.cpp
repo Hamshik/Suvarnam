@@ -59,10 +59,11 @@ void ast_free(ASTNode *n) {
 
         case AST_FN: {
             auto &fn_def = n->as<ASTFnDef>();
-            for (int i = 0; i < fn_def.paramCount; i++) {
-                free(fn_def.params[i].name);
+            if (fn_def.params) {
+                for (const SA::Param &param : *fn_def.params)
+                    free(param.name);
+                delete fn_def.params;
             }
-            free(fn_def.params);
             ast_free(fn_def.body);
             break;
         }
@@ -74,7 +75,7 @@ void ast_free(ASTNode *n) {
                     ast_free(arg);
                 delete call.args;
             }
-            ast_free(call.receiver);
+            ast_free(call.otherInfo->receiver);
             break;
         }
 
@@ -206,7 +207,7 @@ ASTNode *cloneComparisonOperand(const ASTNode *source) {
         auto &dstCall = copy->as<ASTCall>();
         const auto &srcCall = source->as<ASTCall>();
         dstCall.args = cloneNodeList(srcCall.args);
-        dstCall.receiver = cloneComparisonOperand(srcCall.receiver);
+        dstCall.otherInfo->receiver = cloneComparisonOperand(srcCall.otherInfo->receiver);
         break;
     }
     case AST_NEW: {

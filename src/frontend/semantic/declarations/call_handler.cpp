@@ -53,9 +53,9 @@ UserParameterInfo inspectUserParameters(FnSymbol *function,
 
 bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
   auto &call = n->as<ASTCall>();
-  if (call.receiver && call.receiver->kind == AST_VAR &&
-      !call.receiver->as<std::string>().empty()) {
-    const std::string &receiverName = call.receiver->as<std::string>();
+  if (call.otherInfo->receiver && call.otherInfo->receiver->kind == AST_VAR &&
+      !call.otherInfo->receiver->as<std::string>().empty()) {
+    const std::string &receiverName = call.otherInfo->receiver->as<std::string>();
     const bool staticSelf =
         currFnStatic && !currClass.empty() && receiverName == "self" &&
         !ctx->sym.findSym("self");
@@ -67,37 +67,37 @@ bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
       const std::string methodName = owner + "::" + call.name;
       FnSymbol *method = ctx->sym.fnFind(methodName.c_str());
       if (method) {
-        if (!method->node_ptr || !method->node_ptr->as<ASTFnDef>().isStatic) {
+        if (!method->node_ptr || !method->node_ptr->as<ASTFnDef>().otherInfo->isStatic) {
           panic(n->loc, SEM_OTHER_ERROR,
                 "Instance methods require an object receiver");
           return false;
         }
-        call.staticOwner = owner;
-        ast_free(call.receiver);
-        call.receiver = nullptr;
+        call.otherInfo->staticOwner = owner;
+        ast_free(call.otherInfo->receiver);
+        call.otherInfo->receiver = nullptr;
       }
     }
   }
 
   lookupName = call.name;
-  if (!call.staticOwner.empty()) {
-    lookupName = call.staticOwner + "::" + call.name;
-    if (call.resolvedName.empty())
-      call.resolvedName = lookupName;
+  if (!call.otherInfo->staticOwner.empty()) {
+    lookupName = call.otherInfo->staticOwner + "::" + call.name;
+    if (call.otherInfo->resolvedName.empty())
+      call.otherInfo->resolvedName = lookupName;
   }
-  if (!call.receiver && !currClass.empty()) {
+  if (!call.otherInfo->receiver && !currClass.empty()) {
     const std::string classMethodName = currClass + "::" + call.name;
     FnSymbol *method = ctx->sym.fnFind(classMethodName.c_str());
     if (method) {
       lookupName = classMethodName;
-      if (call.resolvedName.empty())
-        call.resolvedName = lookupName;
-      if (method->node_ptr && !method->node_ptr->as<ASTFnDef>().isStatic)
-        call.receiver = newVar("self", UNKNOWN, n->loc);
+      if (call.otherInfo->resolvedName.empty())
+        call.otherInfo->resolvedName = lookupName;
+      if (method->node_ptr && !method->node_ptr->as<ASTFnDef>().otherInfo->isStatic)
+        call.otherInfo->receiver = newVar("self", UNKNOWN, n->loc);
     }
   }
-  if (call.receiver) {
-    SA::Type *receiverType = checkExpr(call.receiver);
+  if (call.otherInfo->receiver) {
+    SA::Type *receiverType = checkExpr(call.otherInfo->receiver);
     if (!receiverType || receiverType->isPoisonTy())
       return false;
     if (receiverType->kind != SA::USER_DEFINED || !receiverType->objType) {
@@ -107,12 +107,12 @@ bool Semantic::resolveCallTarget(ASTNode *n, std::string &lookupName) {
     }
     lookupName = *receiverType->objType + "::" + call.name;
     FnSymbol *method = ctx->sym.fnFind(lookupName.c_str());
-    if (method && method->node_ptr->as<ASTFnDef>().isStatic) {
+    if (method && method->node_ptr->as<ASTFnDef>().otherInfo->isStatic) {
       warn(n->loc, (warnc_t)SEM_OTHER_ERROR,
             "Static methods must be called with Class::method, the function called will be droped");
     }
-    if (call.resolvedName.empty())
-      call.resolvedName = lookupName;
+    if (call.otherInfo->resolvedName.empty())
+      call.otherInfo->resolvedName = lookupName;
   }
   return true;
 }
@@ -121,7 +121,7 @@ bool Semantic::checkCallArguments(ASTNode *n, const ResolvedSig &sig,
                                   FnSymbol *f, int parameterOffset) {
   const auto &call = n->as<ASTCall>();
   BuiltinFunction *builtin =
-      call.receiver ? nullptr
+      call.otherInfo->receiver ? nullptr
                     : BuiltinRegistry::instance().lookup(call.name.c_str());
   const UserParameterInfo userParameters =
       inspectUserParameters(f, parameterOffset);
@@ -162,9 +162,9 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
   }
 
   BuiltinFunction *b =
-      call.receiver ? nullptr
+      call.otherInfo->receiver ? nullptr
                     : BuiltinRegistry::instance().lookup(call.name.c_str());
-  for (int i = 0; i < sig.paramCount; ++i) {
+  for (int i = 0; i < (int)sig.paramCount; ++i) {
     ASTNode *current = (*call.args)[i];
     SA::Type *expected = nullptr;
     if (f && i + parameterOffset < f->paramCount) {
@@ -308,7 +308,7 @@ SA::Type *Semantic::call(ASTNode *n) {
     return nullptr;
 
   // Special handling for built-in 'len' property
-  if (!call.receiver && call.name == "len") {
+  if (!call.otherInfo->receiver && call.name == "len") {
     if (!call.args || call.args->size() != 1) {
       panic(n->loc, SEM_ARGC_MISMATCH, "len");
       return nullptr;
@@ -326,22 +326,22 @@ SA::Type *Semantic::call(ASTNode *n) {
 
   ResolvedSig sig = getCallSig(lookupName.c_str());
   FnSymbol *f = ctx->sym.fnFind(lookupName.c_str());
-  if (f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().owner.empty()) {
+  if (f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().otherInfo->owner.empty()) {
     const auto &method = f->node_ptr->as<ASTFnDef>();
-    if (!call.staticOwner.empty() && !method.isStatic) {
+    if (!call.otherInfo->staticOwner.empty() && !method.otherInfo->isStatic) {
       panic(n->loc, SEM_OTHER_ERROR,
             logfMsg("Instance method '%s' reqiures instance of object '%s'",
-                    call.name.c_str(), call.staticOwner.c_str()));
+                    call.name.c_str(), call.otherInfo->staticOwner.c_str()));
       return nullptr;
     }
-    if (method.access != ACCESS_PUBLIC && currClass != method.owner) {
+    if (method.otherInfo->access != ACCESS_PUBLIC && currClass != method.otherInfo->owner) {
       panic(n->loc, SEM_OTHER_ERROR, "Method is not accessible here");
       return nullptr;
     }
   }
   const int parameterOffset =
-      call.receiver && f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().owner.empty() &&
-              !f->node_ptr->as<ASTFnDef>().isStatic
+      call.otherInfo->receiver && f && f->node_ptr && !f->node_ptr->as<ASTFnDef>().otherInfo->owner.empty() &&
+              !f->node_ptr->as<ASTFnDef>().otherInfo->isStatic
           ? 1 : 0;
   sig.paramCount -= parameterOffset;
 

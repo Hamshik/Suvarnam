@@ -238,8 +238,12 @@ bool SemanticSymTable::fnDeclareAs(ASTNode *node_ptr, const char *name) {
     die_allocation("strdup");
   }
   const auto &fn_def = node_ptr->as<ASTFnDef>();
-  fn->params = fn_def.params;
-  fn->paramCount = fn_def.paramCount;
+  fn->paramCount = fn_def.params ? static_cast<int>(fn_def.params->size()) : 0;
+  fn->params = fn->paramCount
+                   ? static_cast<SA::Param *>(calloc(fn->paramCount, sizeof(SA::Param)))
+                   : nullptr;
+  for (int i = 0; i < fn->paramCount; ++i)
+    fn->params[i] = fn_def.params->at(i);
   fn->ret = node_ptr->type;
   fn->isReturned = false;
   fn->node_ptr = node_ptr;
