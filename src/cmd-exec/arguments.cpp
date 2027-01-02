@@ -152,7 +152,7 @@ bool parseArguments(int argc, char **argv, Options *options) {
 
 bool setupInputFile(const Options *options, File *file) {
   if (options->inputFilename.empty()) {
-    file->filename = new std::string("<stdin>");
+    file->filename = SA::currentArena().make<std::string>("<stdin>");
     file->source = stdin;
     return true;
   }
@@ -162,7 +162,7 @@ bool setupInputFile(const Options *options, File *file) {
   if (!input)
     return false;
 
-  file->filename = resolvedPath ? new std::string(resolvedPath)
+  file->filename = resolvedPath ? SA::currentArena().make<std::string>(resolvedPath)
                                 : (std::string*)&options->inputFilename;
   file->source = input;
   return true;

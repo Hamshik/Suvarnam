@@ -170,7 +170,7 @@ SA::TypedVal SA_cast_typed(SA::TypedVal v, SA::Type* target) {
 
     if (target->base == BOOL) {
         if (v.type->base == BOOL) return v;
-        return (SA::TypedVal){.type = new SA::Type(BOOL, NULL), 
+        return (SA::TypedVal){.type = SA::currentArena().make<SA::Type>(BOOL, nullptr),
             .val = ( SA::Value){.bval = SA_as_f128(v.val, v.type->base) != 0.0L}};
     }
 

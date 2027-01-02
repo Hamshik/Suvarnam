@@ -10,7 +10,7 @@ bool isPrimitive(const SA::Type *type) {
 SA::Type *boolTypeOr(SA::Type *candidate) {
   if (isPrimitive(candidate) && candidate->base == BOOL)
     return candidate;
-  return new SA::Type(BOOL, nullptr);
+  return SA::currentArena().make<SA::Type>(BOOL, nullptr);
 }
 
 // Wraps eval_helper.cpp's SA_as_f128 / SA_as_u128 / SA_promote_runtime while

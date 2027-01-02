@@ -104,7 +104,7 @@ llvm::Value *IRGen::emitExpr(HIRNode *n, Codegen::Scope &locals) {
             selfPtr = b.CreateLoad(alloca->getAllocatedType(), alloca,
                                    "self.object");
           auto *structType = llvm::dyn_cast_or_null<llvm::StructType>(
-              irType(new SA::Type(new std::string(owner), nullptr)));
+              irType(SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(owner), nullptr)));
           if (structType && selfPtr && selfPtr->getType()->isPointerTy() &&
               field->index < structType->getNumElements()) {
             auto *fieldPtr = b.CreateStructGEP(
