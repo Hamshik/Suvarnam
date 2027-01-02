@@ -48,13 +48,13 @@ HIRNode *HIRGenerator::handleAssign(ASTNode* node) {
   if (assign.rhs && assign.rhs->kind == AST_TERNARY &&
       assign.op == OP_ASSIGN && assign.lhs->kind == AST_VAR) {
     const auto &ternary = assign.rhs->as<ASTTernary>();
-    auto *block = new HIRNode(ASTKind::AST_BLOCK);
+    auto *block = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
     auto *stmts = new std::vector<HIRNode *>();
     block->as<HIRBlock>().stmts = stmts;
     block->type = node->type;
     block->loc = node->loc;
 
-    HIRNode *nullValue = new HIRNode(ASTKind::AST_NULL);
+    HIRNode *nullValue = makeHIRNode(ctx->arena, ASTKind::AST_NULL);
     nullValue->type = node->type;
     nullValue->loc = assign.rhs->loc;
     HIRNode *initialize =
@@ -66,7 +66,7 @@ HIRNode *HIRGenerator::handleAssign(ASTNode* node) {
     initialize->loc = node->loc;
     stmts->push_back(initialize);
 
-    HIRNode *ifNode = new HIRNode(ASTKind::AST_IF);
+    HIRNode *ifNode = makeHIRNode(ctx->arena, ASTKind::AST_IF);
     auto &ifStmt = ifNode->as<HIRIf>();
     ifStmt.cond = generate(ternary.cond);
     ifNode->type = nullptr;

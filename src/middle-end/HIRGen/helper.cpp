@@ -18,7 +18,7 @@ void HIRGenerator::lowerStatements(ASTNode *node,
     return;
 
   if (node->kind == AST_BLOCK) {
-    lowerStatements(node->as<ASTBlock>().stmts, stmts);
+    lowerStatements(&node->as<ASTBlock>().stmts, stmts);
     return;
   }
 
@@ -82,7 +82,7 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
 
     HIRNode *call_node = createCall(
         "_SA_getCharAt", call_args,
-        node->type ? node->type : new SA::Type(CHARACTER, nullptr));
+        node->type ? node->type : ctx->arena.make<SA::Type>(CHARACTER, nullptr));
       
     call_node->loc = node->loc;
     return call_node;
@@ -98,14 +98,14 @@ HIRNode *HIRGenerator::emitIdx(ASTNode *node) {
       targetType && targetType->kind == SA::PRIMITIVE &&
       targetType->base == PTR && targetType->inner &&
       targetType->inner->kind == SA::USER_DEFINED;
-  HIRNode *index_node = new HIRNode(
+  HIRNode *index_node = makeHIRNode(ctx->arena, 
       isPointerSlotIndex ? ASTKind::AST_PTR_SLOT_INDEX
                          : (isClassPointerIndex ? ASTKind::AST_PTR_INDEX
                                                 : ASTKind::AST_INDEX));
   auto &idx = index_node->as<HIRIndex>();
   idx.target = target_node;
   index_node->type = isClassPointerIndex && !isPointerSlotIndex
-                         ? new SA::Type(PTR, node->type)
+                         ? ctx->arena.make<SA::Type>(PTR, node->type)
                          : node->type;
   index_node->loc = node->loc;
 
@@ -139,7 +139,7 @@ SA::Value handle_num(ASTNode *node) {
 
   DataTypes base =
       (node->type && node->type->base != UNKNOWN) ? node->type->base : I32;
-  SA::TypedVal v = {.type = node->type ? node->type : new SA::Type(base, NULL)};
+  SA::TypedVal v = {.type = node->type ? node->type : SA::currentArena().make<SA::Type>(base, nullptr)};
   const char *raw = lit->raw.c_str();
 
   switch (base) {
@@ -221,12 +221,12 @@ SA::Value handle_num(ASTNode *node) {
 
 HIRNode *HIRGenerator::createVar(ASTNode *node) {
   const std::string &varName = node->as<std::string>();
-  HIRNode *m_node = new HIRNode(ASTKind::AST_VAR);
+  HIRNode *m_node = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
   m_node->as<std::string>() = varName;
   m_node->type = node->type;
   if (varName == "self" && !currSelfClass.empty()) {
-    auto *classType = new SA::Type(new std::string(currSelfClass), nullptr);
-    m_node->type = new SA::Type(PTR, classType);
+    auto *classType = ctx->arena.make<SA::Type>(SA::currentArena().make<std::string>(currSelfClass), nullptr);
+    m_node->type = ctx->arena.make<SA::Type>(PTR, classType);
   }
   m_node->isglobal = node->isglobal;
   m_node->loc = node->loc;

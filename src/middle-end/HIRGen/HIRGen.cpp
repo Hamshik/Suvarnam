@@ -34,7 +34,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_UNOP: {
     const auto &unop = node->as<ASTUnop>();
-    HIRNode *m_node = new HIRNode(ASTKind::AST_UNOP);
+    HIRNode *m_node = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
     auto &binary = m_node->as<HIRBinary>();
     binary.op = unop.op;
     binary.left = generate(unop.operand);
@@ -70,7 +70,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   }
 
   case AST_NULL: {
-    HIRNode *m_node = new HIRNode(ASTKind::AST_NULL);
+    HIRNode *m_node = makeHIRNode(ctx->arena, ASTKind::AST_NULL);
     m_node->type = node->type;
     m_node->loc = node->loc;
     return m_node;
@@ -78,7 +78,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_TERNARY: {
     const auto &ternary = node->as<ASTTernary>();
-    HIRNode *ifNode = new HIRNode(ASTKind::AST_IF);
+    HIRNode *ifNode = makeHIRNode(ctx->arena, ASTKind::AST_IF);
     auto &ifStmt = ifNode->as<HIRIf>();
     ifStmt.cond = generate(ternary.cond);
     ifStmt.thenBranch = generate(ternary.thenExpr);
@@ -90,7 +90,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_RANGE: {
     const auto &srcRange = node->as<ASTRange>();
-    HIRNode *m_node = new HIRNode(ASTKind::AST_RANGE);
+    HIRNode *m_node = makeHIRNode(ctx->arena, ASTKind::AST_RANGE);
     auto &range = m_node->as<HIRRange>();
     range.start = generate(srcRange.start);
     range.end = generate(srcRange.end);
@@ -103,7 +103,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_IMPORT: {
     const std::string &importPath = node->as<std::string>();
-    HIRNode *m_node = new HIRNode(ASTKind::AST_IMPORT);
+    HIRNode *m_node = makeHIRNode(ctx->arena, ASTKind::AST_IMPORT);
     m_node->as<std::string>() = importPath;
     m_node->type = node->type;
     m_node->loc = node->loc;
@@ -128,10 +128,10 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
     return handleAssign(node);
 
   case AST_LIST: {
-    HIRNode *elements = new HIRNode(ASTKind::AST_LIST);
+    HIRNode *elements = makeHIRNode(ctx->arena, ASTKind::AST_LIST);
     auto *list = new std::vector<HIRNode *>();
     elements->as<HIRElement>().elements = list;
-    lowerStatements(node->as<ASTList>().elements, list);
+    lowerStatements(&node->as<ASTList>().elements, list);
 
     elements->type = node->type;
     if (elements->type)
@@ -149,7 +149,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_STATIC_MEMBER: {
     const auto &sm = node->as<ASTStaticMember>();
-    HIRNode *variable = new HIRNode(ASTKind::AST_VAR);
+    HIRNode *variable = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
     variable->as<std::string>() = sm.className + "::" + sm.name;
     variable->type = node->type;
     variable->isglobal = true;
@@ -167,7 +167,7 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
 
   case AST_IF: {
     const auto &srcIf = node->as<ASTIf>();
-    HIRNode *if_node = new HIRNode(ASTKind::AST_IF);
+    HIRNode *if_node = makeHIRNode(ctx->arena, ASTKind::AST_IF);
     auto &ifStmt = if_node->as<HIRIf>();
     ifStmt.cond = generate(srcIf.cond);
     ifStmt.thenBranch = generate(srcIf.thenBranch);
@@ -179,16 +179,16 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   }
 
   case AST_BLOCK: {
-    HIRNode *block = new HIRNode(ASTKind::AST_BLOCK);
+    HIRNode *block = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
     auto *stmts = new std::vector<HIRNode *>();
     block->as<HIRBlock>().stmts = stmts;
-    lowerStatements(node->as<ASTBlock>().stmts, stmts);
+    lowerStatements(&node->as<ASTBlock>().stmts, stmts);
     block->loc = node->loc;
     return block;
   }
 
   case AST_RETURN: {
-    HIRNode *return_node = new HIRNode(ASTKind::AST_RETURN);
+    HIRNode *return_node = makeHIRNode(ctx->arena, ASTKind::AST_RETURN);
     return_node->type = node->type;
     return_node->loc = node->loc;
     return_node->as<HIRRet>().value = generate(node->as<ASTRet>().value);
@@ -196,10 +196,10 @@ HIRNode *HIRGenerator::generate(ASTNode *node) {
   }
 
   case AST_CONTINUE:
-    return new HIRNode(ASTKind::AST_CONTINUE);
+    return makeHIRNode(ctx->arena, ASTKind::AST_CONTINUE);
   
   case AST_BREAK:
-    return new HIRNode(ASTKind::AST_BREAK);
+    return makeHIRNode(ctx->arena, ASTKind::AST_BREAK);
 
   case AST_CLASS:
     return emitClassDecl(node);
@@ -269,7 +269,7 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
 
     SA::Type *valueType = stmt->type ? stmt->type : target->type;
     auto makeNullNode = [&]() {
-      auto *nullInit = new HIRNode(ASTKind::AST_NULL);
+      auto *nullInit = makeHIRNode(ctx->arena, ASTKind::AST_NULL);
       nullInit->type = valueType;
       nullInit->loc = stmt->loc;
       return nullInit;
@@ -327,13 +327,13 @@ void HIRGenerator::classifyGlobals(HIRNode *module) {
 HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   const bool isRootModule = moduleGenerationDepth == 0;
   if (isRootModule) {
-    sharedGlobalInit = new HIRNode(ASTKind::AST_FN);
+    sharedGlobalInit = makeHIRNode(ctx->arena, ASTKind::AST_FN);
     auto &initFn = sharedGlobalInit->as<HIRFn>();
     initFn.name = "globalInit";
     initFn.params = new std::vector<SA::Param>();
     initFn.body = new std::vector<HIRNode *>();
     initFn.isInternal = true;
-    sharedGlobalInit->type = new SA::Type(VOID, nullptr);
+    sharedGlobalInit->type = ctx->arena.make<SA::Type>(VOID, nullptr);
     if (node)
       sharedGlobalInit->loc = node->loc;
   }
@@ -343,7 +343,7 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
   HIRNode *lowered = generate(node);
   HIRNode *module = lowered;
   if (!module || module->kind != AST_BLOCK) {
-    module = new HIRNode(ASTKind::AST_BLOCK);
+    module = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
     auto *stmts = new std::vector<HIRNode *>();
     module->as<HIRBlock>().stmts = stmts;
     if (lowered)
@@ -369,7 +369,7 @@ HIRNode *HIRGenerator::generateModule(ASTNode *node) {
         if (!fn.body)
           fn.body = new std::vector<HIRNode *>();
         HIRNode *initCall = createCall("globalInit", new std::vector<HIRNode *>(),
-                                       new SA::Type(VOID, nullptr));
+                                       ctx->arena.make<SA::Type>(VOID, nullptr));
         initCall->loc = stmt->loc;
         fn.body->insert(fn.body->begin(), initCall);
         break;

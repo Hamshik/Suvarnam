@@ -135,9 +135,9 @@ void distributeArg(HIRNode *loweredArg, VarargCallState &state) {
 
 HIRNode *makeVarargList(std::vector<HIRNode *> *elements,
                         SA::Type *innerType) {
-  HIRNode *varargList = new HIRNode(ASTKind::AST_LIST);
+  HIRNode *varargList = makeHIRNode(SA::currentArena(), ASTKind::AST_LIST);
   varargList->as<HIRElement>().elements = elements;
-  varargList->type = new SA::Type(LIST, nullptr);
+  varargList->type = SA::currentArena().make<SA::Type>(LIST, nullptr);
   varargList->type->inner = innerType;
   varargList->type->size = elements->size();
   varargList->isSlice = true;
@@ -221,7 +221,7 @@ VarargCallState makeVarargState(HIRNode *callNode, const char *name,
 }
 
 HIRNode *makeCallNode(ASTNode *node) {
-  HIRNode *callNode = new HIRNode(ASTKind::AST_CALL);
+  HIRNode *callNode = makeHIRNode(SA::currentArena(), ASTKind::AST_CALL);
   auto &call = callNode->as<HIRCall>();
   const auto &srcCall = node->as<ASTCall>();
   call.targetFb = !srcCall.otherInfo->resolvedName.empty() ? srcCall.otherInfo->resolvedName
@@ -233,9 +233,7 @@ HIRNode *makeCallNode(ASTNode *node) {
 void lowerArgs(HIRGenerator &generator, ASTNode *node,
                VarargCallState &state) {
   const auto &srcCall = node->as<ASTCall>();
-  if (!srcCall.args)
-    return;
-  for (ASTNode *argExpr : *srcCall.args) {
+  for (ASTNode *argExpr : srcCall.args) {
     HIRNode *loweredArg = generator.generate(argExpr);
     distributeArg(loweredArg, state);
   }
@@ -264,11 +262,11 @@ HIRNode *HIRGenerator::emitCall(ASTNode *node) {
     if (receiver &&
         !(receiver->type && receiver->type->kind == SA::PRIMITIVE &&
           receiver->type->base == PTR)) {
-      auto *address = new HIRNode(ASTKind::AST_UNOP);
+      auto *address = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
       auto &addrBin = address->as<HIRBinary>();
       addrBin.op = OP_ADDR;
       addrBin.left = receiver;
-      address->type = new SA::Type(PTR, receiver->type);
+      address->type = ctx->arena.make<SA::Type>(PTR, receiver->type);
       address->loc = srcCall.otherInfo->receiver->loc;
       receiver = address;
     }

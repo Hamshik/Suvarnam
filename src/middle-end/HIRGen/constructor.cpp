@@ -10,10 +10,10 @@
 HIRNode *HIRGenerator::createLiteral(SA::Value value, SA::Type *type, ASTKind kind) {
   DataTypes base = type->base;
 
-  HIRNode *node = new HIRNode(kind);
+  HIRNode *node = makeHIRNode(ctx->arena, kind);
 
   node->as<SA::Value>() = value;
-  node->type = type ? type : new SA::Type(base, nullptr);
+  node->type = type ? type : ctx->arena.make<SA::Type>(base, nullptr);
   if (node->type && node->type->base == UNKNOWN)
     node->type->base = base;
   return node;
@@ -22,7 +22,7 @@ HIRNode *HIRGenerator::createLiteral(SA::Value value, SA::Type *type, ASTKind ki
 // Helper: Generate a Binary Operation
 HIRNode *HIRGenerator::createBinOp(OP_kind_t op, HIRNode *left, HIRNode *right,
                            SA::Type *result_type) {
-  HIRNode *node = new HIRNode(ASTKind::AST_BINOP);
+  HIRNode *node = makeHIRNode(ctx->arena, ASTKind::AST_BINOP);
   auto &binary = node->as<HIRBinary>();
   binary.op = op;
   binary.left = left;
@@ -35,7 +35,7 @@ HIRNode *HIRGenerator::cloneNode(const HIRNode *src) {
     if (!src)
         return nullptr;
 
-    HIRNode *dst = new HIRNode(src->kind);
+    HIRNode *dst = makeHIRNode(ctx->arena, src->kind);
 
     dst->type = src->type;
     dst->loc = src->loc;
@@ -100,7 +100,7 @@ HIRNode *HIRGenerator::createAssign(HIRNode *target,
                                          HIRNode *value,
                                          OP_kind_t op,
                                          bool isDec) {
-    HIRNode *node = new HIRNode(ASTKind::AST_ASSIGN);
+    HIRNode *node = makeHIRNode(ctx->arena, ASTKind::AST_ASSIGN);
     auto &assign = node->as<HIRAssign>();
 
     assign.target = target;
@@ -129,7 +129,7 @@ HIRNode *HIRGenerator::createAssign(HIRNode *target,
 
 // Helper: Generate a Universal Loop (While)
 HIRNode *HIRGenerator::createWhileLoop(HIRNode *cond, HIRNode *body) {
-  HIRNode *node = new HIRNode(ASTKind::AST_WHILE);
+  HIRNode *node = makeHIRNode(ctx->arena, ASTKind::AST_WHILE);
   auto &whileLoop = node->as<HIRWhile>();
   whileLoop.cond = cond;
   whileLoop.body = body;
@@ -139,7 +139,7 @@ HIRNode *HIRGenerator::createWhileLoop(HIRNode *cond, HIRNode *body) {
 
 // Helper: Generate a Block
 HIRNode *HIRGenerator::createBlock(std::vector<HIRNode *> *statements) {
-  HIRNode *node = new HIRNode(ASTKind::AST_BLOCK);
+  HIRNode *node = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
   if (statements) node->as<HIRBlock>().stmts = statements;
   return node;
 }
@@ -155,7 +155,7 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
           "main requires return stmt or mumeric return datatype");
   }
   // Create the specific Function node
-  HIRNode *fn_node = new HIRNode(ASTKind::AST_FN);
+  HIRNode *fn_node = makeHIRNode(ctx->arena, ASTKind::AST_FN);
   auto &fn = fn_node->as<HIRFn>();
 
   // Allocate the vectors now that they are pointers
@@ -165,13 +165,13 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
   fn.name = loweredName;
   fn.isInternal = fn_def.otherInfo->isStatic && fn_def.otherInfo->owner.empty();
   fn_node->type = node->type ? node->type : 
-      new SA::Type(VOID, nullptr); // Function return type
+      ctx->arena.make<SA::Type>(VOID, nullptr); // Function return type
   fn_node->loc = node->loc;
 
   currParams.clear();
 
   // 1. Flatten Parameters: Convert frontend array to mid-end vector
-  for (const SA::Param &sourceParam : *fn_def.params) {
+  for (const SA::Param &sourceParam : fn_def.params) {
     SA::Param p = sourceParam;
     p.name = strdup(sourceParam.name);
     currParams.insert(p.name);
@@ -199,7 +199,7 @@ HIRNode *HIRGenerator::createFnDef(ASTNode *node) {
 // Helper: Generate a Function Call
 HIRNode *HIRGenerator::createCall(const char *fn_name, std::vector<HIRNode *> *args,
                       SA::Type *ret_type) {
-  HIRNode *node = new HIRNode(ASTKind::AST_CALL);
+  HIRNode *node = makeHIRNode(ctx->arena, ASTKind::AST_CALL);
   auto &call = node->as<HIRCall>();
   call.targetFb = fn_name ? fn_name : "";
   call.args = args;

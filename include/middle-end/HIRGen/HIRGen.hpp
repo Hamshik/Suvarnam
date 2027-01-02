@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #define assignCases(assign_op, bin_op)                                         \
@@ -41,6 +42,10 @@ class HIRGenerator {
 
 public:
   explicit HIRGenerator(SA::CompilerContext *ctx) : ctx(ctx) {}
+
+  template <typename T, typename... Args> T *makeArena(Args &&...args) {
+    return ctx->arena.make<T>(std::forward<Args>(args)...);
+  }
 
   bool isParam(const std::string &name) const;
   const std::unordered_map<std::string, ConstValue> &getConstGlobals() const {

@@ -12,8 +12,9 @@
 
 namespace {
 
-ASTNode *makeASTNode(ASTKind kind, const SA::Location &loc, SA::Type *type = nullptr) {
-  ASTNode *node = new ASTNode(kind);
+ASTNode *makeASTAtLocation(ASTKind kind, const SA::Location &loc,
+                           SA::Type *type = nullptr) {
+  ASTNode *node = ::makeASTNode(kind);
   node->type = type;
   node->loc = loc;
   node->ismut = false;
@@ -22,52 +23,53 @@ ASTNode *makeASTNode(ASTKind kind, const SA::Location &loc, SA::Type *type = nul
 
 // Normalizes variant/field entries into AST_FIELD nodes,
 // preserving existing AST_FIELD nodes if already constructed.
-std::vector<ASTNode *> *normalizeEnumFields(const std::vector<ASTNode *> *nodes,
-                                            const SA::Location &fallbackLoc,
-                                            bool hasConstructor) {
-  auto *result = new std::vector<ASTNode *>();
-  if (!nodes)
-    return result;
+std::vector<ASTNode *> normalizeEnumFields(
+    const std::vector<ASTNode *> &nodes, const SA::Location &fallbackLoc,
+    bool hasConstructor) {
+  std::vector<ASTNode *> result;
 
-  for (ASTNode *node : *nodes) {
+  for (ASTNode *node : nodes) {
     if (!node)
       continue;
     if (node->kind == AST_FIELD) {
       auto &field = node->as<ASTField>();
       field.access = ACCESS_PUBLIC;
       field.hasExplicitAccess = true;
-      result->push_back(node);
+      result.push_back(node);
       continue;
     }
 
     if (node->kind == AST_ENUM_IDENT) {
       const auto &assign = node->as<ASTAssign>();
-      ASTNode *fieldNode = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
+      ASTNode *fieldNode = makeASTAtLocation(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
       auto &field = fieldNode->as<ASTField>();
       field.defaultField = hasConstructor ? nullptr : assign.rhs;
       field.name = assign.lhs->as<std::string>();
       field.isStatic = true;
       field.access = ACCESS_PUBLIC;
       field.hasExplicitAccess = true;
-      result->push_back(fieldNode);
+      result.push_back(fieldNode);
       continue;
     }
     if (node->kind == AST_ENUM_WITH_ARGS_IDENT) {
       const auto &call = node->as<ASTCall>();
       if (!call.name.empty() && node->type &&
           node->type->kind == SA::USER_DEFINED && node->type->objType) {
-        ASTNode *fieldNode = makeASTNode(AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
+      ASTNode *fieldNode = makeASTAtLocation(
+          AST_FIELD, node->loc.filename ? node->loc : fallbackLoc, node->type);
         auto &field = fieldNode->as<ASTField>();
-        field.defaultField =
-            hasConstructor
-                ? nullptr
-                : newClassInit(node->type->objType->c_str(), call.args,
-                               node->loc);
+        field.defaultField = nullptr;
+        if (!hasConstructor) {
+          ASTNode *init = makeASTAtLocation(AST_CLASS_INIT, node->loc);
+          init->as<ASTClassInit>().name = *node->type->objType;
+          init->as<ASTClassInit>().fields = call.args;
+          field.defaultField = init;
+        }
         field.name = call.name;
         field.isStatic = true;
         field.access = ACCESS_PUBLIC;
         field.hasExplicitAccess = true;
-        result->push_back(fieldNode);
+        result.push_back(fieldNode);
         continue;
       }
     }
@@ -78,33 +80,26 @@ std::vector<ASTNode *> *normalizeEnumFields(const std::vector<ASTNode *> *nodes,
 ASTNode *convertToClass(ASTNode *node, bool hasConstructor) {
   const auto &enums = node->as<ASTEnum>();
   auto classNode = enums.classNode;
-  auto *enumFields = enums.fields;
+  const auto &enumFields = enums.fields;
   SA::Location loc = classNode ? classNode->loc : node->loc;
 
   ASTNode *targetClass = classNode;
   if (!targetClass || targetClass->kind != AST_CLASS) {
-    targetClass = makeASTNode(AST_CLASS, loc);
+    targetClass = makeASTAtLocation(AST_CLASS, loc);
     auto &classDecl = targetClass->as<ASTClassDecl>();
     classDecl.name = enums.name->as<std::string>();
-    classDecl.fields = nullptr;
-    classDecl.methods = nullptr;
-    classDecl.staticFields = nullptr;
+    classDecl.fields.clear();
+    classDecl.methods.clear();
+    classDecl.staticFields.clear();
   }
 
   auto &classDecl = targetClass->as<ASTClassDecl>();
-  std::vector<ASTNode *> *normalizedFields =
+  std::vector<ASTNode *> normalizedFields =
       normalizeEnumFields(enumFields, loc, hasConstructor);
-  if (!normalizedFields->empty()) {
-    if (!classDecl.staticFields) {
-      classDecl.staticFields = normalizedFields;
-    } else {
-      classDecl.staticFields->insert(
-          classDecl.staticFields->end(),
-          normalizedFields->begin(), normalizedFields->end());
-      delete normalizedFields;
-    }
-  } else {
-    delete normalizedFields;
+  if (!normalizedFields.empty()) {
+    classDecl.staticFields.insert(classDecl.staticFields.end(),
+                                  normalizedFields.begin(),
+                                  normalizedFields.end());
   }
 
   return targetClass;
@@ -113,14 +108,13 @@ ASTNode *convertToClass(ASTNode *node, bool hasConstructor) {
 ASTNode *convertToPlainClass(ASTNode *enumNode) {
   const auto &enums = enumNode->as<ASTEnum>();
   SA::Location loc = enumNode ? enumNode->loc : SA::Location{};
-  ASTNode *cls = makeASTNode(AST_CLASS, loc);
+  ASTNode *cls = makeASTAtLocation(AST_CLASS, loc);
   auto &classDecl = cls->as<ASTClassDecl>();
 
   classDecl.name = enums.name->as<std::string>();
-  classDecl.staticFields =
-      normalizeEnumFields(enums.fields, loc, false);
-  classDecl.methods = nullptr;
-  classDecl.fields = nullptr;
+  classDecl.staticFields = normalizeEnumFields(enums.fields, loc, false);
+  classDecl.methods.clear();
+  classDecl.fields.clear();
 
   return cls;
 }
@@ -144,16 +138,16 @@ HIRNode *HIRGenerator::emitEnum(ASTNode* node){
                                      : convertToPlainClass(node);
             HIRNode *lowered = generate(classNode);
 
-            if (hasConstructor && enums.fields) {
-              for (ASTNode *variant : *enums.fields) {
+            if (hasConstructor) {
+              for (ASTNode *variant : enums.fields) {
                 if (!variant)
                   continue;
                 std::string variantName;
-                std::vector<ASTNode *> *variantArgs = nullptr;
+                const std::vector<ASTNode *> *variantArgs = nullptr;
                 if (variant->kind == AST_ENUM_WITH_ARGS_IDENT) {
                   const auto &call = variant->as<ASTCall>();
                   variantName = call.name;
-                  variantArgs = call.args;
+                  variantArgs = &call.args;
                 } else if (variant->kind == AST_ENUM_IDENT) {
                   const auto &assign = variant->as<ASTAssign>();
                   if (!assign.rhs && assign.lhs && assign.lhs->kind == AST_VAR) {
@@ -164,17 +158,17 @@ HIRNode *HIRGenerator::emitEnum(ASTNode* node){
                   continue;
 
                 const std::string globalName = enumName + "::" + variantName;
-                auto *receiver = new HIRNode(ASTKind::AST_VAR);
+                auto *receiver = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
                 receiver->as<std::string>() = globalName;
                 receiver->type = variant->type;
                 receiver->isglobal = true;
                 receiver->loc = variant->loc;
 
-                auto *addrOf = new HIRNode(ASTKind::AST_UNOP);
+                auto *addrOf = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
                 auto &addrBin = addrOf->as<HIRBinary>();
                 addrBin.op = OP_ADDR;
                 addrBin.left = receiver;
-                addrOf->type = new SA::Type(PTR, variant->type);
+                addrOf->type = ctx->arena.make<SA::Type>(PTR, variant->type);
                 addrOf->loc = variant->loc;
 
                 auto *args = new std::vector<HIRNode *>();
@@ -188,7 +182,7 @@ HIRNode *HIRGenerator::emitEnum(ASTNode* node){
                 }
 
                 HIRNode *ctorCall = createCall(constructorName.c_str(), args,
-                                               new SA::Type(VOID, nullptr));
+                                               ctx->arena.make<SA::Type>(VOID, nullptr));
                 ctorCall->loc = variant->loc;
                 pendingGlobalInits.push_back(ctorCall);
               }

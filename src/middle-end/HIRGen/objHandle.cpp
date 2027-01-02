@@ -60,13 +60,11 @@ HIRNode *HIRGenerator::emitStructInit(ASTNode *node) {
 
   const std::string &structName = classInit.name;
   const size_t fieldCount = ctx->sym.structFieldCount(structName);
-  const std::vector<ASTNode *> emptyEntries;
-  const std::vector<ASTNode *> &entries =
-      classInit.fields ? *classInit.fields : emptyEntries;
+  const std::vector<ASTNode *> &entries = classInit.fields;
 
   const bool named = !entries.empty() && entries.front() &&
                      entries.front()->kind == AST_FIELD;
-  auto *result = new HIRNode(ASTKind::AST_CLASS_INIT);
+  auto *result = makeHIRNode(ctx->arena, ASTKind::AST_CLASS_INIT);
   auto &init = result->as<HIRClassInit>();
   init.name = structName;
   init.fields = new std::vector<Fields *>();
@@ -110,14 +108,14 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
 
   const std::string temporary =
       "\003delete.instance." + std::to_string(temVarCounter++);
-  auto *block = new HIRNode(ASTKind::AST_BLOCK);
+  auto *block = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
   auto *blockStmts = new std::vector<HIRNode *>();
   block->as<HIRBlock>().stmts = blockStmts;
-  block->type = new SA::Type(VOID, nullptr);
+  block->type = ctx->arena.make<SA::Type>(VOID, nullptr);
   block->loc = node->loc;
 
   auto makeTemporary = [&]() {
-    auto *variable = new HIRNode(ASTKind::AST_VAR);
+    auto *variable = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
     variable->as<std::string>() = temporary;
     variable->type = operand->type;
     variable->loc = node->loc;
@@ -139,18 +137,18 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
             : std::string();
     const bool hasDestructor = !destructorName.empty() &&
                                ctx->sym.fnFind(destructorName.c_str());
-    HIRNode *destroyer = new HIRNode(ASTKind::AST_NULL);
-    destroyer->type = new SA::Type(PTR, nullptr);
+    HIRNode *destroyer = makeHIRNode(ctx->arena, ASTKind::AST_NULL);
+    destroyer->type = ctx->arena.make<SA::Type>(PTR, nullptr);
     destroyer->loc = node->loc;
     if (hasDestructor) {
-      destroyer = new HIRNode(ASTKind::AST_FUNCTION_REF);
+      destroyer = makeHIRNode(ctx->arena, ASTKind::AST_FUNCTION_REF);
       destroyer->as<std::string>() = destructorName;
-      destroyer->type = new SA::Type(PTR, nullptr);
+      destroyer->type = ctx->arena.make<SA::Type>(PTR, nullptr);
       destroyer->loc = node->loc;
     }
     auto *args = new std::vector<HIRNode *>{makeTemporary(), destroyer};
     HIRNode *freeList =
-        createCall("_SA_free_ptr_list", args, new SA::Type(VOID, nullptr));
+        createCall("_SA_free_ptr_list", args, ctx->arena.make<SA::Type>(VOID, nullptr));
     freeList->loc = node->loc;
     blockStmts->push_back(freeList);
     return block;
@@ -161,7 +159,7 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
         operand->type->base == PTR) {
       auto *lengthArgs = new std::vector<HIRNode *>{makeTemporary()};
       HIRNode *length = createCall("_SA_array_length", lengthArgs,
-                                   new SA::Type(U64, nullptr));
+                                   ctx->arena.make<SA::Type>(U64, nullptr));
       SA::Type *elementType = operand->type->inner;
       SA::Type *classType = elementType;
       const bool pointerArray = deleteExpr.isPointerArray;
@@ -177,13 +175,13 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
 
       if (pointerArray || (elementType &&
                            elementType->kind == SA::USER_DEFINED)) {
-        HIRNode *destroyer = new HIRNode(ASTKind::AST_NULL);
-        destroyer->type = new SA::Type(PTR, nullptr);
+        HIRNode *destroyer = makeHIRNode(ctx->arena, ASTKind::AST_NULL);
+        destroyer->type = ctx->arena.make<SA::Type>(PTR, nullptr);
         destroyer->loc = node->loc;
         if (hasDestructor) {
-          destroyer = new HIRNode(ASTKind::AST_FUNCTION_REF);
+          destroyer = makeHIRNode(ctx->arena, ASTKind::AST_FUNCTION_REF);
           destroyer->as<std::string>() = destructorName;
-          destroyer->type = new SA::Type(PTR, nullptr);
+          destroyer->type = ctx->arena.make<SA::Type>(PTR, nullptr);
           destroyer->loc = node->loc;
         }
 
@@ -191,20 +189,20 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
         const char *freeFunction =
             pointerArray ? "_SA_free_ptr_array" : "_SA_free_obj_array";
         if (!pointerArray) {
-          auto *size = new HIRNode(ASTKind::AST_SIZEOF);
+          auto *size = makeHIRNode(ctx->arena, ASTKind::AST_SIZEOF);
           size->type = elementType;
           size->loc = node->loc;
           args->push_back(size);
         }
         args->push_back(destroyer);
         HIRNode *freeArray =
-            createCall(freeFunction, args, new SA::Type(VOID, nullptr));
+            createCall(freeFunction, args, ctx->arena.make<SA::Type>(VOID, nullptr));
         freeArray->loc = node->loc;
         blockStmts->push_back(freeArray);
       } else {
         auto *freeArgs = new std::vector<HIRNode *>{makeTemporary()};
         HIRNode *freeArray =
-            createCall("_SA_array_free", freeArgs, new SA::Type(VOID, nullptr));
+            createCall("_SA_array_free", freeArgs, ctx->arena.make<SA::Type>(VOID, nullptr));
         freeArray->loc = node->loc;
         blockStmts->push_back(freeArray);
       }
@@ -213,14 +211,14 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
       if (operand->type && operand->type->kind == SA::PRIMITIVE &&
           operand->type->base == LIST) {
         auto *lengthArgs = new std::vector<HIRNode *>{makeTemporary()};
-        length = createCall("len", lengthArgs, new SA::Type(I64, nullptr));
+        length = createCall("len", lengthArgs, ctx->arena.make<SA::Type>(I64, nullptr));
       } else {
         length = createLiteral((SA::Value){.u64 = 0},
-                               new SA::Type(U64, nullptr), ASTKind::AST_NUM);
+                               ctx->arena.make<SA::Type>(U64, nullptr), ASTKind::AST_NUM);
       }
       auto *args = new std::vector<HIRNode *>{makeTemporary(), length};
       HIRNode *freeList =
-          createCall("_SA_free_ls", args, new SA::Type(VOID, nullptr));
+          createCall("_SA_free_ls", args, ctx->arena.make<SA::Type>(VOID, nullptr));
       freeList->loc = node->loc;
       blockStmts->push_back(freeList);
     }
@@ -237,32 +235,32 @@ HIRNode *HIRGenerator::emitDelete(ASTNode *node) {
     if (ctx->sym.fnFind(destructorName.c_str())) {
       auto *destructorArgs = new std::vector<HIRNode *>{makeTemporary()};
       destructor = createCall(
-          destructorName.c_str(), destructorArgs, new SA::Type(VOID, nullptr));
+          destructorName.c_str(), destructorArgs, ctx->arena.make<SA::Type>(VOID, nullptr));
       destructor->loc = node->loc;
     }
   }
 
   auto *freeArgs = new std::vector<HIRNode *>{makeTemporary()};
   HIRNode *freeCall =
-      createCall("_SA_free", freeArgs, new SA::Type(VOID, nullptr));
+      createCall("_SA_free", freeArgs, ctx->arena.make<SA::Type>(VOID, nullptr));
   freeCall->loc = node->loc;
   if (destructor) {
     auto *condition = createBinOp(
         OP_NEQ, makeTemporary(),
-        new HIRNode(ASTKind::AST_NULL), new SA::Type(BOOL, nullptr));
+        makeHIRNode(ctx->arena, ASTKind::AST_NULL), ctx->arena.make<SA::Type>(BOOL, nullptr));
     condition->as<HIRBinary>().right->type = operand->type;
     condition->loc = node->loc;
 
-    auto *thenBlock = new HIRNode(ASTKind::AST_BLOCK);
+    auto *thenBlock = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
     thenBlock->as<HIRBlock>().stmts = new std::vector<HIRNode *>{destructor, freeCall};
     thenBlock->loc = node->loc;
 
-    auto *guard = new HIRNode(ASTKind::AST_IF);
+    auto *guard = makeHIRNode(ctx->arena, ASTKind::AST_IF);
     auto &guardIf = guard->as<HIRIf>();
     guardIf.cond = condition;
     guardIf.thenBranch = thenBlock;
     guardIf.elseBranch = nullptr;
-    guard->type = new SA::Type(VOID, nullptr);
+    guard->type = ctx->arena.make<SA::Type>(VOID, nullptr);
     guard->loc = node->loc;
     blockStmts->push_back(guard);
   } else {
@@ -291,7 +289,7 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   const std::string &className = newExpr.className;
   const std::string temporary =
       "\003new.instance." + std::to_string(temVarCounter++);
-  auto *block = new HIRNode(ASTKind::AST_BLOCK);
+  auto *block = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
   auto *blockStmts = new std::vector<HIRNode *>();
   block->as<HIRBlock>().stmts = blockStmts;
   block->type = node->type;
@@ -300,7 +298,7 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   // Lower allocation to an ordinary runtime call. AST_SIZEOF is resolved by
   // LLVM codegen using the module's DataLayout, so padding and alignment are
   // included in the byte count.
-  auto *size = new HIRNode(ASTKind::AST_SIZEOF);
+  auto *size = makeHIRNode(ctx->arena, ASTKind::AST_SIZEOF);
   size->type = node->type->inner;
   size->loc = node->loc;
   auto *mallocArgs = new std::vector<HIRNode *>();
@@ -318,7 +316,7 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   HIRNode *allocation = createCall(allocator, mallocArgs, node->type);
   allocation->loc = node->loc;
 
-  auto *target = new HIRNode(ASTKind::AST_VAR);
+  auto *target = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
   target->as<std::string>() = temporary;
   target->type = node->type;
   target->loc = node->loc;
@@ -330,33 +328,33 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
   const std::string constructorName = className + "::init";
   if (newExpr.isArray && !newExpr.isPointerArray) {
     auto *initArgs = new std::vector<HIRNode *>();
-    auto *array = new HIRNode(ASTKind::AST_VAR);
+    auto *array = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
     array->as<std::string>() = temporary;
     array->type = node->type;
     array->loc = node->loc;
     initArgs->push_back(array);
     initArgs->push_back(generate(newExpr.arraySize));
     HIRNode *initialize = createCall("init_all_elems", initArgs,
-                                     new SA::Type(VOID, nullptr));
+                                     ctx->arena.make<SA::Type>(VOID, nullptr));
     initialize->loc = node->loc;
     auto &initCall = initialize->as<HIRCall>();
     initCall.initElementType = node->type->inner;
     if (newExpr.isAggregate) {
-      ASTNode initializer(AST_CLASS_INIT);
-      auto &ci = initializer.as<ASTClassInit>();
+      ASTNode *initializer = makeASTNode(AST_CLASS_INIT);
+      auto &ci = initializer->as<ASTClassInit>();
       ci.name = newExpr.className;
       ci.fields = newExpr.fields;
-      initializer.type = node->type->inner;
-      initializer.loc = node->loc;
-      HIRNode *aggregate = emitStructInit(&initializer);
+      initializer->type = node->type->inner;
+      initializer->loc = node->loc;
+      HIRNode *aggregate = emitStructInit(initializer);
       if (!aggregate)
         return nullptr;
       initArgs->push_back(aggregate);
       initCall.initAggregate = true;
     } else if (ctx->sym.fnFind(constructorName.c_str())) {
       initCall.initFunction = constructorName;
-      if (newExpr.args) {
-        for (ASTNode *current : *newExpr.args) {
+      {
+        for (ASTNode *current : newExpr.args) {
           HIRNode *lowered = generate(current);
           if (!lowered)
             return nullptr;
@@ -367,21 +365,21 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
     blockStmts->push_back(initialize);
   } else if (!newExpr.isPointerArray){
     if (newExpr.isAggregate) {
-      ASTNode initializer(AST_CLASS_INIT);
-      auto &ci = initializer.as<ASTClassInit>();
+      ASTNode *initializer = makeASTNode(AST_CLASS_INIT);
+      auto &ci = initializer->as<ASTClassInit>();
       ci.name = newExpr.className;
       ci.fields = newExpr.fields;
-      initializer.type = node->type->inner;
-      initializer.loc = node->loc;
-      HIRNode *aggregate = emitStructInit(&initializer);
+      initializer->type = node->type->inner;
+      initializer->loc = node->loc;
+      HIRNode *aggregate = emitStructInit(initializer);
       if (!aggregate)
         return nullptr;
 
-      auto *receiver = new HIRNode(ASTKind::AST_VAR);
+      auto *receiver = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
       receiver->as<std::string>() = temporary;
       receiver->type = node->type;
       receiver->loc = node->loc;
-      auto *deref = new HIRNode(ASTKind::AST_UNOP);
+      auto *deref = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
       auto &derefBin = deref->as<HIRBinary>();
       derefBin.op = OP_DEREF;
       derefBin.left = receiver;
@@ -392,15 +390,15 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
       initialize->loc = node->loc;
       blockStmts->push_back(initialize);
     } else if (ctx->sym.fnFind(constructorName.c_str())) {
-      auto *receiver = new HIRNode(ASTKind::AST_VAR);
+      auto *receiver = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
       receiver->as<std::string>() = temporary;
       receiver->type = node->type;
       receiver->loc = node->loc;
 
       auto *args = new std::vector<HIRNode *>();
       args->push_back(receiver);
-      if (newExpr.args) {
-        for (ASTNode *current : *newExpr.args) {
+      {
+        for (ASTNode *current : newExpr.args) {
           HIRNode *lowered = generate(current);
           if (!lowered)
             return nullptr;
@@ -408,12 +406,12 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
         }
       }
       HIRNode *constructor =
-          createCall(constructorName.c_str(), args, new SA::Type(VOID, nullptr));
+          createCall(constructorName.c_str(), args, ctx->arena.make<SA::Type>(VOID, nullptr));
       constructor->loc = node->loc;
       blockStmts->push_back(constructor);
     }
   }
-  auto *result = new HIRNode(ASTKind::AST_VAR);
+  auto *result = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
   result->as<std::string>() = temporary;
   result->type = node->type;
   result->loc = node->loc;
@@ -423,7 +421,7 @@ HIRNode *HIRGenerator::emitNew(ASTNode *node) {
 
 HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {
   const auto &classDecl = node->as<ASTClassDecl>();
-  HIRNode *declaration = new HIRNode(ASTKind::AST_CLASS);
+  HIRNode *declaration = makeHIRNode(ctx->arena, ASTKind::AST_CLASS);
   auto &structDec = declaration->as<HIRStructDec>();
   structDec.name = classDecl.name;
   structDec.fields = new std::vector<Fields *>();
@@ -448,23 +446,23 @@ HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {
     structDec.fields->push_back(field);
   }
 
-  auto *classBody = new HIRNode(ASTKind::AST_BLOCK);
+  auto *classBody = makeHIRNode(ctx->arena, ASTKind::AST_BLOCK);
   auto *bodyStmts = new std::vector<HIRNode *>();
   classBody->as<HIRBlock>().stmts = bodyStmts;
   bodyStmts->push_back(declaration);
-  if (classDecl.staticFields) {
-    for (ASTNode *fieldNode : *classDecl.staticFields) {
+  {
+    for (ASTNode *fieldNode : classDecl.staticFields) {
       if (!fieldNode || fieldNode->kind != AST_FIELD)
         continue;
       const auto &field = fieldNode->as<ASTField>();
       if (field.name.empty())
         continue;
 
-      auto *target = new HIRNode(ASTKind::AST_VAR);
+      auto *target = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
       target->as<std::string>() = classDecl.name + "::" + field.name;
       target->type = fieldNode->type;
       target->isglobal = true;
-      auto *init = new HIRNode(ASTKind::AST_ASSIGN);
+      auto *init = makeHIRNode(ctx->arena, ASTKind::AST_ASSIGN);
       auto &initAssign = init->as<HIRAssign>();
       initAssign.target = target;
       initAssign.value = field.defaultField
@@ -478,7 +476,7 @@ HIRNode *HIRGenerator::emitClassDecl(ASTNode *node) {
       bodyStmts->push_back(init);
     }
   }
-  lowerStatements(classDecl.methods, bodyStmts);
+  lowerStatements(&classDecl.methods, bodyStmts);
   classBody->loc = node->loc;
   return classBody;
 }
@@ -491,7 +489,7 @@ HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
     return nullptr;
 
   if (srcMember.is_static) {
-    auto *variable = new HIRNode(ASTKind::AST_VAR);
+    auto *variable = makeHIRNode(ctx->arena, ASTKind::AST_VAR);
     variable->as<std::string>() =
         srcMember.target->as<std::string>() + "::" + srcMember.name;
     variable->type = node->type;
@@ -502,13 +500,13 @@ HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
     return variable;
   }
 
-  auto *member = new HIRNode(ASTKind::AST_MEMBER);
+  auto *member = makeHIRNode(ctx->arena, ASTKind::AST_MEMBER);
   auto &memberAccess = member->as<HIRMemberAccess>();
   memberAccess.target = generate(srcMember.target);
   if (memberAccess.target &&
       (memberAccess.target->kind == AST_PTR_INDEX ||
        memberAccess.target->kind == AST_PTR_SLOT_INDEX)) {
-    auto *dereference = new HIRNode(ASTKind::AST_UNOP);
+    auto *dereference = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
     auto &derefBin = dereference->as<HIRBinary>();
     derefBin.op = OP_DEREF;
     derefBin.left = memberAccess.target;
@@ -518,7 +516,7 @@ HIRNode *HIRGenerator::emitStructMember(ASTNode *node) {
   }
   if (!currSelfClass.empty() && srcMember.target->kind == AST_VAR &&
       srcMember.target->as<std::string>() == "self") {
-    auto *dereference = new HIRNode(ASTKind::AST_UNOP);
+    auto *dereference = makeHIRNode(ctx->arena, ASTKind::AST_UNOP);
     auto &derefBin = dereference->as<HIRBinary>();
     derefBin.op = OP_DEREF;
     derefBin.left = memberAccess.target;
