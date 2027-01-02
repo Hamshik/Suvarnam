@@ -17,8 +17,8 @@ void Semantic::resloveNestedNumeric(ASTNode *n, SA::Type *t) {
   }
   if (n->kind == AST_LIST && t->kind == SA::PRIMITIVE && t->base == LIST) {
     const auto &list = n->as<ASTList>();
-    if (list.elements) {
-      for (ASTNode *elem : *list.elements) {
+    {
+      for (ASTNode *elem : list.elements) {
         resloveNestedNumeric(elem, t->inner);
       }
     }
@@ -77,9 +77,9 @@ void Semantic::processDecl(ASTNode *n, SA::Type *&lhs_t, SA::Type *rhs_t) {
   }
 
   if (n->kind == AST_STR && !n->type)
-    n->type = new SA::Type(STRINGS, NULL);
+    n->type = SA::currentArena().make<SA::Type>(STRINGS, nullptr);
   if (n->kind == AST_CHAR && !n->type)
-    n->type = new SA::Type(CHARACTER, NULL);
+    n->type = SA::currentArena().make<SA::Type>(CHARACTER, nullptr);
 
   if (lhs_t->kind == SA::PRIMITIVE && lhs_t->base != UNKNOWN &&
       Semantic::isNumeric(lhs_t->base) && rhs && rhs->kind == AST_NUM) {

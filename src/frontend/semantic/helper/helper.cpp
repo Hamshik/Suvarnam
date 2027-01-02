@@ -103,8 +103,8 @@ ReturnInfo analyze_returns(ASTNode *n) {
   case AST_BLOCK: {
     bool all_fallthrough = true;
     const auto &block = n->as<ASTBlock>();
-    if (block.stmts) {
-      for (ASTNode *stmt : *block.stmts) {
+    {
+      for (ASTNode *stmt : block.stmts) {
         ReturnInfo info = analyze_returns(stmt);
         if (info.always_return)
           return (ReturnInfo){true, false};

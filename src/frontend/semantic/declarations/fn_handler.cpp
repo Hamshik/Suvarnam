@@ -46,16 +46,16 @@ SA::Type* Semantic::fn(ASTNode *n) {
   currFnStatic = fn_def.otherInfo->isStatic;
 
   ctx->sym.push();
-  for (int i = 0; i < fn_def.params->size(); i++) {
-    SA::Param &param = fn_def.params->at(i);
-    if (!param.type) param.type = new SA::Type(UNKNOWN, NULL);
+  for (int i = 0; i < static_cast<int>(fn_def.params.size()); i++) {
+    SA::Param &param = fn_def.params.at(i);
+    if (!param.type) param.type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr);
 
     SA::Type *parameterType = param.type;
     // The signature carries Class* for codegen. Within the method body,
     // `self` has the class value type so ordinary field checking applies.
     if (!currClass.empty() && !currFnStatic && i == 0 &&
         strcmp(param.name, "self") == 0)
-      parameterType = new SA::Type(new std::string(currClass), nullptr);
+      parameterType = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(currClass), nullptr);
     
     const bool isMutableReceiver =
         currClass.empty() || currFnStatic || i != 0 ||
@@ -113,7 +113,7 @@ SA::Type* Semantic::ret(ASTNode *n) {
       return nullptr;
     }
     // Correctly returning VOID type
-    return new SA::Type(VOID, nullptr);
+    return SA::currentArena().make<SA::Type>(VOID, nullptr);
   }
 
   // Case 2: Function declared to return a value (not VOID)

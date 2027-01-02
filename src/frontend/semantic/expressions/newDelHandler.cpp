@@ -110,7 +110,7 @@ SA::Type *Semantic::checkDelete(ASTNode *n) {
     }
   }
 
-  n->type = new SA::Type(VOID, nullptr);
+  n->type = SA::currentArena().make<SA::Type>(VOID, nullptr);
   return n->type;
 }
 
@@ -139,9 +139,9 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
   }
 
   if (newExpr.isPointerArray) {
-    auto *classType = new SA::Type(new std::string(className), nullptr);
-    auto *elementType = new SA::Type(PTR, classType);
-    n->type = new SA::Type(PTR, elementType);
+    auto *classType = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(className), nullptr);
+    auto *elementType = SA::currentArena().make<SA::Type>(PTR, classType);
+    n->type = SA::currentArena().make<SA::Type>(PTR, elementType);
     n->type->isArrayPtr = true;
     n->type->ismut = newExpr.isMutable;
     return n->type;
@@ -150,7 +150,7 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
   const std::string constructorName = className + "::init";
   FnSymbol *constructor = ctx->sym.fnFind(constructorName.c_str());
   if (!constructor) {
-    if (newExpr.args && !newExpr.args->empty()) {
+    if (!newExpr.args.empty()) {
       panic(n->loc, SEM_CALL_UNDEF_FN, "init");
       return nullptr;
     }
@@ -174,18 +174,18 @@ SA::Type *Semantic::checkNew(ASTNode *n) {
     }
     --sig.paramCount;
 
-    ASTNode callNode(AST_CALL);
-    auto &call = callNode.as<ASTCall>();
+    ASTNode *callNode = makeASTNode(AST_CALL);
+    auto &call = callNode->as<ASTCall>();
     call.name = "init";
     call.args = newExpr.args;
-    callNode.loc = n->loc;
-    if (!checkCallArguments(&callNode, sig, constructor, 1))
+    callNode->loc = n->loc;
+    if (!checkCallArguments(callNode, sig, constructor, 1))
       return nullptr;
   }
 
   auto *classType =
-      new SA::Type(new std::string(className), nullptr);
-  n->type = new SA::Type(PTR, classType);
+      SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(className), nullptr);
+  n->type = SA::currentArena().make<SA::Type>(PTR, classType);
   n->type->ismut = newExpr.isMutable;
   n->type->isArrayPtr = newExpr.isArray;
   return n->type;

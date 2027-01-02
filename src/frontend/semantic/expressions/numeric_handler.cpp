@@ -118,7 +118,7 @@ void Semantic::forceNumericType(ASTNode *n, DataTypes t) {
     if (!n || t == UNKNOWN || !isNumeric(t)) return;
   
   if (!n->type) {
-      n->type = new SA::Type(t, NULL);
+      n->type = SA::currentArena().make<SA::Type>(t, nullptr);
   }
 
   switch (n->kind) {

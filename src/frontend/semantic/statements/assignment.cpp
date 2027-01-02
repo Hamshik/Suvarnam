@@ -16,7 +16,7 @@ void Semantic::resolveTargetType(ASTNode *n, SA::Type *&type) {
     const std::string &name = lhs->as<std::string>();
     if (assignNode.isDec) {
       if (!n->type)
-        n->type = new SA::Type(UNKNOWN, NULL);
+        n->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr);
       type = n->type;
     } else {
       type = ctx->sym.lookup(name.c_str());

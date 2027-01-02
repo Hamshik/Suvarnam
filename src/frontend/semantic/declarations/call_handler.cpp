@@ -15,8 +15,8 @@
 
 namespace {
 
-int countCallArguments(const std::vector<ASTNode *> *args) {
-  return args ? static_cast<int>(args->size()) : 0;
+int countCallArguments(const std::vector<ASTNode *> &args) {
+  return static_cast<int>(args.size());
 }
 
 bool hasVariadicBuiltinParameter(const BuiltinFunction *builtin) {
@@ -165,7 +165,7 @@ bool Semantic::checkNonVariadicCallArguments(ASTNode *n,
       call.otherInfo->receiver ? nullptr
                     : BuiltinRegistry::instance().lookup(call.name.c_str());
   for (int i = 0; i < (int)sig.paramCount; ++i) {
-    ASTNode *current = (*call.args)[i];
+    ASTNode *current = call.args[i];
     SA::Type *expected = nullptr;
     if (f && i + parameterOffset < f->paramCount) {
       expected = f->params[i + parameterOffset].type;
@@ -193,14 +193,14 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
     ++fixedParamCount;
   }
 
-  const size_t argc = call.args ? call.args->size() : 0;
+  const size_t argc = call.args.size();
   if (argc < fixedParamCount) {
     panic(n->loc, SEM_ARGC_MISMATCH, call.name);
     return false;
   }
 
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, (*call.args)[i],
+    if (!checkCallArgument(n, call.args[i],
                            builtin->param_types[i]->type))
       return false;
   }
@@ -209,7 +209,7 @@ bool Semantic::checkBuiltinVariadicCallArguments(ASTNode *n) {
                                ? nullptr
                                : builtin->param_types.back()->type;
   for (size_t i = fixedParamCount; i < argc; ++i) {
-    if (!checkCallArgument(n, (*call.args)[i], variadicType))
+    if (!checkCallArgument(n, call.args[i], variadicType))
       return false;
   }
   return true;
@@ -234,7 +234,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
   }
 
   for (size_t i = 0; i < fixedParamCount; ++i) {
-    if (!checkCallArgument(n, (*call.args)[i],
+    if (!checkCallArgument(n, call.args[i],
                            f->params[i + parameterOffset].type))
       return false;
   }
@@ -242,7 +242,7 @@ bool Semantic::checkUserVariadicCallArguments(ASTNode *n, FnSymbol *f,
   size_t currentGroup = 0;
   std::vector<bool> groupHasArgument(variadicTypes.size(), false);
   for (int i = static_cast<int>(fixedParamCount); i < argc; ++i) {
-    ASTNode *currentArgument = (*call.args)[i];
+    ASTNode *currentArgument = call.args[i];
     SA::Type *noHint = nullptr;
     SA::Type *actual = checkExpr(currentArgument, noHint);
     if (!actual || actual->isPoisonTy())
@@ -309,18 +309,18 @@ SA::Type *Semantic::call(ASTNode *n) {
 
   // Special handling for built-in 'len' property
   if (!call.otherInfo->receiver && call.name == "len") {
-    if (!call.args || call.args->size() != 1) {
+    if (call.args.size() != 1) {
       panic(n->loc, SEM_ARGC_MISMATCH, "len");
       return nullptr;
     }
-    SA::Type *argType = checkExpr((*call.args)[0]);
+    SA::Type *argType = checkExpr(call.args[0]);
     if (!argType || argType->isPoisonTy())
       return argType;
     if (argType->base != LIST) {
       panic(n->loc, SEM_INDEX_NOT_ARRAY, "len() expects a list argument");
       return nullptr;
     }
-    n->type = new SA::Type(I32, nullptr);
+    n->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     return n->type;
   }
 
@@ -354,7 +354,7 @@ SA::Type *Semantic::call(ASTNode *n) {
     return nullptr;
 
   if (!sig.ret) {
-    sig.ret = new SA::Type(UNKNOWN, nullptr);
+    sig.ret = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr);
   }
   n->type = sig.ret;
   return sig.ret;

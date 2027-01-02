@@ -17,11 +17,9 @@ void Semantic::validateStructLayouts(ASTNode *root) {
   std::unordered_map<std::string, VisitState> states;
   std::vector<std::string> path;
 
-  auto findFieldNode = [&](const std::vector<ASTNode *> *fields,
+  auto findFieldNode = [&](const std::vector<ASTNode *> &fields,
                            const std::string &fieldName) -> ASTNode * {
-    if (!fields)
-      return nullptr;
-    for (ASTNode *node : *fields) {
+    for (ASTNode *node : fields) {
       if (node && node->kind == AST_FIELD &&
           node->as<ASTField>().name == fieldName)
         return node;
@@ -90,8 +88,8 @@ void Semantic::validateStructLayouts(ASTNode *root) {
     if (!node)
       return;
     if (node->kind == AST_BLOCK) {
-      if (const auto *block = node->tryAs<ASTBlock>(); block && block->stmts) {
-        for (ASTNode *stmt : *block->stmts)
+      if (const auto *block = node->tryAs<ASTBlock>(); block) {
+        for (ASTNode *stmt : block->stmts)
           visitDeclarations(stmt);
       }
     } else if (node->kind == AST_CLASS) {
@@ -120,12 +118,10 @@ SA::Type *Semantic::checkStruct(ASTNode *n, SA::Type *&type) {
   }
 
   if (!n->type)
-    n->type = new SA::Type(new std::string(structName), nullptr);
+    n->type = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(structName), nullptr);
 
-  auto checkFieldDefaults = [&](const std::vector<ASTNode *> *fields) {
-    if (!fields)
-      return;
-    for (ASTNode *fieldNode : *fields) {
+  auto checkFieldDefaults = [&](const std::vector<ASTNode *> &fields) {
+    for (ASTNode *fieldNode : fields) {
       if (!fieldNode || fieldNode->kind != AST_FIELD)
         continue;
       auto &field = fieldNode->as<ASTField>();
@@ -286,7 +282,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
     return nullptr;
   }
 
-  SA::Type *structType = new SA::Type(new std::string(structName), nullptr);
+  SA::Type *structType = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(structName), nullptr);
   const bool inferredType = type && type->kind == SA::PRIMITIVE &&
                             (type->base == UNKNOWN || type->base == ANY);
   if (type && !inferredType &&
@@ -301,7 +297,7 @@ SA::Type *Semantic::checkStructInit(ASTNode *n, SA::Type *&type) {
 
   const std::vector<ASTNode *> emptyEntries;
   const std::vector<ASTNode *> &entries =
-      classInit.fields ? *classInit.fields : emptyEntries;
+      classInit.fields;
   const bool named =
       !entries.empty() && entries.front() && entries.front()->kind == AST_FIELD;
   std::unordered_set<std::string> initialized;

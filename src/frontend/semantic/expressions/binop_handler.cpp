@@ -18,7 +18,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
   // 1. Numeric Literal Inference (Improved)
   if (bin.left->kind == AST_NUM && (!bin.left->type || bin.left->type->base == UNKNOWN)) {
       if (isNumeric(rt->base)) { bin.left->type = rt; lt = rt; }
-  } 
+  }
   else if (bin.right->kind == AST_NUM && bin.right->type->base == UNKNOWN) {
       if (isNumeric(lt->base)) { bin.right->type = lt; rt = lt; }
   }
@@ -43,15 +43,15 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
       n->type = SA::Type::poison();
       return n->type;
     }
-    n->type = new SA::Type(BOOL, NULL);
+    n->type = SA::currentArena().make<SA::Type>(BOOL, nullptr);
     return n->type;
   }
 
   // 3. String Concatenation & multiplication
   if (lt->base == STRINGS || rt->base == STRINGS) {
-    
-    bool is_valid_mul = (bin.op == OP_MUL) && 
-                        ((lt->base == STRINGS && isNumeric(rt->base)) || 
+
+    bool is_valid_mul = (bin.op == OP_MUL) &&
+                        ((lt->base == STRINGS && isNumeric(rt->base)) ||
                          (isNumeric(lt->base) && rt->base == STRINGS));
     bool is_valid_add = (bin.op == OP_ADD) && (lt->base == STRINGS && rt->base == STRINGS);
 
@@ -62,7 +62,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
     }
 
     // Re-use a global type pointer if possible to save memory
-    n->type = new SA::Type(STRINGS, NULL); 
+    n->type = SA::currentArena().make<SA::Type>(STRINGS, nullptr);
     return n->type;
   }
 
@@ -81,7 +81,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
               return n->type;
           }
       }
-      n->type = new SA::Type(BOOL, NULL);
+      n->type = SA::currentArena().make<SA::Type>(BOOL, nullptr);
       return n->type;
 
     case OP_AND: case OP_OR:
@@ -91,7 +91,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
         n->type = SA::Type::poison();
         return n->type;
       }
-      n->type = new SA::Type(BOOL, NULL);
+      n->type = SA::currentArena().make<SA::Type>(BOOL, nullptr);
       return n->type;
 
     default:
@@ -113,7 +113,7 @@ SA::Type* Semantic::binop(ASTNode *n, SA::Type* type) {
 
       // Promote returns the dominant base type (e.g., f64 > i32)
       DataTypes promted_t = promote(lt->base, rt->base);
-      n->type = n->type->base == promted_t ? n->type : new SA::Type(promted_t, NULL);
+      n->type = n->type->base == promted_t ? n->type : SA::currentArena().make<SA::Type>(promted_t, nullptr);
       return n->type;
   }
 }

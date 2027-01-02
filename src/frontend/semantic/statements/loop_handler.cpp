@@ -108,7 +108,7 @@ SA::Type *Semantic::checkRange(ASTNode *n, SA::Type *type) {
 
   // The type of the range itself is a RANGE with the promoted numeric type as
   // its inner type
-  n->type = new SA::Type(RANGE, new SA::Type(promoted_base_type, nullptr));
+  n->type = SA::currentArena().make<SA::Type>(RANGE, SA::currentArena().make<SA::Type>(promoted_base_type, nullptr));
   return n->type;
 }
 

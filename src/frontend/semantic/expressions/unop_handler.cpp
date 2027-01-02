@@ -35,7 +35,7 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
       Semantic::typeError(n, "Operator ! expects bool");
       return n->type;
     }
-    n->type = new SA::Type(BOOL, nullptr);
+    n->type = SA::currentArena().make<SA::Type>(BOOL, nullptr);
     return n->type;
 
   case OP_ADDR:{
@@ -45,7 +45,7 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
       return n->type;
     }
 
-    n->type = new SA::Type(PTR, t);
+    n->type = SA::currentArena().make<SA::Type>(PTR, t);
     auto node = getBaseVar(unop.operand->as<std::string>().c_str());
     if (!node)
       return nullptr;
@@ -86,7 +86,7 @@ SA::Type* Semantic::unop(ASTNode *n, SA::Type* type) {
    */
   if (unop.operand && unop.operand->kind == AST_NUM &&
       unop.operand->type->base == UNKNOWN) {
-    unop.operand->type = new SA::Type(I32, NULL);
+    unop.operand->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     t = unop.operand->type;
   }
 

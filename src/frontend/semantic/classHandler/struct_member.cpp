@@ -52,7 +52,7 @@ SA::Type *Semantic::checkStructMember(ASTNode *n) {
     return nullptr;
   if (targetType->kind == SA::PRIMITIVE && targetType->base == LIST &&
       member.name == "size") {
-    n->type = new SA::Type(I32, nullptr);
+    n->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     return n->type;
   }
   if (targetType->kind != SA::USER_DEFINED || !targetType->objType) {

@@ -42,7 +42,7 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
   if (!target_type ||
       (target_type->kind == SA::PRIMITIVE &&
        (target_type->base == UNKNOWN || target_type->base == ANY))) {
-    target_type = new SA::Type(LIST, nullptr);
+    target_type = SA::currentArena().make<SA::Type>(LIST, nullptr);
   } else if (target_type->kind != SA::PRIMITIVE ||
              target_type->base != LIST) {
     return nullptr;
@@ -53,8 +53,8 @@ SA::Type *Semantic::listHandle(ASTNode *n, SA::Type *target_type) {
 
   // 2. Iterate through the elements
   auto &list = n->as<ASTList>();
-  if (list.elements) {
-    for (ASTNode *element : *list.elements) {
+  {
+    for (ASTNode *element : list.elements) {
       if (!element)
         continue;
 
@@ -151,7 +151,7 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
     // We MUST NOT pass the list's inner type here, as indices are always integers.
     // If it's a literal number with no type yet, default it to I32.
     if (expr->kind == AST_NUM && (!expr->type || expr->type->base == UNKNOWN)) 
-      expr->type = new SA::Type(I32, nullptr);
+      expr->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     
     SA::Type *idx_type = checkExpr(expr);
 
@@ -170,7 +170,7 @@ SA::Type *Semantic::idxHandle(ASTNode *n) {
       break;
     }
     current_idx = current_idx->next;
-    target_base = target_base->inner ? target_base->inner : new SA::Type(CHARACTER, nullptr);
+    target_base = target_base->inner ? target_base->inner : SA::currentArena().make<SA::Type>(CHARACTER, nullptr);
   }
 
   // 3. Resolve the element type
@@ -253,7 +253,7 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
     ASTNode *indexNode = index->exprNode;
     if (indexNode->kind == AST_NUM &&
         (!indexNode->type || indexNode->type->base == UNKNOWN))
-      indexNode->type = new SA::Type(I32, nullptr);
+      indexNode->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     SA::Type *indexType = checkExpr(indexNode);
     if (!indexType || !Semantic::isNumeric(indexType->base) ||
         is_float(indexNode)) {
@@ -278,7 +278,7 @@ void Semantic::idxAssign(ASTNode *&n, ASTNode *&lhs, SA::Type *&final_type) {
     // IMPORTANT: The index MUST be an integer. 
     // Ensure numeric literals used as indices default to I32.
     if (curr_idx->exprNode->kind == AST_NUM && (!curr_idx->exprNode->type || curr_idx->exprNode->type->base == UNKNOWN))
-        curr_idx->exprNode->type = new SA::Type(I32, nullptr);
+        curr_idx->exprNode->type = SA::currentArena().make<SA::Type>(I32, nullptr);
     SA::Type *itype = checkExpr(curr_idx->exprNode); 
 
     if (!itype || !Semantic::isNumeric(itype->base) || is_float(curr_idx->exprNode)) {

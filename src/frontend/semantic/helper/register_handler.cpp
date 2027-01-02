@@ -12,8 +12,8 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
 
   if (n->kind == AST_BLOCK) {
     const auto &block = n->as<ASTBlock>();
-    if (block.stmts) {
-      for (ASTNode *stmt : *block.stmts)
+    {
+      for (ASTNode *stmt : block.stmts)
         regGlobalVarAndFn(stmt);
     }
     return;
@@ -31,8 +31,8 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
         else if (ctx->sym.structDefinition(className) != classNode)
           panic(n->loc, SEM_VAR_REDECL, className);
       }
-      if (classDecl.methods) {
-        for (ASTNode *method : *classDecl.methods)
+      {
+        for (ASTNode *method : classDecl.methods)
           regGlobalVarAndFn(method);
       }
       return;
@@ -45,8 +45,8 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     // Methods use the existing function registry for now. This makes their
     // signatures visible before any function body is checked, like top-level
     // functions. HIR lowering can later turn them into ordinary functions.
-    if (classDecl.methods) {
-      for (ASTNode *method : *classDecl.methods)
+    {
+      for (ASTNode *method : classDecl.methods)
         regGlobalVarAndFn(method);
     }
     return;
@@ -64,11 +64,11 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     }
 
     bool is_illegal = false;
-    for (size_t i = 0; i < fn_def.params->size(); ++i) {
-      const SA::Param &param = fn_def.params->at(i);
+    for (size_t i = 0; i < fn_def.params.size(); ++i) {
+      const SA::Param &param = fn_def.params.at(i);
       if (param.is_variadic) {
-        bool paramTyAreEq = i + 1 < fn_def.params->size() &&
-            typesAreEqual(param.type->inner, fn_def.params->at(i + 1).type->inner);
+        bool paramTyAreEq = i + 1 < fn_def.params.size() &&
+            typesAreEqual(param.type->inner, fn_def.params.at(i + 1).type->inner);
         if(paramTyAreEq)
           panic(n->loc, SEM_OTHER_ERROR, "both datatype of same kind is ambigous for varg param");
         
@@ -82,12 +82,12 @@ void Semantic::regGlobalVarAndFn(ASTNode *n) {
     FnSymbol *f = new FnSymbol;
     f->name = strdup(fn_name);
     f->ret = n->type; // e.g., I32, VOID, PTR
-    f->paramCount = fn_def.params->size();
+    f->paramCount = fn_def.params.size();
 
     // Transfer parameter types to symbol record
     f->params = (SA::Param *)calloc((size_t)f->paramCount, sizeof(SA::Param));
     for (int i = 0; i < f->paramCount; ++i)
-      f->params[i] = fn_def.params->at(i);
+      f->params[i] = fn_def.params.at(i);
 
     // Push into the global functional index map
     ctx->sym.fnDeclareAs(n, fn_name);
@@ -104,8 +104,8 @@ void Semantic::registerGlobalVariables(ASTNode *n) {
 
   if (n->kind == AST_BLOCK) {
     const auto &block = n->as<ASTBlock>();
-    if (block.stmts) {
-      for (ASTNode *stmt : *block.stmts)
+      {
+      for (ASTNode *stmt : block.stmts)
         registerGlobalVariables(stmt);
     }
     return;

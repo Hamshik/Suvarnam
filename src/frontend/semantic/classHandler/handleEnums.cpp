@@ -99,9 +99,7 @@ const char *enumVariantName(ASTNode *variant) {
 
 bool checkEnumPayload(Semantic &semantic, ASTNode *variant) {
   const auto &call = variant->as<ASTCall>();
-  if (!call.args)
-    return true;
-  for (ASTNode *argument : *call.args) {
+  for (ASTNode *argument : call.args) {
     if (!argument)
       continue;
     SA::Type *argumentType = semantic.checkExpr(argument);
@@ -166,21 +164,21 @@ bool Semantic::checkEnumClassConstructor(const std::string &enumName,
 bool Semantic::checkEnumClassVariant(ASTNode *variant, SA::Type *enumType,
                                      FnSymbol *constructor,
                                      const ResolvedSig &signature) {
-  std::vector<ASTNode *> *args = variant->kind == AST_ENUM_WITH_ARGS_IDENT
-                                     ? variant->as<ASTCall>().args
-                                     : nullptr;
+  const std::vector<ASTNode *> *args = variant->kind == AST_ENUM_WITH_ARGS_IDENT
+                                           ? &variant->as<ASTCall>().args
+                                           : nullptr;
   if (!constructor) {
     if (args && !args->empty()) {
       panic(variant->loc, SEM_CALL_UNDEF_FN, "init");
       return false;
     }
   } else {
-    ASTNode callNode(AST_CALL);
-    auto &call = callNode.as<ASTCall>();
+    ASTNode *callNode = makeASTNode(AST_CALL);
+    auto &call = callNode->as<ASTCall>();
     call.name = "init";
-    call.args = args;
-    callNode.loc = variant->loc;
-    if (!checkCallArguments(&callNode, signature, constructor, 1))
+    if (args) call.args = *args;
+    callNode->loc = variant->loc;
+    if (!checkCallArguments(callNode, signature, constructor, 1))
       return false;
   }
   variant->type = enumType;
@@ -251,15 +249,15 @@ SA::Type *Semantic::checkEnum(ASTNode *n, SA::Type *&type) {
       !checkEnumClassConstructor(enumName, constructor, constructorSig))
     return nullptr;
 
-  auto *enumType = new SA::Type(&enumName, nullptr);
+  auto *enumType = SA::currentArena().make<SA::Type>(&enumName, nullptr);
   n->type = type = enumType;
 
   std::unordered_set<std::string> seenVariants;
   EnumValueState valueState;
-  valueState.type = new SA::Type(I32, nullptr);
+  valueState.type = SA::currentArena().make<SA::Type>(I32, nullptr);
   const std::vector<ASTNode *> emptyVariants;
   const std::vector<ASTNode *> &variants =
-      enums.fields ? *enums.fields : emptyVariants;
+      enums.fields;
 
   for (ASTNode *variant : variants) {
     const bool hasArgs = variant->kind == AST_ENUM_WITH_ARGS_IDENT;
