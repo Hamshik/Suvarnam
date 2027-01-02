@@ -1,6 +1,7 @@
 #pragma once
 
 #include "enums.h"
+#include "utils/arena.hpp"
 #include <cstddef>
 #include <cstring>
 #include <sstream>
@@ -124,9 +125,11 @@ struct Type {
   bool isArrayPtr = false;
 
   Type(DataTypes base, Type *inner) : kind(PRIMITIVE), base(base), inner(inner) {}
-  Type(std::string* objType, Type *inner) : kind(USER_DEFINED), objType(new std::string(*objType)), inner(inner) {}
+  Type(std::string* objType, Type *inner)
+      : kind(USER_DEFINED),
+        objType(SA::currentArena().make<std::string>(*objType)), inner(inner) {}
 
-  static Type *poison() { return new Type(POISON, nullptr); }
+  static Type *poison() { return SA::currentArena().make<Type>(POISON, nullptr); }
   inline bool isPoisonTy() const { return kind == PRIMITIVE && base == POISON;} 
 
 };
@@ -161,6 +164,8 @@ struct ParamList {
 
 class CompilerContext {
 public:
+  // Owns compiler IR and semantic allocations for this compilation.
+  Arena arena;
   Semantic& semantic;
   SemanticSymTable& sym;
   // Pass stream directly to Scanner instead of messing with std::cin
