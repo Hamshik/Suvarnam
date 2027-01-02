@@ -5,7 +5,7 @@ fnBlock:
 ;
 
 opt_ret_type:
-    /* empty */                 { $$ = new SA::Type(VOID, nullptr); }
+    /* empty */                 { $$ = SA::currentArena().make<SA::Type>(VOID, nullptr); }
     | ARROW types      { $$ = $types; }
 ;
 
@@ -94,13 +94,13 @@ params:
 
 param:
     VAR types param_tail {
-        $param_tail->type = $param_tail->is_variadic ? new SA::Type(LIST, $types) : $types;
+        $param_tail->type = $param_tail->is_variadic ? SA::currentArena().make<SA::Type>(LIST, $types) : $types;
         $param_tail->type->ismut = true;
         $param_tail->ismut = true;
         $$ = $param_tail;
     }
     | LET types param_tail {
-        $param_tail->type = $param_tail->is_variadic ? new SA::Type(LIST, $types) : $types;
+        $param_tail->type = $param_tail->is_variadic ? SA::currentArena().make<SA::Type>(LIST, $types) : $types;
         $param_tail->type->ismut = true;
         $param_tail->ismut = false;
         $$ = $param_tail;

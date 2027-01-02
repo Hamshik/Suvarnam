@@ -49,7 +49,7 @@
 %type <ASTNode*> for_error while_error if_error
 %type <ASTNode*> block ifStmt for_stmt for_iterable while_stmt whileAssign import_stmt
 %type <ASTNode*> fnDef param param_tail return_stmt list_stmt exprStmt topLevelStmt index_stmt fnBlock
-%type <ASTNode*> assign_expr expr assignment program range structs field optFieldVal 
+%type <ASTNode*> assign_expr expr assignment program range structs field optFieldVal
 %type <ASTNode*> enumIdent enumClassIdent enums classInit classInitField delExpr newExpr classMember optIdent
 %type <std::vector<ASTNode*>*> topLevelStmts import_list expr_stmts optArgs args enumIdents enumClassIdents classInitFields classMembers
 %type <bool> isMut
@@ -72,7 +72,7 @@
 %left PLUS MINUS
 %left STAR SLASH MOD
 %right POWER
-%left INC DEC 
+%left INC DEC
 %left NOT BITNOT
 %right DEL
 %left LSQUARE RSQUARE
@@ -156,7 +156,7 @@ import_list:
       {
           $$ = $imports ? $imports : new std::vector<ASTNode*>();
           if ($import_stmt) $$->push_back($import_stmt);
-      }    
+      }
 ;
 
 expr_stmts:
@@ -188,22 +188,22 @@ ifStmt:
 
 types:
     DATATYPES {
-        $$ = new SA::Type($DATATYPES, nullptr); 
+        $$ = SA::currentArena().make<SA::Type>($DATATYPES, nullptr);
     }
     | IDENTIFIER[id] {
-        $$ = new SA::Type(new std::string($id->as<std::string>()), nullptr);
+        $$ = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>($id->as<std::string>()), nullptr);
         ast_free($id);
     }
     | types[innerType] LSQUARE optLsSize RSQUARE {
-        $$ = new SA::Type(LIST, $innerType);
-        $$->size = $optLsSize; 
+        $$ = SA::currentArena().make<SA::Type>(LIST, $innerType);
+        $$->size = $optLsSize;
     }
     | types[innerType] AMP %prec AMP {
         if (pointerDepth($innerType) >= 3) {
             panic(@AMP, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
             $$ = (SA::Type *)nullptr;
         } else {
-            $$ = new SA::Type(PTR, $innerType);
+            $$ = SA::currentArena().make<SA::Type>(PTR, $innerType);
         }
     }
     | types[innerType] AND %prec AMP {
@@ -211,8 +211,8 @@ types:
             panic(@AND, PARSE_SYNTAX, "Pointer types may have at most 3 levels");
             $$ = (SA::Type *)nullptr;
         } else {
-            SA::Type* firstPtr = new SA::Type(PTR, $innerType);
-            $$ = new SA::Type(PTR, firstPtr);
+            SA::Type* firstPtr = SA::currentArena().make<SA::Type>(PTR, $innerType);
+            $$ = SA::currentArena().make<SA::Type>(PTR, firstPtr);
         }
     }
 ;

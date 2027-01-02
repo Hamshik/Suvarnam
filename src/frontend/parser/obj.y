@@ -23,14 +23,14 @@ classMember:
     | classCtorPrefix optIdent LPAREN optParams RPAREN fnBlock
       {
           $$ = newFn("init", $optParams.params, $optParams.count,
-                     new SA::Type(VOID, nullptr), $fnBlock, @$);
+                     SA::currentArena().make<SA::Type>(VOID, nullptr), $fnBlock, @$);
           setFnModifiers($$, $classCtorPrefix.isStatic, $classCtorPrefix.access, $classCtorPrefix.hasAccess);
           markClassMethod($$, $optIdent ? $optIdent->as<std::string>().c_str() : nullptr);
           ast_free($optIdent);
       }
     | classDtorPrefix optIdent LPAREN RPAREN fnBlock
       {
-          $$ = newFn("del", nullptr, 0, new SA::Type(VOID, nullptr),
+          $$ = newFn("del", nullptr, 0, SA::currentArena().make<SA::Type>(VOID, nullptr),
                      $fnBlock, @$);
           setFnModifiers($$, $classDtorPrefix.isStatic, $classDtorPrefix.access, $classDtorPrefix.hasAccess);
           markClassMethod($$, $optIdent ? $optIdent->as<std::string>().c_str() : nullptr);
