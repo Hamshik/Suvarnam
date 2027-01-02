@@ -25,7 +25,6 @@ void partitionClassMembers(std::vector<ASTNode*> *members,
             const auto &accessLabel = member->as<ASTAccessLabel>();
             lists.fieldAccess = accessLabel.access;
             lists.methodAccess = accessLabel.access;
-            delete member;
             continue;
         }
         if (member->kind == AST_FIELD) {
@@ -54,24 +53,24 @@ void partitionClassMembers(std::vector<ASTNode*> *members,
         fn_def.otherInfo->symbolName = fn_def.otherInfo->owner + "::" + fn_def.name;
 
         if (!fn_def.otherInfo->isStatic) {
-            if (!fn_def.params)
-                fn_def.params = new std::vector<SA::Param>();
-            auto *classType = new SA::Type(new std::string(className), nullptr);
+            auto *classType = SA::currentArena().make<SA::Type>(SA::currentArena().make<std::string>(className), nullptr);
             SA::Param selfParam;
             selfParam.name = strdup("self");
-            selfParam.type = new SA::Type(PTR, classType);
-            fn_def.params->insert(fn_def.params->begin(), selfParam);
+            selfParam.type = SA::currentArena().make<SA::Type>(PTR, classType);
+            fn_def.params.insert(fn_def.params.begin(), selfParam);
         }
         appendClassMember(lists.methods, member);
     }
-    delete members;
 }
 
 ASTNode* newEnum(ASTNode* name, std::vector<ASTNode*>* enumArgs, SA::Location loc, bool isClass, std::vector<ASTNode*>* classMembers){
-    ASTNode* node = new ASTNode(AST_ENUM);
+    ASTNode* node = makeASTNode(AST_ENUM);
     auto &enums = node->as<ASTEnum>();
     enums.name = name;
-    enums.fields = enumArgs ? enumArgs : new std::vector<ASTNode*>();
+    if (enumArgs) {
+        enums.fields = std::move(*enumArgs);
+        delete enumArgs;
+    }
     enums.isClass = isClass;
     enums.classNode =
         isClass && name && name->kind == AST_VAR && !name->as<std::string>().empty()
@@ -82,7 +81,7 @@ ASTNode* newEnum(ASTNode* name, std::vector<ASTNode*>* enumArgs, SA::Location lo
 }
 
 ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc){
-    ASTNode *node = new ASTNode(AST_ENUM_IDENT);
+    ASTNode *node = makeASTNode(AST_ENUM_IDENT);
     auto &assign = node->as<ASTAssign>();
     assign.lhs = name;
     assign.rhs = value;
@@ -95,10 +94,13 @@ ASTNode* newEnumIdent(ASTNode* name, ASTNode* value, SA::Location loc){
 }
 
 ASTNode* newEnumClassIdent(ASTNode* name, std::vector<ASTNode*>* args, SA::Location loc){
-    ASTNode* node = new ASTNode(AST_ENUM_WITH_ARGS_IDENT);
-    node->type = new SA::Type(UNKNOWN, NULL);
+    ASTNode* node = makeASTNode(AST_ENUM_WITH_ARGS_IDENT);
+    node->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr);
     auto &call = node->as<ASTCall>();
-    call.args = args;
+    if (args) {
+        call.args = std::move(*args);
+        delete args;
+    }
     call.name = name->as<ASTLiteral>().raw;
     node->loc = loc;
     return node;

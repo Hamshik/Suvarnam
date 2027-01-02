@@ -7,8 +7,8 @@
 
 
 ASTNode* newNum(const char *rawval, DataTypes datatype, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_NUM);
-    node->type = new SA::Type(datatype, NULL);
+    ASTNode *node = makeASTNode(AST_NUM);
+    node->type = SA::currentArena().make<SA::Type>(datatype, nullptr);
     if (node->type) node->type->size = 0; // Initialize to prevent garbage values
     node->loc = loc;
     auto &lit = node->as<ASTLiteral>();
@@ -18,8 +18,8 @@ ASTNode* newNum(const char *rawval, DataTypes datatype, SA::Location loc) {
 }
 
 ASTNode *newStr(char *rawval, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_STR);
-    node->type = new SA::Type(STRINGS, NULL);
+    ASTNode *node = makeASTNode(AST_STR);
+    node->type = SA::currentArena().make<SA::Type>(STRINGS, nullptr);
     auto &lit = node->as<ASTLiteral>();
     lit.raw = rawval ? rawval : "";
     lit.len = lit.raw.size();
@@ -29,8 +29,8 @@ ASTNode *newStr(char *rawval, SA::Location loc) {
 }
 
 ASTNode *newChar(const char *bytes, size_t len, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_CHAR);
-    node->type = new SA::Type(CHARACTER, NULL);
+    ASTNode *node = makeASTNode(AST_CHAR);
+    node->type = SA::currentArena().make<SA::Type>(CHARACTER, nullptr);
     node->loc = loc;
     auto &lit = node->as<ASTLiteral>();
     lit.len = len;
@@ -40,8 +40,8 @@ ASTNode *newChar(const char *bytes, size_t len, SA::Location loc) {
 }
 
 ASTNode* newBool(bool val, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_BOOL);
-    node->type = new SA::Type(BOOL, NULL);
+    ASTNode *node = makeASTNode(AST_BOOL);
+    node->type = SA::currentArena().make<SA::Type>(BOOL, nullptr);
     if (node->type) node->type->size = 1;
     node->loc = loc;
     auto &lit = node->as<ASTLiteral>();
@@ -51,16 +51,16 @@ ASTNode* newBool(bool val, SA::Location loc) {
 }
 
 ASTNode *newNull(SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_NULL);
-    node->type = new SA::Type(PTR, nullptr);
+    ASTNode *node = makeASTNode(AST_NULL);
+    node->type = SA::currentArena().make<SA::Type>(PTR, nullptr);
     node->loc = loc;
     return node;
 }
 
 ASTNode *newTernary(ASTNode *cond, ASTNode *thenExpr, ASTNode *elseExpr,
                     SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_TERNARY);
-    node->type = new SA::Type(UNKNOWN, nullptr);
+    ASTNode *node = makeASTNode(AST_TERNARY);
+    node->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr);
     auto &ternary = node->as<ASTTernary>();
     ternary.cond = cond;
     ternary.thenExpr = thenExpr;
@@ -70,21 +70,21 @@ ASTNode *newTernary(ASTNode *cond, ASTNode *thenExpr, ASTNode *elseExpr,
 }
 
 ASTNode* newVar(const char *name, DataTypes datatype, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_VAR);
+    ASTNode *node = makeASTNode(AST_VAR);
     node->isglobal = name && name[0] == '@';
     node->as<std::string>() = name ? (node->isglobal ? name + 1 : name) : "";
-    node->type = new SA::Type(datatype, NULL);
+    node->type = SA::currentArena().make<SA::Type>(datatype, nullptr);
     if (node->type) node->type->size = 0;
     node->loc = loc;
     return node;
 }
 
 ASTNode* newUnop(ASTNode *operand, SA::Location loc, OP_kind_t op) {
-    ASTNode *node = new ASTNode(AST_UNOP);
+    ASTNode *node = makeASTNode(AST_UNOP);
     auto &unop = node->as<ASTUnop>();
     unop.op = op;
     // Unary ops usually inherit the type of the operand
-    node->type = new SA::Type(operand->type->base, operand->type->inner);
+    node->type = SA::currentArena().make<SA::Type>(operand->type->base, operand->type->inner);
     if (node->type) node->type->size = operand->type->size;
     unop.operand = operand;
     node->loc = loc;
@@ -92,8 +92,8 @@ ASTNode* newUnop(ASTNode *operand, SA::Location loc, OP_kind_t op) {
 }
 
 ASTNode* newBinop(ASTNode *left, ASTNode *right, SA::Location loc, OP_kind_t op) {
-    ASTNode *node = new ASTNode(AST_BINOP);
-    node->type = new SA::Type(UNKNOWN, NULL); // Resolved during semantic analysis
+    ASTNode *node = makeASTNode(AST_BINOP);
+    node->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr); // Resolved during semantic analysis
     if (node->type) node->type->size = 0;
     auto &bin = node->as<ASTBinop>();
     bin.op = op;
@@ -129,7 +129,7 @@ ASTNode *newComparisonExpr(ASTNode *left, ASTNode *right, SA::Location loc,
 }
 
 ASTNode* newAssign(ASTNode *lhs, ASTNode *rhs, SA::Type* datatype, bool is_mutable, SA::Location loc, OP_kind_t op) {
-    ASTNode *node = new ASTNode(AST_ASSIGN);
+    ASTNode *node = makeASTNode(AST_ASSIGN);
     auto &assign = node->as<ASTAssign>();
     assign.op = op;
     assign.lhs = lhs;
@@ -143,15 +143,18 @@ ASTNode* newAssign(ASTNode *lhs, ASTNode *rhs, SA::Type* datatype, bool is_mutab
 }
 
 ASTNode* newBlock(std::vector<ASTNode*> *stmts, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_BLOCK);
-    node->as<ASTBlock>().stmts = stmts ? stmts : new std::vector<ASTNode*>();
+    ASTNode *node = makeASTNode(AST_BLOCK);
+    if (stmts) {
+        node->as<ASTBlock>().stmts = std::move(*stmts);
+        delete stmts;
+    }
     node->type = NULL; // Explicitly NULL as BLOCK represents a block/flow, not a value
     node->loc = loc;
     return node;
 }
 
 ASTNode* newIf(ASTNode *cond, ASTNode *thenB, ASTNode *elseB, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_IF);
+    ASTNode *node = makeASTNode(AST_IF);
     auto &ifnode = node->as<ASTIf>();
     ifnode.cond = cond;
     ifnode.thenBranch = thenB;
@@ -163,29 +166,32 @@ ASTNode* newIf(ASTNode *cond, ASTNode *thenB, ASTNode *elseB, SA::Location loc) 
 
 
 ASTNode* newList(std::vector<ASTNode*> *elements, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_LIST);
+    ASTNode *node = makeASTNode(AST_LIST);
     auto &list = node->as<ASTList>();
-    list.elements = elements ? elements : new std::vector<ASTNode*>();
-    list.count = list.elements->size();
-    node->type = new SA::Type(LIST, NULL); // Base list type
+    if (elements) {
+        list.elements = std::move(*elements);
+        delete elements;
+    }
+    list.count = list.elements.size();
+    node->type = SA::currentArena().make<SA::Type>(LIST, nullptr); // Base list type
     if (node->type) node->type->size = 0;
     node->loc = loc;
     return node;
 }
 
 ASTNode* newIdx(ASTNode *target, SA::idxExpr *index, bool islhs , SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_INDEX);
+    ASTNode *node = makeASTNode(AST_INDEX);
     auto &idx = node->as<ASTIndex>();
     idx.target = target;
     idx.idx = index;
     idx.islhs = islhs;
-    node->type = new SA::Type(UNKNOWN, NULL); // Sub-type resolved during semantic analysis
+    node->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr); // Sub-type resolved during semantic analysis
     node->loc = loc;
     return node;
 }
 
 ASTNode* newImport(const char *path, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_IMPORT);
+    ASTNode *node = makeASTNode(AST_IMPORT);
     node->as<std::string>() = path ? path : "";
     node->type = NULL;
     node->loc = loc;

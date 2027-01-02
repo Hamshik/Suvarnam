@@ -1,16 +1,15 @@
 #include "shared/nodes.h"
 
 ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *ret_type, ASTNode *body, SA::Location loc){
-    ASTNode *node = new ASTNode(AST_FN);
+    ASTNode *node = makeASTNode(AST_FN);
     auto &fn_def = node->as<ASTFnDef>();
     fn_def.name = name ? name : "";
     fn_def.otherInfo->symbolName = fn_def.name;
     fn_def.otherInfo->isStatic = false;
     fn_def.otherInfo->access = ACCESS_PUBLIC;
     fn_def.otherInfo->hasExplicitAccess = false;
-    fn_def.params = new std::vector<SA::Param>();
     if (params && paramCount > 0)
-        fn_def.params->assign(params, params + paramCount);
+        fn_def.params.assign(params, params + paramCount);
     fn_def.body = body;
     node->type = ret_type; // The type of a function definition is its return type
     node->loc = loc;
@@ -18,12 +17,12 @@ ASTNode *newFn(const char *name, SA::Param *params, int paramCount, SA::Type *re
 }
 
 ASTNode* newFnCall(const char *name, std::vector<ASTNode*> *args, SA::Location loc){
-    ASTNode *node = new ASTNode(AST_CALL);
+    ASTNode *node = makeASTNode(AST_CALL);
     auto &call = node->as<ASTCall>();
     call.name = name ? name : "";
-    call.args = args;
+    if (args) { call.args = std::move(*args); delete args; }
     call.otherInfo->receiver = nullptr;
-    node->type = new SA::Type(UNKNOWN, NULL); // To be resolved by semantic pass
+    node->type = SA::currentArena().make<SA::Type>(UNKNOWN, nullptr); // To be resolved by semantic pass
     node->loc = loc;
     return node;
 }
@@ -43,7 +42,7 @@ ASTNode *newStaticMethodCall(const char *className, const char *name,
 }
 
 ASTNode* newRet(ASTNode *value, SA::Location loc) {
-    ASTNode *node = new ASTNode(AST_RETURN);
+    ASTNode *node = makeASTNode(AST_RETURN);
     node->as<ASTRet>().value = value;
     node->type = value ? value->type : NULL;
     node->loc = loc;

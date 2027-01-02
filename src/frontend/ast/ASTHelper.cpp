@@ -1,6 +1,7 @@
 #include "shared/enums.h"
 #include "shared/structs.h"
 #include <stdlib.h>
+#include <type_traits>
 
 void ast_free(ASTNode *n) {
     if (!n) return;
@@ -26,11 +27,8 @@ void ast_free(ASTNode *n) {
 
         case AST_BLOCK: {
             auto &block = n->as<ASTBlock>();
-            if (block.stmts) {
-                for (ASTNode *stmt : *block.stmts)
-                    ast_free(stmt);
-                delete block.stmts;
-            }
+            for (ASTNode *stmt : block.stmts)
+                ast_free(stmt);
             break;
         }
 
@@ -59,23 +57,16 @@ void ast_free(ASTNode *n) {
 
         case AST_FN: {
             auto &fn_def = n->as<ASTFnDef>();
-            if (fn_def.params) {
-                for (const SA::Param &param : *fn_def.params)
-                    free(param.name);
-                delete fn_def.params;
-            }
             ast_free(fn_def.body);
             break;
         }
 
         case AST_CALL: {
             auto &call = n->as<ASTCall>();
-            if (call.args) {
-                for (ASTNode *arg : *call.args)
-                    ast_free(arg);
-                delete call.args;
-            }
-            ast_free(call.otherInfo->receiver);
+            for (ASTNode *arg : call.args)
+                ast_free(arg);
+            if (call.otherInfo)
+                ast_free(call.otherInfo->receiver);
             break;
         }
 
@@ -89,40 +80,22 @@ void ast_free(ASTNode *n) {
 
         case AST_CLASS: {
             auto &classDecl = n->as<ASTClassDecl>();
-            if (classDecl.fields) {
-                for (ASTNode *f : *classDecl.fields) ast_free(f);
-                delete classDecl.fields;
-            }
-            if (classDecl.methods) {
-                for (ASTNode *m : *classDecl.methods) ast_free(m);
-                delete classDecl.methods;
-            }
-            if (classDecl.staticFields) {
-                for (ASTNode *sf : *classDecl.staticFields) ast_free(sf);
-                delete classDecl.staticFields;
-            }
+            for (ASTNode *f : classDecl.fields) ast_free(f);
+            for (ASTNode *m : classDecl.methods) ast_free(m);
+            for (ASTNode *sf : classDecl.staticFields) ast_free(sf);
             break;
         }
 
         case AST_CLASS_INIT: {
             auto &classInit = n->as<ASTClassInit>();
-            if (classInit.fields) {
-                for (ASTNode *f : *classInit.fields) ast_free(f);
-                delete classInit.fields;
-            }
+            for (ASTNode *f : classInit.fields) ast_free(f);
             break;
         }
 
         case AST_NEW: {
             auto &newExpr = n->as<ASTNewExpr>();
-            if (newExpr.args) {
-                for (ASTNode *a : *newExpr.args) ast_free(a);
-                delete newExpr.args;
-            }
-            if (newExpr.fields) {
-                for (ASTNode *f : *newExpr.fields) ast_free(f);
-                delete newExpr.fields;
-            }
+            for (ASTNode *a : newExpr.args) ast_free(a);
+            for (ASTNode *f : newExpr.fields) ast_free(f);
             ast_free(newExpr.arraySize);
             break;
         }
@@ -139,25 +112,41 @@ void ast_free(ASTNode *n) {
             break;
     }
 
-    delete n;
 }
 
 ASTNode *cloneComparisonOperand(const ASTNode *source);
 
-std::vector<ASTNode *> *cloneNodeList(const std::vector<ASTNode *> *source) {
-    if (!source)
-        return nullptr;
-    auto *copy = new std::vector<ASTNode *>();
-    copy->reserve(source->size());
-    for (ASTNode *item : *source)
-        copy->push_back(cloneComparisonOperand(item));
+std::vector<ASTNode *> cloneNodeList(const std::vector<ASTNode *> &source) {
+    std::vector<ASTNode *> copy;
+    copy.reserve(source.size());
+    for (ASTNode *item : source)
+        copy.push_back(cloneComparisonOperand(item));
     return copy;
 }
 
 ASTNode *cloneComparisonOperand(const ASTNode *source) {
     if (!source)
         return nullptr;
-    ASTNode *copy = new ASTNode(*source);
+    ASTNode *copy = makeASTNode(source->kind);
+    std::visit(
+        [&](auto destinationPayload) {
+          if constexpr (std::is_pointer_v<decltype(destinationPayload)>) {
+            using Payload = std::remove_pointer_t<decltype(destinationPayload)>;
+            if (destinationPayload) {
+              if (auto sourcePayload =
+                      std::get_if<Payload *>(&source->data))
+                *destinationPayload = **sourcePayload;
+            }
+          }
+        },
+        copy->data);
+    copy->type = source->type;
+    copy->loc = source->loc;
+    copy->isglobal = source->isglobal;
+    copy->is_variadic = source->is_variadic;
+    copy->isDynamic = source->isDynamic;
+    copy->isComparisonChain = source->isComparisonChain;
+    copy->ismut = source->ismut;
     switch (source->kind) {
     case AST_VAR:
     case AST_NUM:
@@ -207,7 +196,11 @@ ASTNode *cloneComparisonOperand(const ASTNode *source) {
         auto &dstCall = copy->as<ASTCall>();
         const auto &srcCall = source->as<ASTCall>();
         dstCall.args = cloneNodeList(srcCall.args);
-        dstCall.otherInfo->receiver = cloneComparisonOperand(srcCall.otherInfo->receiver);
+        if (srcCall.otherInfo) {
+            dstCall.otherInfo = SA::currentArena().make<ColdCall>(*srcCall.otherInfo);
+            dstCall.otherInfo->receiver =
+                cloneComparisonOperand(srcCall.otherInfo->receiver);
+        }
         break;
     }
     case AST_NEW: {
@@ -235,7 +228,6 @@ ASTNode *cloneComparisonOperand(const ASTNode *source) {
         break;
     }
     default:
-        delete copy;
         return nullptr;
     }
     return copy;
