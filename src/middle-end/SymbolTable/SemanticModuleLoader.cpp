@@ -91,7 +91,7 @@ ASTMod *SemanticSymTable::loadMod(char *requested_path,
   std::string* previous_filename = file ? file->filename : nullptr;
   if (file) {
     file->source = source;
-    file->filename = new std::string(raw->path);
+    file->filename = SA::currentArena().make<std::string>(raw->path);
   }
 
   Importer* parser = new Importer(source, importer->getCtx());

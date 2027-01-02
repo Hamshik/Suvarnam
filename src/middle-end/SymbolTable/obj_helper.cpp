@@ -76,8 +76,8 @@ void flattenField(ASTNode *node, std::map<std::string, Fields> &fieldMap,
 
   if (node->kind == AST_CLASS) {
     const auto &classDecl = node->as<ASTClassDecl>();
-    flattenFieldList(classDecl.fields, fieldMap, fieldOrder, staticFieldMap);
-    flattenFieldList(classDecl.staticFields, fieldMap, fieldOrder,
+    flattenFieldList(&classDecl.fields, fieldMap, fieldOrder, staticFieldMap);
+    flattenFieldList(&classDecl.staticFields, fieldMap, fieldOrder,
                      staticFieldMap);
     return;
   }
@@ -120,7 +120,7 @@ exitcode_t flattenEnumIdent(ASTNode *node,
   if (!node)
     return SUCCESS;
   if (node->kind == AST_ENUM)
-    return flattenEnumVariants(node->as<ASTEnum>().fields, fieldMap, fieldOrder);
+    return flattenEnumVariants(&node->as<ASTEnum>().fields, fieldMap, fieldOrder);
   std::vector<ASTNode *> single{node};
   return flattenEnumVariants(&single, fieldMap, fieldOrder);
 }

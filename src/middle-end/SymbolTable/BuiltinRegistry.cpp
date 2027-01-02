@@ -10,14 +10,14 @@
 #define macro(val, str)  if (val) { \
         printf((str), (val)); \
     } \
-    return (SA::TypedVal){.type = new SA::Type(VOID, nullptr)};
+    return (SA::TypedVal){.type = SA::currentArena().make<SA::Type>(VOID, nullptr)};
 
 // Example Interpreter implementation for SA_print_list
 SA::TypedVal SA_print_list_interpreter(SA::TypedVal* args, int argc) {
     if (argc < 2) return (SA::TypedVal){0};
     // Implementation logic here...
     std::cout << "[Interpreter] Printing list at " << args[0].val.raw << std::endl;
-    return (SA::TypedVal){.type = new SA::Type(VOID, nullptr)};
+    return (SA::TypedVal){.type = SA::currentArena().make<SA::Type>(VOID, nullptr)};
 }
 
 SA::TypedVal println_str(SA::TypedVal* str, int argc) {
@@ -56,99 +56,99 @@ BuiltinFunction* BuiltinRegistry::lookup(const char* name) {
 void BuiltinRegistry::bootstrap() {
     // Register SA_print_list: void SA_print_list(list[any], i32)
     // Using new SA::Type to build the signature
-    SA::Type* void_ty = new SA::Type(VOID, nullptr);
+    SA::Type* void_ty = SA::currentArena().make<SA::Type>(VOID, nullptr);
 
     register_builtin(
-        "malloc", 
-        new SA::Type(PTR, void_ty),
-        { new SA::Param(new SA::Type(U128, nullptr)) }, 
+        "malloc",
+        SA::currentArena().make<SA::Type>(PTR, void_ty),
+        { new SA::Param(SA::currentArena().make<SA::Type>(U128, nullptr)) },
         nullptr
     );
 
     register_builtin(
         "_SA_malloc",
-        new SA::Type(PTR, nullptr),
-        { new SA::Param(new SA::Type(U64, nullptr)) },
+        SA::currentArena().make<SA::Type>(PTR, nullptr),
+        { new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)) },
         nullptr
     );
 
     register_builtin(
         "_SA_array_malloc",
-        new SA::Type(PTR, nullptr),
-        { new SA::Param(new SA::Type(U64, nullptr)),
-          new SA::Param(new SA::Type(U64, nullptr)) },
+        SA::currentArena().make<SA::Type>(PTR, nullptr),
+        { new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+          new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)) },
         nullptr
     );
 
-    register_builtin("_SA_array_length", new SA::Type(U64, nullptr),
-                     {new SA::Param(new SA::Type(PTR, nullptr))}, nullptr);
-    register_builtin("_SA_array_free", new SA::Type(VOID, nullptr),
-                     {new SA::Param(new SA::Type(PTR, nullptr))}, nullptr);
+    register_builtin("_SA_array_length", SA::currentArena().make<SA::Type>(U64, nullptr),
+                     {new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr))}, nullptr);
+    register_builtin("_SA_array_free", SA::currentArena().make<SA::Type>(VOID, nullptr),
+                     {new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr))}, nullptr);
     register_builtin(
-        "_SA_free_obj_array", new SA::Type(VOID, nullptr),
-        {new SA::Param(new SA::Type(PTR, nullptr)),
-         new SA::Param(new SA::Type(U64, nullptr)),
-         new SA::Param(new SA::Type(U64, nullptr)),
-         new SA::Param(new SA::Type(PTR, nullptr))},
+        "_SA_free_obj_array", SA::currentArena().make<SA::Type>(VOID, nullptr),
+        {new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr))},
         nullptr);
     register_builtin(
-        "_SA_free_ptr_array", new SA::Type(VOID, nullptr),
-        {new SA::Param(new SA::Type(PTR, nullptr)),
-         new SA::Param(new SA::Type(U64, nullptr)),
-         new SA::Param(new SA::Type(PTR, nullptr))},
+        "_SA_free_ptr_array", SA::currentArena().make<SA::Type>(VOID, nullptr),
+        {new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr))},
         nullptr);
     register_builtin(
-        "_SA_free_ptr_list", new SA::Type(VOID, nullptr),
-        {new SA::Param(new SA::Type(PTR, nullptr)),
-         new SA::Param(new SA::Type(U64, nullptr)),
-         new SA::Param(new SA::Type(PTR, nullptr))},
+        "_SA_free_ptr_list", SA::currentArena().make<SA::Type>(VOID, nullptr),
+        {new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+         new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr))},
         nullptr);
     register_builtin(
         "init_all_elems",
-        new SA::Type(VOID, nullptr),
-        { new SA::Param(new SA::Type(PTR, nullptr)),
-          new SA::Param(new SA::Type(U64, nullptr)),
-          new SA::Param(new SA::Type(U64, nullptr)),
-          new SA::Param(new SA::Type(PTR, nullptr)),
-          new SA::Param(new SA::Type(PTR, nullptr)) },
+        SA::currentArena().make<SA::Type>(VOID, nullptr),
+        { new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+          new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+          new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr)),
+          new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+          new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)) },
         nullptr
     );
 
     register_builtin(
         "_SA_free",
-        new SA::Type(VOID, nullptr),
-        { new SA::Param(new SA::Type(PTR, nullptr)) },
+        SA::currentArena().make<SA::Type>(VOID, nullptr),
+        { new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)) },
         nullptr
     );
 
     register_builtin(
         "_SA_free_ls",
-        new SA::Type(VOID, nullptr),
+        SA::currentArena().make<SA::Type>(VOID, nullptr),
         {
-            new SA::Param(new SA::Type(PTR, nullptr)),
-            new SA::Param(new SA::Type(U64, nullptr))
+            new SA::Param(SA::currentArena().make<SA::Type>(PTR, nullptr)),
+            new SA::Param(SA::currentArena().make<SA::Type>(U64, nullptr))
         },
         nullptr
     );
 
     register_builtin(
-        "printf", 
+        "printf",
         void_ty,
         {
-            new SA::Param(new SA::Type(STRINGS, nullptr)),
-            new SA::Param(true, new SA::Type(UNKNOWN, nullptr))
-        }, 
+            new SA::Param(SA::currentArena().make<SA::Type>(STRINGS, nullptr)),
+            new SA::Param(true, SA::currentArena().make<SA::Type>(UNKNOWN, nullptr))
+        },
         nullptr
     );
-    
+
         // Provide a runtime helper that returns a null-terminated UTF-8 byte
         // sequence for a single character at `idx` inside a string.
         register_builtin(
             "_SA_getCharAt",
-            new SA::Type(PTR, nullptr),
+            SA::currentArena().make<SA::Type>(PTR, nullptr),
             {
-                new SA::Param(new SA::Type(STRINGS, nullptr)),
-                new SA::Param(new SA::Type(I64, nullptr))
+                new SA::Param(SA::currentArena().make<SA::Type>(STRINGS, nullptr)),
+                new SA::Param(SA::currentArena().make<SA::Type>(I64, nullptr))
             },
             nullptr
         );
@@ -156,8 +156,8 @@ void BuiltinRegistry::bootstrap() {
     // Encode a Unicode code point (CHARACTER) into a UTF-8 byte sequence
     register_builtin(
         "SA_encode_cp",
-        new SA::Type(PTR, nullptr),
-        { new SA::Param(new SA::Type(CHARACTER, nullptr)) },
+        SA::currentArena().make<SA::Type>(PTR, nullptr),
+        { new SA::Param(SA::currentArena().make<SA::Type>(CHARACTER, nullptr)) },
         nullptr
     );
 

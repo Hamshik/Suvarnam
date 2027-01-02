@@ -25,9 +25,9 @@ SA::Type *cloneType(const SA::Type *type) {
   if (type->kind == SA::USER_DEFINED) {
     if (!type->objType)
       return nullptr;
-    return new SA::Type(type->objType, cloneType(type->inner));
+    return SA::currentArena().make<SA::Type>(type->objType, cloneType(type->inner));
   }
-  auto *copy = new SA::Type(type->base, cloneType(type->inner));
+  auto *copy = SA::currentArena().make<SA::Type>(type->base, cloneType(type->inner));
   copy->size = type->size;
   copy->ismut = type->ismut;
   copy->isArrayPtr = type->isArrayPtr;
@@ -238,12 +238,12 @@ bool SemanticSymTable::fnDeclareAs(ASTNode *node_ptr, const char *name) {
     die_allocation("strdup");
   }
   const auto &fn_def = node_ptr->as<ASTFnDef>();
-  fn->paramCount = fn_def.params ? static_cast<int>(fn_def.params->size()) : 0;
+  fn->paramCount = static_cast<int>(fn_def.params.size());
   fn->params = fn->paramCount
                    ? static_cast<SA::Param *>(calloc(fn->paramCount, sizeof(SA::Param)))
                    : nullptr;
   for (int i = 0; i < fn->paramCount; ++i)
-    fn->params[i] = fn_def.params->at(i);
+    fn->params[i] = fn_def.params.at(i);
   fn->ret = node_ptr->type;
   fn->isReturned = false;
   fn->node_ptr = node_ptr;
