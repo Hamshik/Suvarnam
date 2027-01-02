@@ -10,7 +10,10 @@
 Importer::Importer(FILE *source, SA::CompilerContext *context)
     : ctx(context), f(source) {
   content.reset(getFileContent(f));
-  ctx = new SA::CompilerContext(*content);
+  if (!ctx) {
+    ownedCtx = std::make_unique<SA::CompilerContext>(*content);
+    ctx = ownedCtx.get();
+  }
 }
 
 std::optional<fs::path> Importer::resolve(const std::string &import_path,
@@ -73,6 +76,7 @@ std::istringstream *Importer::getFileContent(FILE *f) {
 }
 
 ASTNode *Importer::parseFile() {
+  SA::ArenaScope arenaScope(ctx->arena);
   if (!f)
     return nullptr;
 

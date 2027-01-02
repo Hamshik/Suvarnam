@@ -15,6 +15,7 @@ class Importer {
 private:
   std::vector<fs::path> *include_paths = nullptr; // e.g., stdlib paths, -I flags
   SA::CompilerContext* ctx;
+  std::unique_ptr<SA::CompilerContext> ownedCtx;
   std::unique_ptr<std::istringstream> content;
   FILE* f;
 public:

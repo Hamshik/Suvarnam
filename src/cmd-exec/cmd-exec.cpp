@@ -8,6 +8,7 @@
 #include "utils/error_handler/error.h"
 
 #include <print>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,13 +17,13 @@ SemanticSymTable *semanticSymbols = nullptr;
 
 int compileAndExecute(ASTNode *root, const Options *options,
                       Importer *importer) {
+  std::unique_ptr<Importer> importerOwner(importer);
   error_fatal = false;
 
   SA::CompilerContext *context = importer->getCtx();
+  SA::ArenaScope arenaScope(context->arena);
   semanticSymbols = &context->sym;
   context->semantic.main(root);
-  delete importer;
-
   error_fatal = true;
   std::string irText;
 
